@@ -41,7 +41,6 @@ def test_get_session_time_falls_back_to_total(mock_service):
 def test_leaderboard_snapshot_structure(mock_service):
     snapshot = mock_service.get_snapshot()
     keys = (
-        "cars",
         "player",
         "neighbors",
         "leaderboard_data",
@@ -65,8 +64,7 @@ def test_leaderboard_no_drivers_returns_error(irsdk_mock_factory):
 
     result = mock_service.get_snapshot()
 
-    assert result["status"] == "waiting"
-    assert result["cars"] == []
+    assert result == {"status": "waiting"}
 
 
 def test_is_multiclass_returns_false_for_single_class(mock_ctx):
@@ -149,15 +147,6 @@ def test_get_current_session_empty_or_out_of_bounds(mock_service):
         mock_service._get_current_session({"Sessions": [{}], "CurrentSessionNum": 2})
         == {}
     )
-
-
-def test_empty_snapshot_structure(mock_service):
-    snapshot = mock_service._empty_snapshot()
-
-    assert isinstance(snapshot, dict)
-
-    assert snapshot["status"] == "waiting"
-    assert snapshot["cars"] == []
 
 
 def test_build_context_success(mock_service):
@@ -262,7 +251,8 @@ def test_build_snapshot_uses_player_idx_from_context(mock_service, mock_ctx):
     snapshot = mock_service._build_snapshot(ctx)
 
     assert snapshot["player"]["car_idx"] == 1
-    assert 1 not in [car["car_idx"] for car in snapshot["cars"]]
+    neighbors = snapshot["neighbors"]["ahead"] + snapshot["neighbors"]["behind"]
+    assert 1 not in [car["car_idx"] for car in neighbors]
 
 
 def test_get_snapshot_reads_player_car_idx_once(mock_values):

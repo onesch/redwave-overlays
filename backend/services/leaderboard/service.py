@@ -39,7 +39,6 @@ class Leaderboard(BaseService):
 
         return {
             "status": "ok",
-            "cars": self.builder.build_all(ctx, exclude_idx=player_idx),
             "player": self.builder.build(player_idx, ctx),
             "neighbors": self.neighbors.get_neighbors(player_idx, ctx),
             "leaderboard_data": {
@@ -211,9 +210,9 @@ class Leaderboard(BaseService):
         """
         Update the pit stops of all cars and return their pit labels.
 
-        Runs once per snapshot, so the pit stop state does not depend on how
-        many times a car is built (the cars list and the neighbors build the
-        same car). Pit stops of the previous session are cleared first.
+        Runs once per snapshot for every car, so the pit stops are followed
+        even for cars that are not shown (only the player and the neighbors
+        are built). Pit stops of the previous session are cleared first.
 
         Example:
 

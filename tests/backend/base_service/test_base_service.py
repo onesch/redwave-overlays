@@ -34,8 +34,7 @@ def test_get_snapshot_calls_build_snapshot_when_context_exists(
 def test_empty_snapshot_returns_correct_structure(mock_service):
     result = mock_service._empty_snapshot()
     assert isinstance(result, dict)
-    assert result["status"] == "waiting"
-    assert result["cars"] == []
+    assert result == {"status": "waiting"}
 
 
 # --- Negative tests ---
@@ -46,10 +45,7 @@ def test_get_snapshot_returns_empty_when_context_is_none(mock_service):
 
     result = mock_service.get_snapshot()
 
-    assert result == {
-        "status": "waiting",
-        "cars": [],
-    }
+    assert result == {"status": "waiting"}
 
 
 def test_build_context_not_implemented(mock_service):

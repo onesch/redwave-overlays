@@ -102,5 +102,8 @@ class BaseService:
     def _empty_snapshot(self) -> dict:
         """
         Return a default snapshot when data is unavailable.
+
+        The frontend hides the overlay on a waiting snapshot without a
+        location (BaseUpdater), so no feature data is sent with it.
         """
-        return {"status": "waiting", "cars": []}
+        return {"status": "waiting"}

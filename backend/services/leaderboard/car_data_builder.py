@@ -2,7 +2,6 @@ from typing import Any
 
 from backend.components.car_class import CarClassComponent
 from backend.services.base import BaseCarBuilder
-from backend.services.leaderboard.car_sorter import CarSorter
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.lap_times.formatter import TimeFormatter
 from backend.services.leaderboard.lap_times.service import LapTimeService
@@ -45,17 +44,6 @@ class CarDataBuilder(BaseCarBuilder):
             "session_fastest_lap_seconds": ctx.session_fastest_lap,
             "class_fastest_lap_seconds": ctx.class_fastest_laps.get(class_id),
         }
-
-    def build_all(
-        self, ctx: LeaderboardContext, exclude_idx: int | None = None
-    ) -> list[dict[str, Any]]:
-        """Return all cars for snapshot, optionally excluding a player."""
-        cars: list[dict[str, Any]] = [
-            car
-            for idx in range(len(ctx.drivers))
-            if idx != exclude_idx and (car := self.build(idx, ctx))
-        ]
-        return CarSorter.sort(cars)
 
     def _get_first_name(self, driver: dict) -> str:
         names = driver.get("UserName", "").strip().split()

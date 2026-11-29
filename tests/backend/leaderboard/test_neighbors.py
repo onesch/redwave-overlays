@@ -35,14 +35,9 @@ def test_collect_candidates_orders_ahead_and_behind_by_distance_gap(
     ahead, behind = mock_neighbors._collect_candidates(0, ctx)
     ahead, behind = mock_neighbors._sort_candidates(ahead, behind)
 
-    assert [candidate["car"]["name"] for candidate in ahead] == [
-        "ahead_close",
-        "ahead_far",
-    ]
-    assert [candidate["car"]["name"] for candidate in behind] == [
-        "behind_close",
-        "behind_far",
-    ]
+    # ahead_close (2), ahead_far (1); behind_close (4), behind_far (3).
+    assert [candidate["idx"] for candidate in ahead] == [2, 1]
+    assert [candidate["idx"] for candidate in behind] == [4, 3]
 
 
 def test_collect_candidates_wraparound_neighbor_detection(mock_neighbors, mock_ctx):
@@ -64,10 +59,10 @@ def test_collect_candidates_wraparound_neighbor_detection(mock_neighbors, mock_c
 
     ahead, behind = mock_neighbors._collect_candidates(0, ctx)
 
-    assert ahead[0]["car"]["name"] == "ahead_across_line"
+    assert ahead[0]["idx"] == 1
     assert ahead[0]["gap_pct"] == pytest.approx(0.04)
     assert ahead[0]["gap_sec"] == pytest.approx(4.0)
-    assert behind[0]["car"]["name"] == "behind_across_line"
+    assert behind[0]["idx"] == 2
     assert behind[0]["gap_pct"] == pytest.approx(-0.03)
     assert behind[0]["gap_sec"] == pytest.approx(-3.0)
 
@@ -197,7 +192,7 @@ def test_collect_candidates_skips_missing_or_invalid_telemetry(mock_neighbors, m
 
     ahead, behind = mock_neighbors._collect_candidates(0, ctx)
 
-    assert [candidate["car"]["name"] for candidate in ahead] == ["valid"]
+    assert [candidate["idx"] for candidate in ahead] == [1]
     assert behind == []
 
 
@@ -224,21 +219,26 @@ def test_sort_candidates(mock_neighbors):
     assert [c["gap_pct"] for c in sorted_behind] == [-0.1, -0.2, -0.3]
 
 
-# --- format_neighbors ---
+# --- build_neighbors ---
 
 
-def test_format_neighbors_rounding(mock_neighbors):
-    ahead = [
-        {"car": {"name": "Driver2"}, "gap_pct": 0.12345, "gap_sec": 12.3456}
+def test_build_neighbors_adds_absolute_rounded_gaps(mock_neighbors, mock_ctx):
+    ctx = mock_ctx()
+    player = ctx.car_positions[0]
+    candidates = [
+        {"idx": 1, "gap_pct": 0.12345, "gap_sec": 12.3456},
+        {"idx": 2, "gap_pct": -0.98765, "gap_sec": -98.765},
+        {"idx": 1, "gap_pct": 0.1, "gap_sec": None},
     ]
-    behind = [
-        {"car": {"name": "Driver3"}, "gap_pct": -0.98765, "gap_sec": -98.765}
-    ]
-    formatted = mock_neighbors._format_neighbors(ahead, behind, limit=1)
-    assert formatted["ahead"][0]["gap_pct"] == pytest.approx(0.1235)
-    assert formatted["ahead"][0]["gap_sec"] == pytest.approx(12.35)
-    assert formatted["behind"][0]["gap_pct"] == pytest.approx(0.9877)
-    assert formatted["behind"][0]["gap_sec"] == pytest.approx(98.77)
+
+    neighbors = mock_neighbors._build_neighbors(candidates, player, ctx)
+
+    assert [car["name"] for car in neighbors] == ["Driver2", "Driver3", "Driver2"]
+    assert neighbors[0]["gap_pct"] == pytest.approx(0.1235)
+    assert neighbors[0]["gap_sec"] == pytest.approx(12.35)
+    assert neighbors[1]["gap_pct"] == pytest.approx(0.9877)
+    assert neighbors[1]["gap_sec"] == pytest.approx(98.77)
+    assert neighbors[2]["gap_sec"] is None
 
 
 # --- get_neighbors ---
@@ -248,6 +248,61 @@ def test_get_neighbors_returns_expected_keys(mock_neighbors, mock_ctx):
     neighbors = mock_neighbors.get_neighbors(player_idx=0, ctx=mock_ctx())
     assert set(neighbors) == {"ahead", "behind"}
     assert all("name" in c for c in neighbors["ahead"] + neighbors["behind"])
+
+
+def make_field_ctx(mock_ctx, cars_ahead, cars_behind, **overrides):
+    """The player at 0.5 with cars spread 0.01 lap apart on both sides."""
+    dists = (
+        [0.5]
+        + [0.5 + 0.01 * (i + 1) for i in range(cars_ahead)]
+        + [0.5 - 0.01 * (i + 1) for i in range(cars_behind)]
+    )
+    names = (
+        ["me"]
+        + [f"ahead_{i + 1}" for i in range(cars_ahead)]
+        + [f"behind_{i + 1}" for i in range(cars_behind)]
+    )
+    count = len(dists)
+    values = dict(
+        drivers=[
+            {"UserName": name, "CarClassID": 1, "CarClassEstLapTime": 100.0}
+            for name in names
+        ],
+        lap_dist_pct=dists,
+        laps_started=[5] * count,
+        est_times=[dist * 100 for dist in dists],
+        positions=list(range(1, count + 1)),
+        class_positions=list(range(1, count + 1)),
+        last_lap_times=[80.0] * count,
+        best_lap_times=[80.0] * count,
+        is_pitroad=[False] * count,
+    )
+    values.update(overrides)
+    return mock_ctx(**values)
+
+
+def test_get_neighbors_builds_only_the_shown_cars(mock_neighbors, mock_ctx):
+    ctx = make_field_ctx(mock_ctx, cars_ahead=8, cars_behind=8)
+    built = []
+    build = mock_neighbors.builder.build
+    mock_neighbors.builder.build = lambda idx, ctx: built.append(idx) or build(idx, ctx)
+
+    neighbors = mock_neighbors.get_neighbors(0, ctx)
+
+    assert [car["name"] for car in neighbors["ahead"]] == ["ahead_1", "ahead_2", "ahead_3"]
+    assert [car["name"] for car in neighbors["behind"]] == ["behind_1", "behind_2", "behind_3"]
+    # 16 cars around the player, the car data is built for the 6 shown.
+    assert len(built) == 6
+
+
+def test_pace_car_does_not_take_a_neighbor_row(mock_neighbors, mock_ctx):
+    ctx = make_field_ctx(mock_ctx, cars_ahead=4, cars_behind=0)
+    # The closest car ahead is the pace car.
+    ctx.drivers[1]["CarIsPaceCar"] = 1
+
+    neighbors = mock_neighbors.get_neighbors(0, ctx)
+
+    assert [car["name"] for car in neighbors["ahead"]] == ["ahead_2", "ahead_3", "ahead_4"]
 
 
 # --- lap flags ---

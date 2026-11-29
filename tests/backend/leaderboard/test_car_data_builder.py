@@ -215,47 +215,6 @@ def test_build_takes_pit_label_from_context(mock_builder, mock_ctx):
     assert mock_builder.build(1, ctx)["pit_label"] is None
 
 
-def test_build_all_returns_all_cars_except_excluded(mock_builder, mock_ctx):
-    ctx = mock_ctx()
-
-    cars = mock_builder.build_all(ctx, exclude_idx=0)
-
-    assert isinstance(cars, list)
-    assert len(cars) == 2
-    assert all(car["car_idx"] != 0 for car in cars)
-
-
-def test_build_all_without_exclude_returns_all(mock_builder, mock_ctx):
-    ctx = mock_ctx()
-
-    cars = mock_builder.build_all(ctx)
-
-    assert len(cars) == len(ctx.drivers)
-
-
-def test_build_all_filters_pace_car(mock_builder, mock_ctx):
-    ctx = mock_ctx(
-        drivers=[
-            {"UserName": "PACE CAR"},
-            {"UserName": "Driver1"},
-        ],
-    )
-
-    cars = mock_builder.build_all(ctx)
-
-    assert len(cars) == 1
-    assert cars[0]["name"] == "Driver1"
-
-
-def test_build_all_sorted_by_position(mock_builder, mock_ctx):
-    ctx = mock_ctx(positions=[3, 1, 2])
-
-    cars = mock_builder.build_all(ctx)
-
-    positions = [car["pos"] for car in cars]
-    assert positions == sorted(positions)
-
-
 def test_get_irating_drivers_returns_ordered_eligible_drivers(mock_builder, mock_ctx):
     ctx = mock_ctx(
         drivers=[
