@@ -105,10 +105,7 @@ def test_other_class_cars_are_kept_in_neighbors_by_track_position(
         "traffic_ahead",
     ]
     assert [car["name"] for car in neighbors["behind"]] == ["traffic_behind"]
-    assert neighbors["ahead"][0]["same_class"] is True
-    assert neighbors["ahead"][1]["same_class"] is False
     assert neighbors["ahead"][1]["gap_sec"] == pytest.approx(20.0)
-    assert neighbors["behind"][0]["same_class"] is False
 
 
 def make_traffic_ctx(mock_ctx, **overrides):
@@ -222,21 +219,18 @@ def test_sort_candidates(mock_neighbors):
 # --- build_neighbors ---
 
 
-def test_build_neighbors_adds_absolute_rounded_gaps(mock_neighbors, mock_ctx):
+def test_build_neighbors_adds_absolute_rounded_time_gaps(mock_neighbors, mock_ctx):
     ctx = mock_ctx()
-    player = ctx.car_positions[0]
     candidates = [
         {"idx": 1, "gap_pct": 0.12345, "gap_sec": 12.3456},
         {"idx": 2, "gap_pct": -0.98765, "gap_sec": -98.765},
         {"idx": 1, "gap_pct": 0.1, "gap_sec": None},
     ]
 
-    neighbors = mock_neighbors._build_neighbors(candidates, player, ctx)
+    neighbors = mock_neighbors._build_neighbors(candidates, ctx)
 
     assert [car["name"] for car in neighbors] == ["Driver2", "Driver3", "Driver2"]
-    assert neighbors[0]["gap_pct"] == pytest.approx(0.1235)
     assert neighbors[0]["gap_sec"] == pytest.approx(12.35)
-    assert neighbors[1]["gap_pct"] == pytest.approx(0.9877)
     assert neighbors[1]["gap_sec"] == pytest.approx(98.77)
     assert neighbors[2]["gap_sec"] is None
 

@@ -46,7 +46,6 @@ class Leaderboard(BaseService):
                 **self.get_session_info(player_idx, ctx),
                 "sof": ctx.sof,
             },
-            "multiclass": ctx.multiclass,
             "irating_deltas": ctx.irating_deltas,
         }
 

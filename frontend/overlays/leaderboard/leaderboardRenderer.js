@@ -119,15 +119,14 @@ export class LeaderboardRenderer extends BaseRenderer {
         this.renderRow(row, car);
     }
 
-    intToRgb(num) {
-        const r = (num >> 16) & 255;
-        const g = (num >> 8) & 255;
-        const b = num & 255;
-        return [r, g, b];
+    // '#rrggbb' to [r, g, b].
+    hexToRgb(hex) {
+        const num = parseInt(hex.slice(1), 16);
+        return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
     }
 
-    applyGradient(numElement, rgbInt) {
-        const [r, g, b] = this.intToRgb(rgbInt);
+    applyGradient(numElement, hexColor) {
+        const [r, g, b] = this.hexToRgb(hexColor);
         numElement.style.backgroundImage = `
             linear-gradient(to right,
                 rgba(${r},${g},${b},1),
@@ -151,12 +150,9 @@ export class LeaderboardRenderer extends BaseRenderer {
         const numElement = rowElement.querySelector('.num');
         numElement.textContent = car.car_number ? `#${car.car_number}` : '--';
 
+        // The backend sends the class color ('#rrggbb') only in multiclass sessions.
         if (car.car_class_color) {
-            if (car.car_class_color === 0xFFFFFF) {
-                numElement.style.backgroundImage = 'none';
-            } else {
-                this.applyGradient(numElement, car.car_class_color);
-            }
+            this.applyGradient(numElement, car.car_class_color);
         } else {
             numElement.style.backgroundImage = '';
             numElement.style.color = '';

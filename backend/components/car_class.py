@@ -1,10 +1,14 @@
 from typing import Any
 
+# CarClassColor of a class without its own color, e.g. in single-class
+# sessions.
+NO_CLASS_COLOR = 0xFFFFFF
+
 
 class CarClassComponent:
     """
-    Car classes of a session: the pace car, multiclass sessions and whether
-    two cars race in the same class.
+    Car classes of a session: the pace car, multiclass sessions, whether
+    two cars race in the same class and the color of a class.
     """
 
     @staticmethod
@@ -88,3 +92,36 @@ class CarClassComponent:
             and target_class_id is not None
             and reference_class_id == target_class_id
         )
+
+    @staticmethod
+    def class_color(rgb: Any, multiclass: bool) -> str | None:
+        """
+        Return the class color to show for a car as '#rrggbb', or None.
+
+        Class colors tell the classes apart, so they are only shown in
+        multiclass sessions. iRacing sends white (NO_CLASS_COLOR) for a class
+        without its own color, so white means "no color", not a white class.
+        The overlays draw the color when they get one and the default color
+        otherwise, without checking the session themselves.
+
+        Example:
+
+            CarClassColor 16711680 (0xFF0000), red GT3 class:
+
+            class_color(0xFF0000, multiclass=True)  -> "#ff0000"
+            class_color(0x00000A, multiclass=True)  -> "#00000a"  # 6 digits
+            class_color(0xFF0000, multiclass=False) -> None       # one class
+            class_color(0xFFFFFF, multiclass=True)  -> None       # no color
+            class_color(None,     multiclass=True)  -> None
+
+        Args:
+            rgb: CarClassColor of a driver entry (0xRRGGBB integer).
+            multiclass: Whether the session has more than one car class
+                (see is_multiclass).
+
+        Returns:
+            The color as '#rrggbb', or None when no class color is shown.
+        """
+        if not multiclass or not isinstance(rgb, int) or rgb == NO_CLASS_COLOR:
+            return None
+        return f"#{rgb:06x}"

@@ -1,10 +1,7 @@
 from backend.components.car_class import CarClassComponent
 from backend.components.lap_relation import LapRelationComponent
 from backend.components.time_gap import TimeGapComponent
-from backend.components.track_position import (
-    CarPositionContext,
-    TrackPositionComponent,
-)
+from backend.components.track_position import TrackPositionComponent
 from backend.services.leaderboard.context import LeaderboardContext
 
 
@@ -51,10 +48,9 @@ class NeighborsService:
         ahead, behind = self._collect_candidates(player_idx, ctx)
         ahead, behind = self._sort_candidates(ahead, behind)
 
-        player = ctx.car_positions.get(player_idx)
         return {
-            "ahead": self._build_neighbors(ahead[:NEIGHBORS_PER_SIDE], player, ctx),
-            "behind": self._build_neighbors(behind[:NEIGHBORS_PER_SIDE], player, ctx),
+            "ahead": self._build_neighbors(ahead[:NEIGHBORS_PER_SIDE], ctx),
+            "behind": self._build_neighbors(behind[:NEIGHBORS_PER_SIDE], ctx),
         }
 
     def _collect_candidates(
@@ -134,26 +130,25 @@ class NeighborsService:
     def _build_neighbors(
         self,
         candidates: list[dict],
-        player: CarPositionContext | None,
         ctx: LeaderboardContext,
     ) -> list[dict]:
         """
         Build the car data of the chosen neighbors for API/UI.
 
         The car data of CarDataBuilder is extended with the relation to the
-        player: lap flags, same class and the absolute gaps, rounded.
+        player: the lap flags and the absolute time gap, rounded. The
+        distance gap is only used to choose and order the neighbors, the
+        leaderboard shows the time gap.
 
         Example:
 
             candidate {"idx": 4, "gap_pct": -0.12345, "gap_sec": -12.3456}
 
             -> {**car data of car 4, "is_lap_ahead": False,
-                "is_lap_behind": False, "same_class": True,
-                "gap_pct": 0.1235, "gap_sec": 12.35}
+                "is_lap_behind": False, "gap_sec": 12.35}
 
         Args:
             candidates: Chosen candidates, closest first.
-            player: Track position of the player's car.
             ctx: Leaderboard context of the current snapshot.
 
         Returns:
@@ -168,18 +163,12 @@ class NeighborsService:
                 continue
 
             lap_delta = ctx.lap_deltas.get(idx)
-            car = ctx.car_positions[idx]
             gap_sec = candidate["gap_sec"]
 
             neighbors.append({
                 **car_data,
                 "is_lap_ahead": LapRelationComponent.is_lap_ahead(lap_delta),
                 "is_lap_behind": LapRelationComponent.is_lap_behind(lap_delta),
-                "same_class": CarClassComponent.is_same_class(
-                    player.class_id if player else None,
-                    car.class_id,
-                ),
-                "gap_pct": round(abs(candidate["gap_pct"]), 4),
                 "gap_sec": round(abs(gap_sec), 2) if gap_sec is not None else None,
             })
 

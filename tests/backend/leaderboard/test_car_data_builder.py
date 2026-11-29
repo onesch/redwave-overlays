@@ -161,8 +161,15 @@ def test_builder_returns_valid_data(mock_builder, mock_ctx):
     assert result["laps_started"] == 5
     assert result["irating"] == 2000
     assert result["license"] == "A 4.99"
-    assert result["car_class_color"] == 16711680
+    # A single-class session: no class color is shown.
+    assert result["car_class_color"] is None
     assert result["lap_dist_pct"] == pytest.approx(0.6)
+
+
+def test_builder_sends_the_class_color_in_multiclass_sessions(mock_builder, mock_ctx):
+    ctx = mock_ctx(multiclass=True)
+
+    assert mock_builder.build(0, ctx)["car_class_color"] == "#ff0000"
 
 
 def test_builder_uses_cached_fastest_laps(mock_builder, mock_ctx):

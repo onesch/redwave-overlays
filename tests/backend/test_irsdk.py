@@ -42,18 +42,6 @@ def test_normalize_laps(raw_laps, expected):
     assert IRSDKService.normalize_laps(raw_laps) == expected
 
 
-@pytest.mark.parametrize(
-    "rgb,expected",
-    [
-        (0xFF0000, "#ff0000"),
-        (0x0000FF, "#0000ff"),
-        (0x00000A, "#00000a"),  # zero-padded to six digits
-    ],
-)
-def test_get_class_color(rgb, expected):
-    assert IRSDKService.get_class_color(rgb) == expected
-
-
 def test_get_speed_ms_valid(mock_irsdk_service):
     # iRacing reports 10 m/s; the backend exposes it without converting.
     result = mock_irsdk_service.get_speed_ms()
@@ -85,18 +73,6 @@ def test_get_speed_ms_none(irsdk_mock_factory):
 
     result = service.get_speed_ms()
     assert result == 0.0
-
-
-@pytest.mark.parametrize(
-    "rgb",
-    [
-        None,
-        "16711680",
-        0xFFFFFF,  # white stands for "no class color"
-    ],
-)
-def test_get_class_color_returns_none_without_color(rgb):
-    assert IRSDKService.get_class_color(rgb) is None
 
 
 def test_get_speed_ms_invalid(mock_irsdk_service):

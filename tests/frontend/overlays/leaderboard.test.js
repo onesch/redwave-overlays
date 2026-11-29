@@ -175,6 +175,25 @@ test('LeaderboardRenderer shows the pit label of the car as sent by the backend'
   assert.equal(pitFlagOf({ pit_label: null, is_in_pitroad: false }).display, 'none');
 });
 
+test('LeaderboardRenderer draws the class color gradient only when the backend sends a color', async () => {
+  const { FakeDocument } = require('../helpers/dom');
+  const { LeaderboardRenderer } = await import(LEADERBOARD_RENDERER);
+
+  const document = new FakeDocument();
+  const renderer = new LeaderboardRenderer(document);
+
+  const pos = document.createElement('div');
+  const num = document.createElement('div');
+  const row = { querySelector: (selector) => ({ '.pos': pos, '.num': num })[selector] ?? null };
+
+  renderer.renderPositionAndCar(row, { pos: 1, car_number: '12', car_class_color: '#ff0000' });
+  assert.match(num.style.backgroundImage, /rgba\(255,0,0,1\)/);
+
+  // Single-class session or a class without a color: no gradient.
+  renderer.renderPositionAndCar(row, { pos: 1, car_number: '12', car_class_color: null });
+  assert.equal(num.style.backgroundImage, '');
+});
+
 test('LeaderboardRenderer colors the gap by the lap flags of the car', async () => {
   const { FakeDocument } = require('../helpers/dom');
   const { LeaderboardRenderer } = await import(LEADERBOARD_RENDERER);

@@ -50,8 +50,8 @@ class TrackMapCarBuilder(BaseCarBuilder):
         # Specific fields
         driver = ctx.drivers[idx]
         car["class_id"] = driver.get("CarClassID")
-        car["color"] = IRSDKService.get_class_color(
-            driver.get("CarClassColor")
+        car["color"] = CarClassComponent.class_color(
+            driver.get("CarClassColor"), ctx.multiclass
         )
         lap_delta = ctx.lap_deltas.get(idx)
         car["is_lap_ahead"] = LapRelationComponent.is_lap_ahead(lap_delta)

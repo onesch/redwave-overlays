@@ -389,8 +389,9 @@ export class TrackMapRenderer extends BaseRenderer {
     updateCarAppearance(carDiv, car, playerId, isMulticlass) {
         carDiv.classList.toggle('player', car.player_id === playerId);
 
-        // Class color in multiclass sessions, otherwise the CSS default color.
-        const classColor = isMulticlass ? car.color : null;
+        // The backend sends the class color only in multiclass sessions,
+        // otherwise the CSS default color is used.
+        const classColor = car.color;
 
         if (classColor) {
             carDiv.style.setProperty('--car-color', classColor);

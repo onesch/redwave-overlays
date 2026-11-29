@@ -148,8 +148,13 @@ test('TrackMapRenderer styles cars by class only in multiclass sessions', async 
   assert.ok(!light.classList.contains('dark-color'));
   assert.ok(dark.classList.contains('dark-color'));
 
-  // A single-class session falls back to the default color and shape.
-  renderer.render({ status: 'ok', multiclass: false, cars });
+  // A single-class session: the backend sends no class color, so the
+  // default color and shape are used.
+  renderer.render({
+    status: 'ok',
+    multiclass: false,
+    cars: cars.map((car) => ({ ...car, color: null })),
+  });
   assert.equal(dark.style['--car-color'], undefined);
   assert.equal(dark.dataset.shape, 'circle');
   assert.ok(!dark.classList.contains('dark-color'));

@@ -52,19 +52,6 @@ class IRSDKService():
             for lap in raw_laps
         ]
 
-    @staticmethod
-    def get_class_color(rgb: Any) -> str | None:
-        """
-        Decode an iRacing CarClassColor (0xRRGGBB integer) to '#rrggbb'.
-
-        :param rgb: the CarClassColor value of a driver entry.
-        :return: the color, or None if the class has no color.
-        """
-        # White (0xFFFFFF) stands for "no class color", as in the leaderboard.
-        if not isinstance(rgb, int) or rgb == 0xFFFFFF:
-            return None
-        return f"#{rgb:06x}"
-
     def get_car_location(self) -> str:
         """Return 'track' if player is on track, 'garage' otherwise."""
         is_on_track: bool = self.get_value("IsOnTrack")

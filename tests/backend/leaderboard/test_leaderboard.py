@@ -64,7 +64,6 @@ def test_leaderboard_snapshot_structure(mock_service):
         "player",
         "neighbors",
         "leaderboard_data",
-        "multiclass",
         "irating_deltas",
     )
 
@@ -75,7 +74,8 @@ def test_leaderboard_snapshot_structure(mock_service):
 def test_leaderboard_snapshot_multiclass(mock_values):
     lb = Leaderboard(mock_values(is_multiclass=True))
     snapshot = lb.get_snapshot()
-    assert snapshot["multiclass"] is True
+    # Multiclass is decided by the backend: the class colors are sent.
+    assert snapshot["player"]["car_class_color"] == "#ff0000"
 
 
 def test_leaderboard_no_drivers_returns_error(irsdk_mock_factory):

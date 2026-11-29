@@ -15,6 +15,15 @@ def test_track_map_builder_adds_class_data(mock_builder, mock_ctx):
     assert car["lap_dist_pct"] == pytest.approx(0.3)
     assert car["is_in_pitroad"] is False
     assert car["class_id"] == 1
+    # A single-class session: no class color is shown.
+    assert car["color"] is None
+
+
+def test_track_map_builder_sends_the_class_color_in_multiclass_sessions(
+    mock_builder, mock_ctx
+):
+    car = mock_builder.build(0, mock_ctx(multiclass=True))
+
     assert car["color"] == "#ff0000"
 
 
