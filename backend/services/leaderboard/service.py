@@ -3,6 +3,7 @@ from typing import Any, Literal
 
 from backend.components.car_class import CarClassComponent
 from backend.components.lap_relation import LapRelationComponent
+from backend.components.lap_time import LapTimeComponent
 from backend.components.pit_stop import PitStopComponent
 from backend.components.track_position import CarPositionContext
 from backend.components.track_time_line import TrackTimeLineComponent
@@ -21,7 +22,7 @@ class Leaderboard(BaseService):
 
     def __init__(self, irsdk_service):
         self.lap_times = LapTimeService()
-        builder = CarDataBuilder(irsdk_service, self.lap_times)
+        builder = CarDataBuilder(irsdk_service)
         super().__init__(irsdk_service, builder)
         self.neighbors = NeighborsService(builder)
         self.irating_calculator = IRatingCalculator()
@@ -80,9 +81,13 @@ class Leaderboard(BaseService):
             player_idx=player_idx,
         )
 
-        ctx.session_fastest_lap = self.lap_times.session_fastest_lap(ctx)
+        ctx.session_fastest_lap = LapTimeComponent.fastest_lap(ctx.best_lap_times)
         ctx.class_fastest_laps = {
-            class_id: self.lap_times.class_fastest_lap(ctx, class_id)
+            class_id: LapTimeComponent.class_fastest_lap(
+                best_lap_times=ctx.best_lap_times,
+                drivers=drivers,
+                class_id=class_id,
+            )
             for class_id in {driver.get("CarClassID") for driver in drivers}
         }
         ctx.irating_deltas = self._calculate_irating_deltas(ctx)
@@ -315,7 +320,7 @@ class Leaderboard(BaseService):
         session_laps: int | Literal["unlimited"] = current_session.get("SessionLaps")
         session_time_current: float = self.irsdk.get_value("SessionTime")
 
-        player_lap_time = self.lap_times.car_lap_time(player_idx, ctx)
+        player_lap_time = self._player_lap_time(player_idx, ctx)
 
         session_time, is_approximate = self.get_session_time(
             current_session, player_lap_time,
@@ -334,6 +339,47 @@ class Leaderboard(BaseService):
             "session_time_current": resolved_session_time_current,
             "session_time_formatted": f"~{session_time_formatted}" if is_approximate else session_time_formatted,
         }
+
+    @staticmethod
+    def _player_lap_time(
+        player_idx: int,
+        ctx: LeaderboardContext,
+    ) -> float | None:
+        """
+        Return the lap time of the player's car for the session estimates.
+
+        Takes the player's values from the context arrays and lets
+        LapTimeComponent.reference_lap_time() choose between them.
+
+        Example:
+
+            best_lap_times[player_idx]                = 0       # no lap yet
+            drivers[player_idx]["CarClassEstLapTime"] = 82.0
+
+            -> 82.0
+
+        Args:
+            player_idx: Car index of the player.
+            ctx: Leaderboard context of the current snapshot.
+
+        Returns:
+            The player's best lap, else the reference lap of the car model,
+            else None.
+        """
+        best_lap = (
+            ctx.best_lap_times[player_idx]
+            if player_idx < len(ctx.best_lap_times)
+            else None
+        )
+        est_lap_time = (
+            ctx.drivers[player_idx].get("CarClassEstLapTime")
+            if player_idx < len(ctx.drivers)
+            else None
+        )
+        return LapTimeComponent.reference_lap_time(
+            best_lap=best_lap,
+            est_lap_time=est_lap_time,
+        )
 
     def _reset_pit_stops(
         self,

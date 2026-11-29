@@ -1,37 +1,6 @@
 import pytest
 
 
-def test_session_and_class_fastest_lap(mock_lap_times, mock_ctx):
-    ctx = mock_ctx(
-        best_lap_times=[82.0, 79.5, 90.0, 0],
-        drivers=[
-            {"CarClassID": 1},
-            {"CarClassID": 1},
-            {"CarClassID": 2},
-            {"CarClassID": 2},
-        ],
-    )
-
-    assert mock_lap_times.session_fastest_lap(ctx) == pytest.approx(79.5)
-    assert mock_lap_times.class_fastest_lap(ctx, 1) == pytest.approx(79.5)
-    assert mock_lap_times.class_fastest_lap(ctx, 2) == pytest.approx(90.0)
-
-
-def test_car_lap_time_returns_best_or_estimated(mock_lap_times, mock_ctx):
-    ctx = mock_ctx(
-        best_lap_times=[79.5, 0, None],
-        drivers=[
-            {"CarClassEstLapTime": 82.0},
-            {"CarClassEstLapTime": 83.0},
-            {"CarClassEstLapTime": "invalid"},
-        ],
-    )
-
-    assert mock_lap_times.car_lap_time(0, ctx) == pytest.approx(79.5)
-    assert mock_lap_times.car_lap_time(1, ctx) == pytest.approx(83.0)
-    assert mock_lap_times.car_lap_time(2, ctx) is None
-
-
 @pytest.mark.parametrize(
     "current_session,player_lap_time,expected",
     [

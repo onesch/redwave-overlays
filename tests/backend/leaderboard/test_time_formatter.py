@@ -3,18 +3,6 @@ from backend.services.leaderboard.service import TimeFormatter
 
 
 @pytest.mark.parametrize(
-    "seconds,expected",
-    [
-        (75.123, "01:15.123"),
-        (0, "--:--.---"),
-        (None, "--:--.---"),
-    ],
-)
-def test_format_lap_time(seconds, expected):
-    assert TimeFormatter.format_lap_time(seconds) == expected
-
-
-@pytest.mark.parametrize(
     "secs,expected",
     [
         (None, "--:--"),

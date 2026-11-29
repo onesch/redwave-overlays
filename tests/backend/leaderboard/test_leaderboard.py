@@ -14,6 +14,26 @@ def test_get_session_info_returns_expected(mock_values, mock_ctx):
     assert data["player_lap_time"] == pytest.approx(11.1)
 
 
+@pytest.mark.parametrize(
+    "player_idx,best_lap_times,expected",
+    [
+        (0, [79.5, 81.0], 79.5),
+        # No completed lap yet: the reference lap of the car model (80.0).
+        (1, [79.5, 0], 80.0),
+        # Missing from best_lap_times: the reference lap as well.
+        (2, [79.5, 81.0], 80.0),
+        # Not a driver of the session.
+        (5, [79.5, 81.0], None),
+    ],
+)
+def test_player_lap_time_returns_best_or_reference_lap(
+    mock_ctx, player_idx, best_lap_times, expected
+):
+    ctx = mock_ctx(best_lap_times=best_lap_times)
+
+    assert Leaderboard._player_lap_time(player_idx, ctx) == expected
+
+
 def test_get_session_time_returns_lap_based(mock_service):
     current_session = {"SessionType": "Race", "SessionLaps": 10}
     player_lap_time = 80.0

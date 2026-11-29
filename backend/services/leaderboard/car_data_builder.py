@@ -3,16 +3,13 @@ from typing import Any
 from backend.components.car_class import CarClassComponent
 from backend.services.base import BaseCarBuilder
 from backend.services.leaderboard.context import LeaderboardContext
-from backend.services.leaderboard.lap_times.formatter import TimeFormatter
-from backend.services.leaderboard.lap_times.service import LapTimeService
 
 
 class CarDataBuilder(BaseCarBuilder):
     """Responsible for constructing leaderboard car data entries."""
 
-    def __init__(self, irsdk_service, lap_times: LapTimeService):
+    def __init__(self, irsdk_service):
         self.irsdk = irsdk_service
-        self.lap_times = lap_times
 
     def build(
         self, idx: int, ctx: LeaderboardContext
@@ -35,10 +32,8 @@ class CarDataBuilder(BaseCarBuilder):
             "license": driver.get("LicString"),
             "is_radio_transmitting": self._is_radio_transmitting(driver, ctx),
             "car_class_color": driver.get("CarClassColor"),
-            "lap_dist_pct": self._format_lap_dist(idx, ctx),
             "pit_label": ctx.pit_labels.get(idx),
             "laps_started": ctx.laps_started[idx],
-            "last_lap_time_formatted": TimeFormatter.format_lap_time(last_lap_seconds),
             "last_lap_seconds": last_lap_seconds,
             "best_lap_seconds": ctx.best_lap_times[idx],
             "session_fastest_lap_seconds": ctx.session_fastest_lap,
@@ -86,10 +81,6 @@ class CarDataBuilder(BaseCarBuilder):
                 d["position"] or 9999,
             ),
         )
-
-    def _format_lap_dist(self, idx: int, ctx: LeaderboardContext) -> float:
-        dist: float = ctx.lap_dist_pct[idx]
-        return round(dist, 3) if isinstance(dist, float) and dist >= 0 else None
 
     def _resolve_position(
         self,
