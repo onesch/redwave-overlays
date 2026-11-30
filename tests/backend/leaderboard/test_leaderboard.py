@@ -7,11 +7,43 @@ from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import Leaderboard
 
 
-def test_get_session_info_returns_expected(mock_values, mock_ctx):
+def test_build_session_info_formats_the_session_counters(mock_values, mock_ctx):
     lb = Leaderboard(mock_values())
-    data = lb.get_session_info(player_idx=0, ctx=mock_ctx())
-    assert data["session_laps"] == 10
-    assert data["player_lap_time"] == pytest.approx(11.1)
+
+    # Race of 10 laps, player's lap 11.1 s, 100 s driven: the time is
+    # estimated from the laps (10 * 11.1 = 111 s).
+    assert lb._build_session_info(player_idx=0, ctx=mock_ctx()) == {
+        "time_current": "01:40m",
+        "time_total": "~00:01m",
+        "laps_total": "10",
+    }
+
+
+def test_build_session_info_estimates_the_laps_of_a_time_limited_session(
+    mock_values, mock_ctx
+):
+    irsdk = mock_values()
+    session_info = irsdk.get_value("SessionInfo")
+    session_info["Sessions"][1]["SessionLaps"] = "unlimited"
+
+    data = Leaderboard(irsdk)._build_session_info(player_idx=0, ctx=mock_ctx())
+
+    # SessionTimeTotal 100 s / 11.1 s.
+    assert data["time_total"] == "00:01m"
+    assert data["laps_total"] == "~9.0"
+
+
+def test_build_session_info_sends_none_for_an_unknown_session_time(
+    mock_values, mock_ctx
+):
+    irsdk = mock_values()
+    get_value = irsdk.get_value
+    irsdk.get_value = lambda key: None if key == "SessionTime" else get_value(key)
+
+    data = Leaderboard(irsdk)._build_session_info(player_idx=0, ctx=mock_ctx())
+
+    # The frontend shows its own placeholder for a missing time.
+    assert data["time_current"] is None
 
 
 @pytest.mark.parametrize(
@@ -32,30 +64,6 @@ def test_player_lap_time_returns_best_or_reference_lap(
     ctx = mock_ctx(best_lap_times=best_lap_times)
 
     assert Leaderboard._player_lap_time(player_idx, ctx) == expected
-
-
-def test_get_session_time_returns_lap_based(mock_service):
-    current_session = {"SessionType": "Race", "SessionLaps": 10}
-    player_lap_time = 80.0
-
-    session_time, is_approximate = mock_service.get_session_time(
-        current_session, player_lap_time,
-    )
-
-    assert isinstance(session_time, float)
-    assert is_approximate is True
-
-
-def test_get_session_time_falls_back_to_total(mock_service):
-    current_session = {"SessionType": "Race", "SessionLaps": "unlimited"}
-    player_lap_time = 80.0
-
-    session_time, is_approximate = mock_service.get_session_time(
-        current_session, player_lap_time,
-    )
-
-    assert session_time == mock_service.irsdk.get_value("SessionTimeTotal")
-    assert is_approximate is False
 
 
 def test_leaderboard_snapshot_structure(mock_service):
@@ -156,17 +164,6 @@ def test_build_context_clears_pit_stops_of_the_previous_session(mock_service):
     ctx = mock_service._build_context()
 
     assert ctx.pit_labels == {}
-
-
-def test_get_current_session_empty_or_out_of_bounds(mock_service):
-    assert (
-        mock_service._get_current_session({"Sessions": [], "CurrentSessionNum": 0})
-        == {}
-    )
-    assert (
-        mock_service._get_current_session({"Sessions": [{}], "CurrentSessionNum": 2})
-        == {}
-    )
 
 
 def test_build_context_success(mock_service):

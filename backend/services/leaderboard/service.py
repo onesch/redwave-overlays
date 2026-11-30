@@ -1,18 +1,17 @@
 import time
-from typing import Any, Literal
+from typing import Any
 
 from backend.components.car_class import CarClassComponent
 from backend.components.lap_relation import LapRelationComponent
 from backend.components.lap_time import LapTimeComponent
 from backend.components.pit_stop import PitStopComponent
+from backend.components.session import SessionComponent
 from backend.components.track_position import CarPositionContext
 from backend.components.track_time_line import TrackTimeLineComponent
 from backend.services.base import BaseService
 from backend.services.irsdk.service import IRSDKService
 from backend.services.leaderboard.car_data_builder import CarDataBuilder
 from backend.services.leaderboard.context import LeaderboardContext
-from backend.services.leaderboard.lap_times.formatter import TimeFormatter
-from backend.services.leaderboard.lap_times.service import LapTimeService
 from backend.services.leaderboard.neighbors import NeighborsService
 from backend.utils.irating_calculation import IRatingCalculator
 
@@ -21,7 +20,6 @@ class Leaderboard(BaseService):
     """Main service for building leaderboard telemetry data."""
 
     def __init__(self, irsdk_service):
-        self.lap_times = LapTimeService()
         builder = CarDataBuilder(irsdk_service)
         super().__init__(irsdk_service, builder)
         self.neighbors = NeighborsService(builder)
@@ -43,7 +41,7 @@ class Leaderboard(BaseService):
             "player": self.builder.build(player_idx, ctx),
             "neighbors": self.neighbors.get_neighbors(player_idx, ctx),
             "leaderboard_data": {
-                **self.get_session_info(player_idx, ctx),
+                **self._build_session_info(player_idx, ctx),
                 "sof": ctx.sof,
             },
             "irating_deltas": ctx.irating_deltas,
@@ -291,52 +289,59 @@ class Leaderboard(BaseService):
         }
         return self.irating_calculator.calculate_sof(race_results)
 
-    def get_session_time(
-        self,
-        current_session: dict,
-        player_lap_time: float | None,
-    ) -> tuple[float, bool]:
-        """
-        Calculate session time and whether it was derived from lap count.
-        Returns (session_time, is_approximate).
-        """
-        lap_calculated = self.lap_times.calculate_session_time_based_on_laps(
-            current_session,
-            player_lap_time,
-        )
-        if lap_calculated is not None:
-            return lap_calculated, True
-        return self.irsdk.get_value("SessionTimeTotal"), False
-
-    def get_session_info(
+    def _build_session_info(
         self,
         player_idx: int,
         ctx: LeaderboardContext,
     ) -> dict[str, Any]:
-        """Public method returning structured session info for a player."""
+        """
+        Build the session counters of the leaderboard, ready to show.
+
+        A session is limited by laps or by time: the limit is shown as it is,
+        the other one is estimated from the lap time of the player's car and
+        marked with "~". The current lap comes from the player's car data.
+
+        Exemplar:
+
+            Race of 20 minutes, lap time 80.0 seconds, 305.0 seconds driven:
+
+            {"time_current": "05:05m", "time_total": "00:20m", "laps_total": "~15.0"}
+
+            Race of 10 laps, lap time 80.0 seconds, 305.0 seconds driven:
+
+            {"time_current": "05:05m", "time_total": "~00:13m", "laps_total": "10"}
+
+        Args:
+            player_idx: Car index of the player.
+            ctx: Leaderboard context of the current snapshot.
+
+        Returns:
+            The formatted counters, None for a value that is unknown.
+        """
         session_info: dict[str, Any] = self.irsdk.get_value("SessionInfo") or {}
-        current_session = self._get_current_session(session_info)
-        session_laps: int | Literal["unlimited"] = current_session.get("SessionLaps")
-        session_time_current: float = self.irsdk.get_value("SessionTime")
 
-        player_lap_time = self._player_lap_time(player_idx, ctx)
+        session = SessionComponent.current_session(session_info)
+        lap_time = self._player_lap_time(player_idx, ctx)
+        session_time_total = self.irsdk.get_value("SessionTimeTotal")
+        session_time_current = self.irsdk.get_value("SessionTime")
 
-        session_time, is_approximate = self.get_session_time(
-            current_session, player_lap_time,
+        time_total, time_is_estimate = SessionComponent.total_time(
+            session, lap_time, session_time_total,
         )
-        resolved_session_time_current = TimeFormatter.format_session_time(
-            session_time_current, show_seconds=True,
-        )
-        session_time_formatted = TimeFormatter.format_session_time(
-            session_time, show_seconds=False,
+        laps_total, laps_is_estimate = SessionComponent.total_laps(
+            session, lap_time, session_time_total,
         )
 
         return {
-            "session_laps": session_laps,
-            "player_lap_time": player_lap_time,
-            "session_time": session_time,
-            "session_time_current": resolved_session_time_current,
-            "session_time_formatted": f"~{session_time_formatted}" if is_approximate else session_time_formatted,
+            "time_current": SessionComponent.format_session_time(
+                session_time_current, show_seconds=True,
+            ),
+            "time_total": SessionComponent.format_session_time(
+                time_total, show_seconds=False, approximate=time_is_estimate,
+            ),
+            "laps_total": SessionComponent.format_laps(
+                laps_total, approximate=laps_is_estimate,
+            ),
         }
 
     @staticmethod
@@ -400,9 +405,3 @@ class Leaderboard(BaseService):
 
         self._last_session_num = current_num
         self._last_session_time = session_time
-
-    def _get_current_session(self, session_info: dict) -> dict:
-        """Return the current session dictionary from session info."""
-        sessions = session_info.get("Sessions", [])
-        current_num = session_info.get("CurrentSessionNum", 0)
-        return sessions[current_num] if current_num < len(sessions) else {}

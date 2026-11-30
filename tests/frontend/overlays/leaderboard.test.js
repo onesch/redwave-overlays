@@ -110,7 +110,7 @@ test('LeaderboardRenderer places the closest neighbors right next to the player 
   const rendered = {};
   renderer.renderCar = (rowId, car) => { rendered[rowId] = car.name; };
   renderer.renderPlayer = () => {};
-  renderer.updateSessionLapTime = () => {};
+  renderer.updateSessionLaps = () => {};
   renderer.updateStrengthOfField = () => {};
   renderer.updateSessionTime = () => {};
 
@@ -192,6 +192,39 @@ test('LeaderboardRenderer draws the class color gradient only when the backend s
   // Single-class session or a class without a color: no gradient.
   renderer.renderPositionAndCar(row, { pos: 1, car_number: '12', class_color: null });
   assert.equal(num.style.backgroundImage, '');
+});
+
+test('LeaderboardRenderer shows a placeholder for an unknown session time', async () => {
+  const { FakeDocument } = require('../helpers/dom');
+  const { LeaderboardRenderer } = await import(LEADERBOARD_RENDERER);
+
+  const document = new FakeDocument({ 'time-current': '', 'time-total': '' });
+  const renderer = new LeaderboardRenderer(document);
+
+  renderer.updateSessionTime('10:05m', '~01:01h');
+  assert.equal(document.getElementById('time-current').textContent, '10:05m');
+  assert.equal(document.getElementById('time-total').textContent, '~01:01h');
+
+  // The backend sends null when the time is unknown.
+  renderer.updateSessionTime(null, null);
+  assert.equal(document.getElementById('time-current').textContent, '--:--');
+  assert.equal(document.getElementById('time-total').textContent, '--:--');
+});
+
+test('LeaderboardRenderer shows the session laps as sent by the backend', async () => {
+  const { FakeDocument } = require('../helpers/dom');
+  const { LeaderboardRenderer } = await import(LEADERBOARD_RENDERER);
+
+  const document = new FakeDocument({ 'laps-current': '', 'laps-total': '' });
+  const renderer = new LeaderboardRenderer(document);
+
+  renderer.updateSessionLaps(3, '~15.0');
+  assert.equal(document.getElementById('laps-current').textContent, 3);
+  assert.equal(document.getElementById('laps-total').textContent, '~15.0');
+
+  // The backend sends null when the laps can not be estimated.
+  renderer.updateSessionLaps(3, null);
+  assert.equal(document.getElementById('laps-total').textContent, '--');
 });
 
 test('LeaderboardRenderer colors the gap by the lap flags of the car', async () => {

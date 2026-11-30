@@ -50,19 +50,17 @@ export class LeaderboardRenderer extends BaseRenderer {
             }
         }
 
-        // Update session lap time
-        this.updateSessionLapTime(
-            data.leaderboard_data.session_laps,
-            data.leaderboard_data.session_time,
-            data.leaderboard_data.player_lap_time,
-            data.player.laps_started
+        // Update session laps
+        this.updateSessionLaps(
+            data.player.laps_started,
+            data.leaderboard_data.laps_total,
         );
         // Update Strength of Field
         this.updateStrengthOfField(data.leaderboard_data.sof);
         // Update session time
         this.updateSessionTime(
-            data.leaderboard_data.session_time_current,
-            data.leaderboard_data.session_time_formatted,
+            data.leaderboard_data.time_current,
+            data.leaderboard_data.time_total,
         );
     }
 
@@ -344,16 +342,13 @@ export class LeaderboardRenderer extends BaseRenderer {
         }
     }
 
-    updateSessionLapTime(sessionLaps, sessionTime, playerLapTime, lapsStarted) {
+    updateSessionLaps(lapsStarted, lapsTotal) {
         const currentElement = this.document.getElementById('laps-current');
         const totalElement = this.document.getElementById('laps-total');
 
         currentElement.textContent = lapsStarted;
-        if (sessionLaps !== "unlimited") {
-            totalElement.textContent = sessionLaps;
-        } else {
-            totalElement.textContent = `~${(sessionTime / playerLapTime).toFixed(1)}`;
-        }
+        // Formatted by the backend ("10", "~15.0"), null when unknown.
+        totalElement.textContent = lapsTotal ?? '--';
     }
 
     updateStrengthOfField(sof) {
@@ -364,7 +359,8 @@ export class LeaderboardRenderer extends BaseRenderer {
     updateSessionTime(current_time, total_time) {
         const currentElement = this.document.getElementById('time-current');
         const totalElement = this.document.getElementById('time-total');
-        currentElement.textContent = current_time;
-        totalElement.textContent = total_time;
+        // The backend sends null when the time is unknown.
+        currentElement.textContent = current_time ?? '--:--';
+        totalElement.textContent = total_time ?? '--:--';
     }
 }

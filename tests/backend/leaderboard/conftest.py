@@ -1,7 +1,6 @@
 import pytest
 from typing import Callable
 
-from backend.services.leaderboard.lap_times.service import LapTimeService
 from backend.services.leaderboard.neighbors import NeighborsService
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import (
@@ -35,14 +34,6 @@ def mock_neighbors(mock_builder: CarDataBuilder) -> NeighborsService:
     """
 
     return NeighborsService(mock_builder)
-
-
-@pytest.fixture
-def mock_lap_times():
-    """
-    Returns the LapTimeService initialized with default values.
-    """
-    return LapTimeService()
 
 
 @pytest.fixture
