@@ -119,3 +119,72 @@ def test_format_session_time_marks_an_estimate():
         SessionComponent.format_session_time(None, show_seconds=False, approximate=True)
         is None
     )
+
+
+# --- is_changed ---
+
+
+def test_is_changed_is_true_for_the_first_session():
+    assert SessionComponent().is_changed(0, 2, 4204.5) is True
+
+
+def test_is_changed_is_false_for_the_same_session():
+    session = SessionComponent()
+    session.is_changed(0, 2, 4204.5)
+
+    assert session.is_changed(0, 2, 4205.5) is False
+
+
+@pytest.mark.parametrize(
+    "session_id,session_num",
+    [
+        (0, 3),    # the next session: practice -> qualify
+        (0, 1),    # a previous session: race -> qualify
+        (7, 2),    # another event
+    ],
+)
+def test_is_changed_is_true_for_another_session(session_id, session_num):
+    session = SessionComponent()
+    session.is_changed(0, 2, 4204.5)
+
+    assert session.is_changed(session_id, session_num, 4205.5) is True
+
+
+def test_is_changed_is_true_when_the_session_restarts():
+    session = SessionComponent()
+    session.is_changed(0, 2, 4217.9)
+
+    assert session.is_changed(0, 2, 0.1) is True
+    # The restarted session goes on.
+    assert session.is_changed(0, 2, 1.2) is False
+
+
+def test_is_changed_compares_the_time_of_the_new_session_only():
+    session = SessionComponent()
+    session.is_changed(0, 2, 18.2)
+    session.is_changed(0, 1, 0.1)    # race -> qualify
+
+    assert session.is_changed(0, 1, 1.2) is False
+
+
+@pytest.mark.parametrize(
+    "session_id,session_num",
+    [(None, 2), (0, None), (None, None)],
+)
+def test_is_changed_ignores_an_unknown_session(session_id, session_num):
+    session = SessionComponent()
+    assert session.is_changed(session_id, session_num, 10.0) is False
+
+    session.is_changed(0, 2, 10.0)
+    assert session.is_changed(session_id, session_num, 11.0) is False
+    # The known session is still remembered.
+    assert session.is_changed(0, 2, 12.0) is False
+
+
+def test_is_changed_without_session_time_checks_the_session_only():
+    session = SessionComponent()
+    session.is_changed(0, 2, 100.0)
+
+    assert session.is_changed(0, 2, None) is False
+    # The last known time is kept for the next check.
+    assert session.is_changed(0, 2, 50.0) is True

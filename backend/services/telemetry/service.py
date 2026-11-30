@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 from typing import Any
 
+from backend.components.session import SessionComponent
 from backend.services.base import BaseService
-from backend.services.session_tracker import SessionKey, SessionTracker
 
 # Pedal values above these thresholds count as braking / throttle application.
 BRAKE_THRESHOLD = 0.05
@@ -25,7 +25,7 @@ class TelemetryService(BaseService):
     """Business logic service working with telemetry data."""
 
     def __init__(self, irsdk_service):
-        self.session_tracker = SessionTracker()
+        self.session = SessionComponent()
         super().__init__(irsdk_service, builder=None)
         self._reset_speed_metrics()
 
@@ -56,11 +56,11 @@ class TelemetryService(BaseService):
         weekend_info: dict[str, Any] = (
             self.irsdk.get_value("WeekendInfo") or {}
         )
-        session_key = SessionKey(
+        if self.session.is_changed(
             session_id=weekend_info.get("SessionID"),
             session_num=self.irsdk.get_value("SessionNum"),
-        )
-        if self.session_tracker.is_changed(session_key):
+            session_time=self.irsdk.get_value("SessionTime"),
+        ):
             self._reset_speed_metrics()
 
         self._track_speed_metrics(ctx)

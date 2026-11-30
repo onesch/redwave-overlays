@@ -143,6 +143,8 @@ def mock_values(irsdk_mock_factory):
             "RadioTransmitCarIdx": -1,
             "SessionTime": 100.0,
             "SessionTimeTotal": 100.0,
+            "SessionNum": 1,
+            "WeekendInfo": {"SessionID": 1},
             "QualifyResultsInfo": {
                 "Results": [
                     {"CarIdx": 0, "Position": 1, "ClassPosition": 1},

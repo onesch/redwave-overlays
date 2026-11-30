@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 from backend.components.car_class import CarClassComponent
 from backend.components.lap_relation import LapRelationComponent
-from backend.services.session_tracker import SessionKey, SessionTracker
+from backend.components.session import SessionComponent
 from backend.services.base import (
     BaseService,
     BaseCarBuilder,
@@ -63,7 +63,7 @@ class TrackMapService(BaseService):
     """Business logic service working with track-map data."""
 
     def __init__(self, irsdk_service):
-        self.session_tracker = SessionTracker()
+        self.session = SessionComponent()
 
         self._current_track_id: int | None = None
         self._current_track: dict | None = None
@@ -146,11 +146,11 @@ class TrackMapService(BaseService):
             self.irsdk.get_value("WeekendInfo") or {}
         )
 
-        session_key = SessionKey(
+        is_session_changed = self.session.is_changed(
             session_id=weekend_info.get("SessionID"),
             session_num=self.irsdk.get_value("SessionNum"),
+            session_time=self.irsdk.get_value("SessionTime"),
         )
-        is_session_changed = self.session_tracker.is_changed(session_key)
 
         cars = []
         for idx in range(len(ctx.drivers)):

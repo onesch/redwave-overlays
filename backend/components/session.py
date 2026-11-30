@@ -5,9 +5,68 @@ from backend.components.lap_time import LapTimeComponent
 
 class SessionComponent:
     """
-    The current session of SessionInfo: which session runs now, how long it
-    lasts in time and laps and how they are shown.
+    The current session of SessionInfo: which session runs now, whether it
+    has changed, how long it lasts in time and laps and how they are shown.
+
+    Only is_changed() keeps state (the last session seen), so every service
+    that follows session changes has its own instance; the other methods are
+    static.
     """
+
+    def __init__(self) -> None:
+        # The last (SessionID, SessionNum) and SessionTime seen by is_changed().
+        self._last_key: tuple[Any, Any] | None = None
+        self._last_session_time: float | None = None
+
+    def is_changed(
+        self,
+        session_id: Any,
+        session_num: Any,
+        session_time: float | None,
+    ) -> bool:
+        """
+        Return True when a new session starts, so its state can be reset.
+
+        A new session is another event (SessionID), another session of the
+        event (SessionNum, in either direction) or a restart of the same
+        session (SessionTime goes back). A replay does not count:
+        rewinding it changes ReplaySessionTime, not SessionTime. The first
+        session seen is new as well.
+
+        Exemplar:
+
+            is_changed(0, 2, 4204.5)  >>> True     # first session seen
+            is_changed(0, 2, 4205.5)  >>> False
+            is_changed(0, 2, 0.1)     >>> True     # race restarted
+            is_changed(0, 1, 0.2)     >>> True     # race -> qualify
+            is_changed(7, 1, 30.0)    >>> True     # another event
+            is_changed(None, 1, 31.0) >>> False    # unknown, ignored
+
+        Args:
+            session_id: WeekendInfo.SessionID.
+            session_num: SessionNum.
+            session_time: SessionTime in seconds.
+
+        Returns:
+            True for a new session, False for the same one or when the
+            session is unknown (SessionID or SessionNum is None).
+        """
+        if session_id is None or session_num is None:
+            return False
+
+        key = (session_id, session_num)
+        changed = key != self._last_key
+        restarted = (
+            not changed
+            and session_time is not None
+            and self._last_session_time is not None
+            and session_time < self._last_session_time
+        )
+
+        self._last_key = key
+        if session_time is not None:
+            self._last_session_time = session_time
+        return changed or restarted
 
     @staticmethod
     def current_session(session_info: dict[str, Any]) -> dict[str, Any]:

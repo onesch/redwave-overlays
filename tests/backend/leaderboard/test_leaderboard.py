@@ -1,5 +1,4 @@
 import pytest
-from unittest.mock import MagicMock
 
 from backend.components.car_class import CarClassComponent
 from backend.components.track_position import CarPositionContext
@@ -105,38 +104,41 @@ def test_is_multiclass_returns_true_for_multiple_classes(mock_ctx):
     assert CarClassComponent.is_multiclass(ctx.drivers) is True
 
 
-def test_reset_pit_stops_calls_reset_on_new_session(mock_service):
-    mock_service._last_session_num = 1
-    mock_service._last_session_time = 100.0
-    session_info = {"CurrentSessionNum": 2}
-    mock_service.pit_stops.clear = MagicMock()
+def _leaderboard_with_a_pit_stop(mock_values, **changes):
+    """
+    A leaderboard that has seen the mocked session and a pit stop of car 0
+    on lap 3, then reads the mocked values with the given changes.
+    """
+    irsdk = mock_values()
+    lb = Leaderboard(irsdk)
+    lb._build_context()
+    lb.pit_stops.update(laps_started=[3], is_pitroad=[True], now=0.0)
 
-    mock_service._reset_pit_stops(session_info, session_time=200.0)
-
-    mock_service.pit_stops.clear.assert_called_once()
-
-
-def test_reset_pit_stops_does_not_call_reset_on_same_session(mock_service):
-    mock_service._last_session_num = 2
-    mock_service._last_session_time = 100.0
-    session_info = {"CurrentSessionNum": 2}
-    mock_service.pit_stops.clear = MagicMock()
-
-    mock_service._reset_pit_stops(session_info, session_time=101.0)
-
-    mock_service.pit_stops.clear.assert_not_called()
+    read = irsdk.get_value.side_effect
+    irsdk.get_value.side_effect = lambda key: changes.get(key, read(key))
+    return lb
 
 
-def test_reset_pit_stops_resets_on_same_session_restart(mock_service):
-    mock_service._last_session_num = 2
-    mock_service._last_session_time = 1200.0
-    session_info = {"CurrentSessionNum": 2}
-    mock_service.pit_stops.clear = MagicMock()
+def test_update_pit_stops_keeps_the_pit_stops_of_the_same_session(mock_values):
+    lb = _leaderboard_with_a_pit_stop(mock_values, SessionTime=101.0)
 
-    mock_service._reset_pit_stops(session_info, session_time=0.0)
+    assert lb._build_context().pit_labels != {}
 
-    mock_service.pit_stops.clear.assert_called_once()
-    assert mock_service._last_session_time == 0.0
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"SessionNum": 2},                       # another session
+        {"WeekendInfo": {"SessionID": 2}},       # another event
+        {"SessionTime": 0.5},                    # restart
+    ],
+)
+def test_update_pit_stops_clears_the_pit_stops_of_the_previous_session(
+    mock_values, changes
+):
+    lb = _leaderboard_with_a_pit_stop(mock_values, **changes)
+
+    assert lb._build_context().pit_labels == {}
 
 
 def test_build_context_collects_pit_labels_of_the_snapshot(mock_values, monkeypatch):
@@ -154,16 +156,6 @@ def test_build_context_collects_pit_labels_of_the_snapshot(mock_values, monkeypa
 
     # Car 1 is on the pit road on lap 5 (CarIdxLap).
     assert ctx.pit_labels == {1: "IN L5"}
-
-
-def test_build_context_clears_pit_stops_of_the_previous_session(mock_service):
-    mock_service.pit_stops.update(laps_started=[3], is_pitroad=[True], now=0.0)
-    # The mocked SessionInfo is on CurrentSessionNum 1.
-    mock_service._last_session_num = 0
-
-    ctx = mock_service._build_context()
-
-    assert ctx.pit_labels == {}
 
 
 def test_build_context_success(mock_service):

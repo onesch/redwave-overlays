@@ -28,8 +28,7 @@ class Leaderboard(BaseService):
         # Learned across snapshots, so it lives in the service.
         self.track_time_line = TrackTimeLineComponent()
         self.pit_stops = PitStopComponent()
-        self._last_session_num: int | None = None
-        self._last_session_time: float | None = None
+        self.session = SessionComponent()
 
     def _build_snapshot(self, ctx: LeaderboardContext) -> dict[str, Any]:
         # Read once in _build_context(): the snapshot and the context
@@ -214,12 +213,13 @@ class Leaderboard(BaseService):
 
         Runs once per snapshot for every car, so the pit stops are followed
         even for cars that are not shown (only the player and the neighbors
-        are built). Pit stops of the previous session are cleared first.
+        are built). Pit stops of the previous session are cleared first
+        (see SessionComponent.is_changed).
 
-        Example:
+        Exemplar:
 
-            Session 1, car 3 on the pit road on lap 5  -> {3: "IN L5"}
-            Session changes to 2 (or restarts)         -> cleared -> {}
+            Session 1, car 3 on the pit road on lap 5  >>> {3: "IN L5"}
+            Session changes to 2 (or restarts)         >>> cleared >>> {}
 
         Args:
             ctx: Leaderboard context of the current snapshot.
@@ -227,8 +227,13 @@ class Leaderboard(BaseService):
         Returns:
             Pit labels keyed by car index (see PitStopComponent.labels).
         """
-        session_info: dict[str, Any] = self.irsdk.get_value("SessionInfo") or {}
-        self._reset_pit_stops(session_info, self.irsdk.get_value("SessionTime"))
+        weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
+        if self.session.is_changed(
+            session_id=weekend_info.get("SessionID"),
+            session_num=self.irsdk.get_value("SessionNum"),
+            session_time=self.irsdk.get_value("SessionTime"),
+        ):
+            self.pit_stops.clear()
 
         now = time.time()
         self.pit_stops.update(
@@ -384,24 +389,3 @@ class Leaderboard(BaseService):
             best_lap=best_lap,
             est_lap_time=est_lap_time,
         )
-
-    def _reset_pit_stops(
-        self,
-        session_info: dict,
-        session_time: float | None,
-    ) -> None:
-        """Clear the pit stops when the session changes or restarts."""
-        current_num = session_info.get("CurrentSessionNum", 0)
-
-        session_changed = self._last_session_num != current_num
-        session_restarted = (
-            session_time is not None
-            and self._last_session_time is not None
-            and session_time < self._last_session_time
-        )
-
-        if session_changed or session_restarted:
-            self.pit_stops.clear()
-
-        self._last_session_num = current_num
-        self._last_session_time = session_time
