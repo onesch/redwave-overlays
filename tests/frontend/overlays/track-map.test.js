@@ -112,7 +112,7 @@ test('TrackMapRenderer positions cars and removes them when they leave the track
   renderer.render({
     status: 'ok',
     player_id: 7,
-    cars: [{ player_id: 7, car_number: '07', color: '#f00', lap_dist_pct: 0.5 }],
+    cars: [{ player_id: 7, car_number: '07', class_color: '#f00', lap_dist_pct: 0.5 }],
   });
 
   // Half a lap is the middle of the line; the 300x75 view box is centered
@@ -132,8 +132,8 @@ test('TrackMapRenderer styles cars by class only in multiclass sessions', async 
   const document = createTrackMapDocument();
   const renderer = new TrackMapRenderer(document);
   const cars = [
-    { player_id: 1, car_number: '1', class_id: 10, color: '#ffda59', lap_dist_pct: 0.1 },
-    { player_id: 2, car_number: '2', class_id: 20, color: '#000080', lap_dist_pct: 0.2 },
+    { player_id: 1, car_number: '1', class_id: 10, class_color: '#ffda59', lap_dist_pct: 0.1 },
+    { player_id: 2, car_number: '2', class_id: 20, class_color: '#000080', lap_dist_pct: 0.2 },
   ];
 
   renderer.setTrackType('circle');
@@ -153,7 +153,7 @@ test('TrackMapRenderer styles cars by class only in multiclass sessions', async 
   renderer.render({
     status: 'ok',
     multiclass: false,
-    cars: cars.map((car) => ({ ...car, color: null })),
+    cars: cars.map((car) => ({ ...car, class_color: null })),
   });
   assert.equal(dark.style['--car-color'], undefined);
   assert.equal(dark.dataset.shape, 'circle');

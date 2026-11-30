@@ -31,7 +31,7 @@ class CarDataBuilder(BaseCarBuilder):
             "irating": driver.get("IRating"),
             "license": driver.get("LicString"),
             "is_radio_transmitting": self._is_radio_transmitting(driver, ctx),
-            "car_class_color": CarClassComponent.class_color(
+            "class_color": CarClassComponent.class_color(
                 driver.get("CarClassColor"), ctx.multiclass
             ),
             "pit_label": ctx.pit_labels.get(idx),

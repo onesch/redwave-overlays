@@ -151,8 +151,8 @@ export class LeaderboardRenderer extends BaseRenderer {
         numElement.textContent = car.car_number ? `#${car.car_number}` : '--';
 
         // The backend sends the class color ('#rrggbb') only in multiclass sessions.
-        if (car.car_class_color) {
-            this.applyGradient(numElement, car.car_class_color);
+        if (car.class_color) {
+            this.applyGradient(numElement, car.class_color);
         } else {
             numElement.style.backgroundImage = '';
             numElement.style.color = '';

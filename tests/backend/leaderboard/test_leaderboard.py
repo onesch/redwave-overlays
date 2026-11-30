@@ -75,7 +75,7 @@ def test_leaderboard_snapshot_multiclass(mock_values):
     lb = Leaderboard(mock_values(is_multiclass=True))
     snapshot = lb.get_snapshot()
     # Multiclass is decided by the backend: the class colors are sent.
-    assert snapshot["player"]["car_class_color"] == "#ff0000"
+    assert snapshot["player"]["class_color"] == "#ff0000"
 
 
 def test_leaderboard_no_drivers_returns_error(irsdk_mock_factory):

@@ -186,11 +186,11 @@ test('LeaderboardRenderer draws the class color gradient only when the backend s
   const num = document.createElement('div');
   const row = { querySelector: (selector) => ({ '.pos': pos, '.num': num })[selector] ?? null };
 
-  renderer.renderPositionAndCar(row, { pos: 1, car_number: '12', car_class_color: '#ff0000' });
+  renderer.renderPositionAndCar(row, { pos: 1, car_number: '12', class_color: '#ff0000' });
   assert.match(num.style.backgroundImage, /rgba\(255,0,0,1\)/);
 
   // Single-class session or a class without a color: no gradient.
-  renderer.renderPositionAndCar(row, { pos: 1, car_number: '12', car_class_color: null });
+  renderer.renderPositionAndCar(row, { pos: 1, car_number: '12', class_color: null });
   assert.equal(num.style.backgroundImage, '');
 });
 

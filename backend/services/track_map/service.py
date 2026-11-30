@@ -50,7 +50,7 @@ class TrackMapCarBuilder(BaseCarBuilder):
         # Specific fields
         driver = ctx.drivers[idx]
         car["class_id"] = driver.get("CarClassID")
-        car["color"] = CarClassComponent.class_color(
+        car["class_color"] = CarClassComponent.class_color(
             driver.get("CarClassColor"), ctx.multiclass
         )
         lap_delta = ctx.lap_deltas.get(idx)
@@ -163,7 +163,7 @@ class TrackMapService(BaseService):
                     "car_number": car["car_number"],
                     "lap_dist_pct": car["lap_dist_pct"],
                     "class_id": car["class_id"],
-                    "color": car["color"],
+                    "class_color": car["class_color"],
                     "is_lap_ahead": car["is_lap_ahead"],
                     "is_lap_behind": car["is_lap_behind"],
                 }

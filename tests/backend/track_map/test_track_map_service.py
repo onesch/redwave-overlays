@@ -92,7 +92,7 @@ def test_snapshot_cars_contain_class_data(mock_service):
 
     assert car["class_id"] == 1
     # Both cars are in class 1: no class color is shown.
-    assert car["color"] is None
+    assert car["class_color"] is None
 
 
 def test_snapshot_cars_contain_class_colors_in_multiclass_sessions(
@@ -106,7 +106,7 @@ def test_snapshot_cars_contain_class_colors_in_multiclass_sessions(
 
     cars = TrackMapService(irsdk_mock_factory(values)).get_snapshot()["cars"]
 
-    assert [car["color"] for car in cars] == ["#ff0000", "#0000ff"]
+    assert [car["class_color"] for car in cars] == ["#ff0000", "#0000ff"]
 
 
 def test_snapshot_cars_contain_lap_flags_relative_to_player(

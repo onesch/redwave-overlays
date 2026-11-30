@@ -391,7 +391,7 @@ export class TrackMapRenderer extends BaseRenderer {
 
         // The backend sends the class color only in multiclass sessions,
         // otherwise the CSS default color is used.
-        const classColor = car.color;
+        const classColor = car.class_color;
 
         if (classColor) {
             carDiv.style.setProperty('--car-color', classColor);
