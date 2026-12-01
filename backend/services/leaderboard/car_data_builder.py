@@ -25,17 +25,17 @@ class CarDataBuilder(BaseCarBuilder):
 
         return {
             **base_car,
-            "driver_id": driver.get("UserID", idx),
             "pos": self._resolve_position(idx, ctx),
             "name": self._get_first_name(driver),
             "irating": driver.get("IRating"),
+            # Keyed like get_irating_drivers(): UserID, else the car index.
+            "irating_delta": ctx.irating_deltas.get(driver.get("UserID", idx)),
             "license": driver.get("LicString"),
             "is_radio_transmitting": self._is_radio_transmitting(driver, ctx),
             "class_color": CarClassComponent.class_color(
                 driver.get("CarClassColor"), ctx.multiclass
             ),
             "pit_label": ctx.pit_labels.get(idx),
-            "laps_started": ctx.laps_started[idx],
             "last_lap_seconds": last_lap_seconds,
             "best_lap_seconds": ctx.best_lap_times[idx],
             "session_fastest_lap_seconds": ctx.session_fastest_lap,

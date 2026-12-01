@@ -6,40 +6,51 @@ from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import Leaderboard
 
 
-def test_build_session_info_formats_the_session_counters(mock_values, mock_ctx):
+def test_build_session_progress_formats_the_session_counters(mock_values, mock_ctx):
     lb = Leaderboard(mock_values())
 
-    # Race of 10 laps, player's lap 11.1 s, 100 s driven: the time is
-    # estimated from the laps (10 * 11.1 = 111 s).
-    assert lb._build_session_info(player_idx=0, ctx=mock_ctx()) == {
+    # Race of 10 laps, the player on lap 5 with a lap of 11.1 s, 100 s
+    # driven: the time is estimated from the laps (10 * 11.1 = 111 s).
+    assert lb._build_session_progress(player_idx=0, ctx=mock_ctx()) == {
+        "laps_started": 5,
+        "laps_total": "10",
         "time_current": "01:40m",
         "time_total": "~00:01m",
-        "laps_total": "10",
     }
 
 
-def test_build_session_info_estimates_the_laps_of_a_time_limited_session(
+def test_build_session_progress_sends_none_for_unknown_laps_started(
+    mock_values, mock_ctx
+):
+    lb = Leaderboard(mock_values())
+
+    data = lb._build_session_progress(player_idx=0, ctx=mock_ctx(laps_started=[]))
+
+    assert data["laps_started"] is None
+
+
+def test_build_session_progress_estimates_the_laps_of_a_time_limited_session(
     mock_values, mock_ctx
 ):
     irsdk = mock_values()
     session_info = irsdk.get_value("SessionInfo")
     session_info["Sessions"][1]["SessionLaps"] = "unlimited"
 
-    data = Leaderboard(irsdk)._build_session_info(player_idx=0, ctx=mock_ctx())
+    data = Leaderboard(irsdk)._build_session_progress(player_idx=0, ctx=mock_ctx())
 
     # SessionTimeTotal 100 s / 11.1 s.
     assert data["time_total"] == "00:01m"
     assert data["laps_total"] == "~9.0"
 
 
-def test_build_session_info_sends_none_for_an_unknown_session_time(
+def test_build_session_progress_sends_none_for_an_unknown_session_time(
     mock_values, mock_ctx
 ):
     irsdk = mock_values()
     get_value = irsdk.get_value
     irsdk.get_value = lambda key: None if key == "SessionTime" else get_value(key)
 
-    data = Leaderboard(irsdk)._build_session_info(player_idx=0, ctx=mock_ctx())
+    data = Leaderboard(irsdk)._build_session_progress(player_idx=0, ctx=mock_ctx())
 
     # The frontend shows its own placeholder for a missing time.
     assert data["time_current"] is None
@@ -70,12 +81,11 @@ def test_leaderboard_snapshot_structure(mock_service):
     keys = (
         "player",
         "neighbors",
-        "leaderboard_data",
-        "irating_deltas",
+        "session_progress",
+        "sof",
     )
 
     assert all(k in snapshot for k in keys)
-    assert "sof" in snapshot["leaderboard_data"]
 
 
 def test_leaderboard_snapshot_multiclass(mock_values):
@@ -245,12 +255,14 @@ def test_build_car_positions_takes_values_by_car_index():
     }
 
 
-def test_build_snapshot_includes_cached_irating_deltas(mock_service, mock_ctx):
+def test_build_snapshot_sends_the_irating_delta_with_every_car(mock_service, mock_ctx):
     ctx = mock_ctx(irating_deltas={101: 60, 102: 2, 103: -60})
 
     snapshot = mock_service._build_snapshot(ctx)
+    neighbors = snapshot["neighbors"]["ahead"] + snapshot["neighbors"]["behind"]
 
-    assert snapshot["irating_deltas"] == {101: 60, 102: 2, 103: -60}
+    assert snapshot["player"]["irating_delta"] == 60
+    assert sorted(car["irating_delta"] for car in neighbors) == [-60, 2]
 
 
 def test_build_snapshot_uses_player_idx_from_context(mock_service, mock_ctx):

@@ -119,7 +119,7 @@ test('LeaderboardRenderer places the closest neighbors right next to the player 
     renderer.render({
       player: { laps_started: 0 },
       neighbors: { ahead, behind },
-      leaderboard_data: {},
+      session_progress: {},
     });
     return { ...rendered };
   };
@@ -215,16 +215,38 @@ test('LeaderboardRenderer shows the session laps as sent by the backend', async 
   const { FakeDocument } = require('../helpers/dom');
   const { LeaderboardRenderer } = await import(LEADERBOARD_RENDERER);
 
-  const document = new FakeDocument({ 'laps-current': '', 'laps-total': '' });
+  const document = new FakeDocument({ 'laps-started': '', 'laps-total': '' });
   const renderer = new LeaderboardRenderer(document);
 
   renderer.updateSessionLaps(3, '~15.0');
-  assert.equal(document.getElementById('laps-current').textContent, 3);
+  assert.equal(document.getElementById('laps-started').textContent, 3);
   assert.equal(document.getElementById('laps-total').textContent, '~15.0');
 
-  // The backend sends null when the laps can not be estimated.
-  renderer.updateSessionLaps(3, null);
+  // The backend sends null when the laps are unknown.
+  renderer.updateSessionLaps(null, null);
+  assert.equal(document.getElementById('laps-started').textContent, '--');
   assert.equal(document.getElementById('laps-total').textContent, '--');
+});
+
+test('LeaderboardRenderer shows the iRating delta sent with the car', async () => {
+  const { FakeDocument } = require('../helpers/dom');
+  const { LeaderboardRenderer } = await import(LEADERBOARD_RENDERER);
+
+  const document = new FakeDocument();
+  const renderer = new LeaderboardRenderer(document);
+
+  const delta = document.createElement('div');
+  const row = { querySelector: (selector) => (selector === '.ir-delta' ? delta : null) };
+
+  const deltaOf = (car) => {
+    renderer.renderIratingDelta(row, car);
+    return { text: delta.textContent, classes: [...delta.classList.names].sort() };
+  };
+
+  assert.deepEqual(deltaOf({ irating_delta: 60 }), { text: '+60', classes: ['ir-delta', 'positive'] });
+  assert.deepEqual(deltaOf({ irating_delta: -12 }), { text: '-12', classes: ['ir-delta', 'negative'] });
+  // No delta for the driver: the placeholder.
+  assert.deepEqual(deltaOf({ irating_delta: null }), { text: '--', classes: ['ir-delta'] });
 });
 
 test('LeaderboardRenderer colors the gap by the lap flags of the car', async () => {

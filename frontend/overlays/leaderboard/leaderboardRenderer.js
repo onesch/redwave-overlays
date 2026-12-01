@@ -52,15 +52,15 @@ export class LeaderboardRenderer extends BaseRenderer {
 
         // Update session laps
         this.updateSessionLaps(
-            data.player.laps_started,
-            data.leaderboard_data.laps_total,
+            data.session_progress.laps_started,
+            data.session_progress.laps_total,
         );
         // Update Strength of Field
-        this.updateStrengthOfField(data.leaderboard_data.sof);
+        this.updateStrengthOfField(data.sof);
         // Update session time
         this.updateSessionTime(
-            data.leaderboard_data.time_current,
-            data.leaderboard_data.time_total,
+            data.session_progress.time_current,
+            data.session_progress.time_total,
         );
     }
 
@@ -265,7 +265,8 @@ export class LeaderboardRenderer extends BaseRenderer {
         const deltaElement = rowElement.querySelector('.ir-delta');
         if (!deltaElement) return;
 
-        const delta = this.data?.irating_deltas?.[car.driver_id];
+        // Sent with the car by the backend, null when unknown.
+        const delta = car.irating_delta;
         deltaElement.className = 'ir-delta';
 
         if (delta === undefined || delta === null) {
@@ -343,11 +344,11 @@ export class LeaderboardRenderer extends BaseRenderer {
     }
 
     updateSessionLaps(lapsStarted, lapsTotal) {
-        const currentElement = this.document.getElementById('laps-current');
+        const startedElement = this.document.getElementById('laps-started');
         const totalElement = this.document.getElementById('laps-total');
 
-        currentElement.textContent = lapsStarted;
-        // Formatted by the backend ("10", "~15.0"), null when unknown.
+        // Null when unknown; the total is formatted by the backend ("10", "~15.0").
+        startedElement.textContent = lapsStarted ?? '--';
         totalElement.textContent = lapsTotal ?? '--';
     }
 

@@ -39,11 +39,8 @@ class Leaderboard(BaseService):
             "status": "ok",
             "player": self.builder.build(player_idx, ctx),
             "neighbors": self.neighbors.get_neighbors(player_idx, ctx),
-            "leaderboard_data": {
-                **self._build_session_info(player_idx, ctx),
-                "sof": ctx.sof,
-            },
-            "irating_deltas": ctx.irating_deltas,
+            "session_progress": self._build_session_progress(player_idx, ctx),
+            "sof": ctx.sof,
         }
 
     def _build_context(self) -> LeaderboardContext | None:
@@ -294,34 +291,40 @@ class Leaderboard(BaseService):
         }
         return self.irating_calculator.calculate_sof(race_results)
 
-    def _build_session_info(
+    def _build_session_progress(
         self,
         player_idx: int,
         ctx: LeaderboardContext,
     ) -> dict[str, Any]:
         """
-        Build the session counters of the leaderboard, ready to show.
+        Build the session progress of the player, ready to show.
 
         A session is limited by laps or by time: the limit is shown as it is,
         the other one is estimated from the lap time of the player's car and
-        marked with "~". The current lap comes from the player's car data.
+        marked with "~". laps_started is the lap the player's car is on
+        (CarIdxLap).
 
         Exemplar:
 
-            Race of 20 minutes, lap time 80.0 seconds, 305.0 seconds driven:
+            Race of 20 minutes, lap time 80.0 seconds, 305.0 seconds driven,
+            the player on lap 4:
 
-            {"time_current": "05:05m", "time_total": "00:20m", "laps_total": "~15.0"}
+            {"laps_started": 4, "laps_total": "~15.0",
+             "time_current": "05:05m", "time_total": "00:20m"}
 
-            Race of 10 laps, lap time 80.0 seconds, 305.0 seconds driven:
+            Race of 10 laps, lap time 80.0 seconds, 305.0 seconds driven,
+            the player on lap 4:
 
-            {"time_current": "05:05m", "time_total": "~00:13m", "laps_total": "10"}
+            {"laps_started": 4, "laps_total": "10",
+             "time_current": "05:05m", "time_total": "~00:13m"}
 
         Args:
             player_idx: Car index of the player.
             ctx: Leaderboard context of the current snapshot.
 
         Returns:
-            The formatted counters, None for a value that is unknown.
+            The laps and the formatted times, None for a value that is
+                unknown.
         """
         session_info: dict[str, Any] = self.irsdk.get_value("SessionInfo") or {}
 
@@ -338,14 +341,19 @@ class Leaderboard(BaseService):
         )
 
         return {
+            "laps_started": (
+                ctx.laps_started[player_idx]
+                if player_idx < len(ctx.laps_started)
+                else None
+            ),
+            "laps_total": SessionComponent.format_laps(
+                laps_total, approximate=laps_is_estimate,
+            ),
             "time_current": SessionComponent.format_session_time(
                 session_time_current, show_seconds=True,
             ),
             "time_total": SessionComponent.format_session_time(
                 time_total, show_seconds=False, approximate=time_is_estimate,
-            ),
-            "laps_total": SessionComponent.format_laps(
-                laps_total, approximate=laps_is_estimate,
             ),
         }
 
