@@ -93,7 +93,7 @@ class Leaderboard(BaseService):
             lap_dist_pct=ctx.lap_dist_pct,
             reference_idx=player_idx,
         )
-        ctx.car_positions = self.build_car_positions(
+        ctx.car_positions = self._build_car_positions(
             drivers=ctx.drivers,
             lap_dist_pct=ctx.lap_dist_pct,
             est_times=ctx.est_times,
@@ -105,7 +105,7 @@ class Leaderboard(BaseService):
         return ctx
 
     @staticmethod
-    def build_car_positions(
+    def _build_car_positions(
         drivers: list[dict[str, Any]],
         lap_dist_pct: list[float],
         est_times: list[float],

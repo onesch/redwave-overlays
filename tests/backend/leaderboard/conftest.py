@@ -75,7 +75,7 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
         # Built from the context arrays like Leaderboard._build_context() does.
         data.setdefault(
             "car_positions",
-            Leaderboard.build_car_positions(
+            Leaderboard._build_car_positions(
                 drivers=data["drivers"],
                 lap_dist_pct=data["lap_dist_pct"],
                 est_times=data["est_times"],

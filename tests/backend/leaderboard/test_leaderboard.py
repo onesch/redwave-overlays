@@ -219,7 +219,7 @@ def test_build_context_calculates_lap_deltas_from_player(mock_service):
 def test_build_context_collects_car_positions_once_per_snapshot(mock_service):
     ctx = mock_service._build_context()
 
-    assert ctx.car_positions == Leaderboard.build_car_positions(
+    assert ctx.car_positions == Leaderboard._build_car_positions(
         drivers=ctx.drivers,
         lap_dist_pct=ctx.lap_dist_pct,
         est_times=ctx.est_times,
@@ -228,7 +228,7 @@ def test_build_context_collects_car_positions_once_per_snapshot(mock_service):
 
 
 def test_build_car_positions_takes_values_by_car_index():
-    positions = Leaderboard.build_car_positions(
+    positions = Leaderboard._build_car_positions(
         drivers=[
             {"CarClassID": 4074, "CarClassEstLapTime": 230.72},
             {"CarClassID": 4074, "CarClassEstLapTime": 232.76},
