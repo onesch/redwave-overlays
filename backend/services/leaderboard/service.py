@@ -117,8 +117,8 @@ class Leaderboard(BaseService):
         use the same values. A car missing from any of the sources has no
         track data, so the components never get half of a car.
 
-        Exemplar:
-
+        Examples:
+            ```
             drivers      = [{"CarClassID": 4074, "CarClassEstLapTime": 230.72},
                             {"CarClassID": 4074, "CarClassEstLapTime": 232.76},
                             {"CarClassID": 2523, "CarClassEstLapTime": 211.4}]
@@ -131,7 +131,7 @@ class Leaderboard(BaseService):
             }
 
             Car 2 has no telemetry yet and is left out.
-
+            ```
         Args:
             drivers: DriverInfo.Drivers entries.
             lap_dist_pct: Lap distance by car index (CarIdxLapDistPct).
@@ -216,11 +216,11 @@ class Leaderboard(BaseService):
         are built). Pit stops of the previous session are cleared first
         (see SessionComponent.is_changed).
 
-        Exemplar:
-
+        Examples:
+            ```
             Session 1, car 3 on the pit road on lap 5  >>> {3: "IN L5"}
             Session changes to 2 (or restarts)         >>> cleared >>> {}
-
+            ```
         Args:
             ctx: Leaderboard context of the current snapshot.
 
@@ -307,8 +307,8 @@ class Leaderboard(BaseService):
         marked with "~". laps_started is the lap the player's car is on
         (CarIdxLap).
 
-        Exemplar:
-
+        Examples:
+            ```
             Race of 20 minutes, lap time 80.0 seconds, 305.0 seconds driven,
             the player on lap 4:
 
@@ -320,7 +320,7 @@ class Leaderboard(BaseService):
 
             {"laps_started": 4, "laps_total": "10",
              "time_current": "05:05m", "time_total": "~00:13m"}
-
+            ```
         Args:
             player_idx: Car index of the player.
             ctx: Leaderboard context of the current snapshot.

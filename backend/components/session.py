@@ -33,15 +33,15 @@ class SessionComponent:
         rewinding it changes ReplaySessionTime, not SessionTime. The first
         session seen is new as well.
 
-        Exemplar:
-
+        Examples:
+            ```
             is_changed(0, 2, 4204.5)  >>> True     # first session seen
             is_changed(0, 2, 4205.5)  >>> False
             is_changed(0, 2, 0.1)     >>> True     # race restarted
             is_changed(0, 1, 0.2)     >>> True     # race -> qualify
             is_changed(7, 1, 30.0)    >>> True     # another event
             is_changed(None, 1, 31.0) >>> False    # unknown, ignored
-
+            ```
         Args:
             session_id: WeekendInfo.SessionID.
             session_num: SessionNum.
@@ -76,8 +76,8 @@ class SessionComponent:
         A weekend has several sessions (practice, qualify, race);
         CurrentSessionNum is the index of the current one.
 
-        Exemplar:
-
+        Examples:
+            ```
             session_info = {
                 "CurrentSessionNum": 1,
                 "Sessions": [{"SessionType": "Practice"},
@@ -87,7 +87,7 @@ class SessionComponent:
             current_session(session_info) >>> {"SessionType": "Race"}
 
             current_session({"Sessions": [], "CurrentSessionNum": 0}) >>> {}
-
+            ```
         Args:
             session_info: SessionInfo from iRacing.
 
@@ -109,8 +109,8 @@ class SessionComponent:
         Only a race with a lap limit is estimated: the laps of the session
         times the lap time of the player's car.
 
-        Exemplar:
-
+        Examples:
+            ```
             session  = {"SessionType": "Race", "SessionLaps": 10}
             lap_time = 80.0
 
@@ -118,7 +118,7 @@ class SessionComponent:
             race_time_by_laps({..., "SessionLaps": "unlimited"}, 80.0) >>> None
             race_time_by_laps({"SessionType": "Practice", ...}, 80.0)  >>> None
             race_time_by_laps(session, None)                           >>> None
-
+            ```
         Args:
             session: The current session (see current_session).
             lap_time: Lap time of the player's car in seconds.
@@ -151,14 +151,14 @@ class SessionComponent:
         the laps (see race_time_by_laps); otherwise SessionTimeTotal is used.
         The laps are estimated the other way round (see total_laps).
 
-        Exemplar:
-
+        Examples:
+            ```
             session_time_total = 3600.0
 
             Race of 10 laps, lap time 80.0  >>> (800.0, True)
             Race of unlimited laps          >>> (3600.0, False)
             Practice                        >>> (3600.0, False)
-
+            ```
         Args:
             session: The current session (see current_session).
             lap_time: Lap time of the player's car in seconds.
@@ -186,15 +186,15 @@ class SessionComponent:
         the player's car. The time is estimated the other way round (see
         total_time).
 
-        Exemplar:
-
+        Examples:
+            ```
             session_time_total = 1200.0    # 20 min
             lap_time           = 80.0
 
             Race of 10 laps                 >>> (10, False)
             Race of unlimited laps          >>> (15.0, True)
             Unlimited laps, no lap time     >>> (None, False)
-
+            ```
         Args:
             session: The current session (see current_session).
             lap_time: Lap time of the player's car in seconds.
@@ -222,12 +222,12 @@ class SessionComponent:
         An estimate is shown with one decimal and "~" in front, exact laps
         as a whole number.
 
-        Exemplar:
-
+        Examples:
+            ```
             format_laps(10)                       >>> "10"
             format_laps(15.04, approximate=True)  >>> "~15.0"
             format_laps(None)                     >>> None      # no laps
-
+            ```
         Args:
             laps: Total laps (see total_laps).
             approximate: Whether the laps are an estimate.
@@ -254,8 +254,8 @@ class SessionComponent:
         time without seconds is never shorter than a minute, so it ends with
         "h" or "m". An estimate has "~" in front.
 
-        Exemplar:
-
+        Examples:
+            ```
             format_session_time(5,    show_seconds=True)  >>> "00:05s"    # MM:SS
             format_session_time(605,  show_seconds=True)  >>> "10:05m"    # MM:SS
             format_session_time(605,  show_seconds=False) >>> "00:10m"    # HH:MM
@@ -263,7 +263,7 @@ class SessionComponent:
             format_session_time(3665, show_seconds=True)  >>> "01:01:05h" # HH:MM:SS
             format_session_time(None, show_seconds=True)  >>> None        # no time
             format_session_time(800, show_seconds=False, approximate=True) >>> "~00:13m"
-
+            ```
         Args:
             seconds: Time in seconds.
             show_seconds: Whether to show the seconds (the current time) or

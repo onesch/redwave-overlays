@@ -18,8 +18,8 @@ class CarTrackContext:
     the components: LapDistanceComponent.is_valid_lap_dist,
     LapTimeComponent.is_valid_lap_time, CarClassComponent.is_same_class.
 
-    Exemplar:
-
+    Examples:
+        ```
         A GT3 Ferrari halfway around Le Mans:
 
         CarTrackContext(
@@ -28,7 +28,7 @@ class CarTrackContext:
             est_lap_time=230.72,    # DriverInfo.Drivers[i].CarClassEstLapTime
             class_id=4074,          # DriverInfo.Drivers[i].CarClassID
         )
-
+        ```
     Attributes:
         lap_dist_pct (float | None):
             Part of the lap the car has covered since the S/F line, from 0.0
@@ -68,13 +68,13 @@ class LapDistanceComponent:
         Not the same as IsOnTrack, which tells whether the player is in the
         car.
 
-        Exemplar:
-
+        Examples:
+            ```
             is_valid_lap_dist(0.0)   >>> True     # on the S/F line
             is_valid_lap_dist(0.73)  >>> True
             is_valid_lap_dist(-1)    >>> False    # not on the track
             is_valid_lap_dist(None)  >>> False    # no telemetry for the car
-
+            ```
         Args:
             lap_dist_pct: Lap distance of a car (CarIdxLapDistPct).
 
