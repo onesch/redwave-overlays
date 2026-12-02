@@ -1,11 +1,11 @@
 import math
 from typing import Any
 
-from backend.components.lap_time import LapTimeComponent
-from backend.components.track_position import (
+from backend.components.lap_distance import (
     CarTrackContext,
-    TrackPositionComponent,
+    LapDistanceComponent,
 )
+from backend.components.lap_time import LapTimeComponent
 
 # The lap is split into this many equal segments: about 2-14 m of track
 # per segment on real tracks (2.4 km Lime Rock - 13.6 km Le Mans).
@@ -160,7 +160,7 @@ class TrackTimeLineComponent:
             return
 
         if (
-            not TrackPositionComponent.is_on_track(car.lap_dist_pct)
+            not LapDistanceComponent.is_valid_lap_dist(car.lap_dist_pct)
             or car.lap_dist_pct >= 1
         ):
             return
@@ -203,7 +203,7 @@ class TrackTimeLineComponent:
             the time line has no data close around it.
         """
         if (
-            not TrackPositionComponent.is_on_track(lap_dist_pct)
+            not LapDistanceComponent.is_valid_lap_dist(lap_dist_pct)
             or lap_dist_pct >= 1
         ):
             return None
@@ -235,7 +235,7 @@ class TrackTimeLineComponent:
         target point: the time gap to a car at the target point.
 
         The difference of the two times is wrapped across the S/F line
-        by the time line's lap (see TrackPositionComponent.wrap_to_nearest_lap).
+        by the time line's lap (see LapDistanceComponent.wrap_to_nearest_lap).
 
         Example:
 
@@ -270,7 +270,7 @@ class TrackTimeLineComponent:
         if reference_time is None or target_time is None:
             return None
 
-        return TrackPositionComponent.wrap_to_nearest_lap(
+        return LapDistanceComponent.wrap_to_nearest_lap(
             target_time - reference_time,
             self._est_lap_time,
         )

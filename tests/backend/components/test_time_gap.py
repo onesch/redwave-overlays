@@ -1,7 +1,7 @@
 import pytest
 
+from backend.components.lap_distance import CarTrackContext
 from backend.components.time_gap import TimeGapComponent
-from backend.components.track_position import CarTrackContext
 
 
 @pytest.fixture

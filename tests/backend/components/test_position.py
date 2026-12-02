@@ -1,0 +1,58 @@
+import pytest
+
+from backend.components.position import PositionComponent
+
+
+# --- starting_positions ---
+
+
+def test_starting_positions_count_from_one():
+    results = [
+        {"CarIdx": 0, "Position": 1, "ClassPosition": 0},
+        {"CarIdx": 1, "Position": 2, "ClassPosition": 1},
+        {"CarIdx": 2, "Position": 0, "ClassPosition": 0},
+    ]
+
+    assert PositionComponent.starting_positions(results) == (
+        {0: 2, 1: 3, 2: 1},
+        {0: 1, 1: 2, 2: 1},
+    )
+
+
+def test_starting_positions_skip_a_result_without_car_idx():
+    results = [
+        {"CarIdx": 0, "Position": 1, "ClassPosition": 0},
+        {"Position": 2, "ClassPosition": 1},
+    ]
+
+    assert PositionComponent.starting_positions(results) == ({0: 2}, {0: 1})
+
+
+def test_starting_positions_skip_missing_positions():
+    results = [
+        {"CarIdx": 0, "Position": None, "ClassPosition": 0},
+        {"CarIdx": 1, "Position": 2, "ClassPosition": None},
+    ]
+
+    assert PositionComponent.starting_positions(results) == ({1: 3}, {0: 1})
+
+
+def test_starting_positions_are_empty_without_qualify_results():
+    assert PositionComponent.starting_positions([]) == ({}, {})
+
+
+# --- resolve ---
+
+
+@pytest.mark.parametrize(
+    "position,starting_position,expected",
+    [
+        (9, 2, 9),          # classified
+        (0, 2, 2),          # not classified yet: the starting position
+        (0, None, None),    # no qualifying either
+        (-1, 2, None),      # the car has no place
+        (None, 2, 2),       # no telemetry for the car
+    ],
+)
+def test_resolve(position, starting_position, expected):
+    assert PositionComponent.resolve(position, starting_position) == expected

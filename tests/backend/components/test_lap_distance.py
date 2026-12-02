@@ -1,9 +1,9 @@
 import pytest
 
-from backend.components.track_position import TrackPositionComponent
+from backend.components.lap_distance import LapDistanceComponent
 
 
-# --- is_on_track ---
+# --- is_valid_lap_dist ---
 
 
 @pytest.mark.parametrize(
@@ -16,8 +16,8 @@ from backend.components.track_position import TrackPositionComponent
         ("abc", False),
     ],
 )
-def test_is_on_track(value, expected):
-    assert TrackPositionComponent.is_on_track(value) is expected
+def test_is_valid_lap_dist(value, expected):
+    assert LapDistanceComponent.is_valid_lap_dist(value) is expected
 
 
 # --- distance_gap ---
@@ -44,15 +44,15 @@ def test_distance_gap_returns_shortest_signed_gap(
     target_dist,
     expected,
 ):
-    assert TrackPositionComponent.distance_gap(
+    assert LapDistanceComponent.distance_gap(
         reference_dist, target_dist
     ) == pytest.approx(expected)
 
 
 @pytest.mark.parametrize("dist", [-1, None, "abc"])
 def test_distance_gap_without_valid_distance_returns_none(dist):
-    assert TrackPositionComponent.distance_gap(0.5, dist) is None
-    assert TrackPositionComponent.distance_gap(dist, 0.5) is None
+    assert LapDistanceComponent.distance_gap(0.5, dist) is None
+    assert LapDistanceComponent.distance_gap(dist, 0.5) is None
 
 
 # --- wrap_to_nearest_lap ---
@@ -75,6 +75,6 @@ def test_distance_gap_without_valid_distance_returns_none(dist):
     ],
 )
 def test_wrap_to_nearest_lap(value, lap, expected):
-    assert TrackPositionComponent.wrap_to_nearest_lap(value, lap) == pytest.approx(
+    assert LapDistanceComponent.wrap_to_nearest_lap(value, lap) == pytest.approx(
         expected
     )

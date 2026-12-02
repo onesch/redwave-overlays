@@ -1,6 +1,6 @@
 import pytest
 
-from backend.components.track_position import CarTrackContext
+from backend.components.lap_distance import CarTrackContext
 from backend.components.track_time_line import (
     SEGMENTS_PER_LAP,
     TrackTimeLineComponent,
@@ -68,7 +68,7 @@ def test_collect_candidates_wraparound_neighbor_detection(mock_neighbors, mock_c
 
 
 
-def test_other_class_cars_are_kept_in_neighbors_by_track_position(
+def test_other_class_cars_are_kept_in_neighbors_by_lap_distance(
     mock_neighbors,
     mock_ctx,
 ):

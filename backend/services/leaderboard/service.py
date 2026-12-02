@@ -2,11 +2,12 @@ import time
 from typing import Any
 
 from backend.components.car_class import CarClassComponent
+from backend.components.lap_distance import CarTrackContext
 from backend.components.lap_relation import LapRelationComponent
 from backend.components.lap_time import LapTimeComponent
 from backend.components.pit_stop import PitStopComponent
+from backend.components.position import PositionComponent
 from backend.components.session import SessionComponent
-from backend.components.track_position import CarTrackContext
 from backend.components.track_time_line import TrackTimeLineComponent
 from backend.services.base import BaseService
 from backend.services.irsdk.service import IRSDKService
@@ -20,7 +21,7 @@ class Leaderboard(BaseService):
     """Main service for building leaderboard telemetry data."""
 
     def __init__(self, irsdk_service):
-        builder = CarDataBuilder(irsdk_service)
+        builder = CarDataBuilder()
         super().__init__(irsdk_service, builder)
         self.neighbors = NeighborsService(builder)
         self.irating_calculator = IRatingCalculator()
@@ -51,8 +52,9 @@ class Leaderboard(BaseService):
         if not drivers:
             return None
 
+        qualify_info: dict[str, Any] = self.irsdk.get_value("QualifyResultsInfo") or {}
         starting_positions, starting_class_positions = (
-            self.builder.get_starting_positions()
+            PositionComponent.starting_positions(qualify_info.get("Results") or [])
         )
 
         ctx = LeaderboardContext(

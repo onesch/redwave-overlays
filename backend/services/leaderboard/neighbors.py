@@ -1,7 +1,7 @@
 from backend.components.car_class import CarClassComponent
+from backend.components.lap_distance import LapDistanceComponent
 from backend.components.lap_relation import LapRelationComponent
 from backend.components.time_gap import TimeGapComponent
-from backend.components.track_position import TrackPositionComponent
 from backend.services.leaderboard.context import LeaderboardContext
 
 
@@ -90,7 +90,7 @@ class NeighborsService:
                 continue
 
             # Skip cars off the track or level with the player.
-            gap_pct = TrackPositionComponent.distance_gap(
+            gap_pct = LapDistanceComponent.distance_gap(
                 player.lap_dist_pct,
                 car.lap_dist_pct,
             )

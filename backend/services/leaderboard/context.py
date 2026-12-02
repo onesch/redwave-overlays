@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 
-from backend.components.track_position import CarTrackContext
+from backend.components.lap_distance import CarTrackContext
 from backend.components.track_time_line import TrackTimeLineComponent
 from backend.services.base import SessionStateContext
 

@@ -1,15 +1,13 @@
 from typing import Any
 
 from backend.components.car_class import CarClassComponent
+from backend.components.position import PositionComponent
 from backend.services.base import BaseCarBuilder
 from backend.services.leaderboard.context import LeaderboardContext
 
 
 class CarDataBuilder(BaseCarBuilder):
     """Responsible for constructing leaderboard car data entries."""
-
-    def __init__(self, irsdk_service):
-        self.irsdk = irsdk_service
 
     def build(
         self, idx: int, ctx: LeaderboardContext
@@ -84,79 +82,33 @@ class CarDataBuilder(BaseCarBuilder):
             ),
         )
 
-    def _resolve_position(
-        self,
-        idx: int,
-        ctx: LeaderboardContext,
-    ) -> int | None:
+    @staticmethod
+    def _resolve_position(idx: int, ctx: LeaderboardContext) -> int | None:
         """
-        Return the car's effective position.
+        Return the place of a car shown on the leaderboard.
 
-        Uses current telemetry position when available.
-        Falls back to the starting position from QualifyResultsInfo
-        when the current position is zero.
-        """
-        positions: list[int] = (
-            ctx.class_positions
-            if ctx.multiclass
-            else ctx.positions
-        )
+        In a multiclass session the leaderboard shows the class place,
+        otherwise the overall place; `PositionComponent.resolve()` chooses
+        between the current and the starting place.
 
-        position = positions[idx]
-
-        if position == -1:
-            return None
-
-        if position > 0:
-            return position
-
-        starting_positions: dict[int, int] = (
-            ctx.starting_class_positions
-            if ctx.multiclass
-            else ctx.starting_positions
-        )
-
-        return starting_positions.get(idx)
-
-    def get_starting_positions(
-        self,
-    ) -> tuple[dict[int, int], dict[int, int]]:
-        """
-        Return starting overall and class positions from
-        QualifyResultsInfo.
+        Examples:
+            ```
+            Single class, CarIdxPosition[idx] = 0, starting position 2 >>> 2
+            Multiclass, CarIdxClassPosition[idx] = 4                   >>> 4
+            ```
+        Args:
+            idx: Car index.
+            ctx: Leaderboard context of the current snapshot.
 
         Returns:
-            Tuple containing:
-                - overall starting positions by car index
-                - class starting positions by car index
+            The place of the car, or None when it has none.
         """
-        qualify_info: dict[str, Any] = (
-            self.irsdk.get_value("QualifyResultsInfo") or {}
-        )
+        if ctx.multiclass:
+            positions, starting = ctx.class_positions, ctx.starting_class_positions
+        else:
+            positions, starting = ctx.positions, ctx.starting_positions
 
-        qualify_results: list[dict[str, Any]] = (
-            qualify_info.get("Results") or []
-        )
-
-        starting_positions = {}
-        starting_class_positions = {}
-
-        for result in qualify_results:
-            car_idx = result.get("CarIdx")
-
-            if car_idx is None:
-                continue
-
-            position = result.get("Position")
-            class_position = result.get("ClassPosition")
-
-            if position is not None:
-                starting_positions[car_idx] = position + 1
-
-            if class_position is not None:
-                starting_class_positions[car_idx] = class_position + 1
-
-        return starting_positions, starting_class_positions
+        return PositionComponent.resolve(positions[idx], starting.get(idx))
 
     @staticmethod
     def _is_radio_transmitting(

@@ -22,8 +22,8 @@ def test_builder_returns_none_for_pace_car(mock_ctx, mock_builder):
         ("   ", ""),
     ],
 )
-def test_get_first_name(mock_values, username, expected):
-    mock_builder = CarDataBuilder(mock_values())
+def test_get_first_name(username, expected):
+    mock_builder = CarDataBuilder()
     driver = {"UserName": username}
     assert mock_builder._get_first_name(driver) == expected
 
@@ -70,70 +70,6 @@ def test_resolve_position_returns_none_when_starting_position_missing(
         starting_positions={},
     )
     assert mock_builder._resolve_position(0, ctx) is None
-
-
-def test_get_starting_positions_from_qualify_results(mock_builder):
-    positions, class_positions = mock_builder.get_starting_positions()
-    assert positions == {0: 2, 1: 3, 2: 1}
-    assert class_positions == {0: 2, 1: 3, 2: 1}
-
-
-def test_get_starting_positions_skips_result_without_car_idx(
-    mock_builder,
-):
-    mock_builder.irsdk.get_value = lambda key: {
-        "Results": [
-            {
-                "CarIdx": 0,
-                "Position": 1,
-                "ClassPosition": 0,
-            },
-            {
-                "Position": 2,
-                "ClassPosition": 1,
-            },
-        ]
-    }
-
-    positions, class_positions = mock_builder.get_starting_positions()
-
-    assert positions == {0: 2}
-    assert class_positions == {0: 1}
-
-
-def test_get_starting_positions_skips_missing_positions(
-    mock_builder,
-):
-    mock_builder.irsdk.get_value = lambda key: {
-        "Results": [
-            {
-                "CarIdx": 0,
-                "Position": None,
-                "ClassPosition": 0,
-            },
-            {
-                "CarIdx": 1,
-                "Position": 2,
-                "ClassPosition": None,
-            },
-        ]
-    }
-
-    positions, class_positions = mock_builder.get_starting_positions()
-
-    assert positions == {1: 3}
-    assert class_positions == {0: 1}
-
-
-def test_get_starting_positions_returns_empty_when_no_qualify_results(
-    mock_builder,
-):
-    mock_builder.irsdk.get_value.side_effect = lambda key: {}
-
-    positions, class_positions = mock_builder.get_starting_positions()
-
-    assert positions == {}
-    assert class_positions == {}
 
 
 def test_starting_position_falls_back_to_race(mock_builder, mock_ctx):

@@ -1,6 +1,6 @@
 import pytest
 
-from backend.components.track_position import CarTrackContext
+from backend.components.lap_distance import CarTrackContext
 from backend.components.track_time_line import (
     MAX_INTERPOLATION_SPAN,
     SEGMENTS_PER_LAP,

@@ -1,9 +1,9 @@
 from backend.components.car_class import CarClassComponent
-from backend.components.lap_time import LapTimeComponent
-from backend.components.track_position import (
+from backend.components.lap_distance import (
     CarTrackContext,
-    TrackPositionComponent,
+    LapDistanceComponent,
 )
+from backend.components.lap_time import LapTimeComponent
 from backend.components.track_time_line import TrackTimeLineComponent
 
 
@@ -135,7 +135,7 @@ class TimeGapComponent:
         gap = target_est_time - reference.est_time
 
         if LapTimeComponent.is_valid_lap_time(reference_lap):
-            gap = TrackPositionComponent.wrap_to_nearest_lap(gap, reference_lap)
+            gap = LapDistanceComponent.wrap_to_nearest_lap(gap, reference_lap)
 
         return gap
 
@@ -164,7 +164,7 @@ class TimeGapComponent:
             Seconds, positive when the target is ahead. None when either car
             is not on the track or the reference lap is unknown.
         """
-        distance = TrackPositionComponent.distance_gap(
+        distance = LapDistanceComponent.distance_gap(
             reference.lap_dist_pct,
             target.lap_dist_pct,
         )

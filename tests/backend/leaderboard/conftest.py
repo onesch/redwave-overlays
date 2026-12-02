@@ -19,12 +19,12 @@ def mock_service(mock_values: Callable) -> Leaderboard:
 
 
 @pytest.fixture
-def mock_builder(mock_values: Callable) -> CarDataBuilder:
+def mock_builder() -> CarDataBuilder:
     """
-    Returns the CarDataBuilder initialized with mock values.
+    Returns the CarDataBuilder.
     """
 
-    return CarDataBuilder(mock_values())
+    return CarDataBuilder()
 
 
 @pytest.fixture

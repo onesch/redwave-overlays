@@ -1,6 +1,6 @@
 from typing import Any
 
-from backend.components.track_position import TrackPositionComponent
+from backend.components.lap_distance import LapDistanceComponent
 from backend.services.base import BaseService
 from backend.services.radar.context import RadarContext
 from backend.services.radar.constants import (
@@ -193,7 +193,7 @@ class RadarService(BaseService):
         Uses lap distance percentages to compare the longitudinal
         position of each car relative to the player's car.
         Wrap-around at the start/finish line is handled by
-        `TrackPositionComponent.distance_gap()`.
+        `LapDistanceComponent.distance_gap()`.
         Cars off the track (negative lap distance) are skipped.
 
         Example:
@@ -224,7 +224,7 @@ class RadarService(BaseService):
 
             # Longitudinal gap from the player's car; None when either car
             # has no valid lap distance (missing or off the track).
-            gap = TrackPositionComponent.distance_gap(my_pct, pct)
+            gap = LapDistanceComponent.distance_gap(my_pct, pct)
 
             if gap is None:
                 continue
@@ -278,7 +278,7 @@ class RadarService(BaseService):
 
         other_pct = ctx.lap_dist_pct[car_idx]
 
-        delta_pct = TrackPositionComponent.distance_gap(my_pct, other_pct)
+        delta_pct = LapDistanceComponent.distance_gap(my_pct, other_pct)
         if delta_pct is None:
             return None
 

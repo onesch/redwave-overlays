@@ -1,6 +1,6 @@
 from typing import Any, Sequence
 
-from backend.components.track_position import TrackPositionComponent
+from backend.components.lap_distance import LapDistanceComponent
 
 
 class LapRelationComponent:
@@ -87,7 +87,7 @@ class LapRelationComponent:
         The covered distance (lap + lap distance) of both cars is compared
         and rounded to whole laps. What is left after rounding is the
         distance between the cars on the track, within half a lap (see
-        TrackPositionComponent.distance_gap):
+        LapDistanceComponent.distance_gap):
 
             covered difference = lap delta + distance gap
 
@@ -183,6 +183,6 @@ class LapRelationComponent:
         ):
             return False
 
-        return isinstance(laps[idx], int) and TrackPositionComponent.is_on_track(
+        return isinstance(laps[idx], int) and LapDistanceComponent.is_valid_lap_dist(
             lap_dist_pct[idx]
         )

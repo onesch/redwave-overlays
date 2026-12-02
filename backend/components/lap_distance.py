@@ -15,7 +15,7 @@ class CarTrackContext:
 
     Values are taken from iRacing as they are and may be invalid
     (a negative lap distance, a missing time). The rules for them live in
-    the components: TrackPositionComponent.is_on_track,
+    the components: LapDistanceComponent.is_valid_lap_dist,
     LapTimeComponent.is_valid_lap_time, CarClassComponent.is_same_class.
 
     Exemplar:
@@ -52,26 +52,28 @@ class CarTrackContext:
     class_id: int | None = None
 
 
-class TrackPositionComponent:
+class LapDistanceComponent:
     """
-    Positions of cars along the lap: validity of a lap distance and the
+    Lap distance of cars (CarIdxLapDistPct): whether it can be used and the
     distance between two cars across the S/F line.
     """
 
     @staticmethod
-    def is_on_track(lap_dist_pct: Any) -> bool:
+    def is_valid_lap_dist(lap_dist_pct: Any) -> bool:
         """
-        Return True when a lap distance can be used for position math.
+        Return True when a lap distance can be used for distance math.
 
         iRacing sends a negative CarIdxLapDistPct (usually -1) for a car
         that is not on the track: in the garage, being towed or disconnected.
+        Not the same as IsOnTrack, which tells whether the player is in the
+        car.
 
-        Example:
+        Exemplar:
 
-            is_on_track(0.0)   -> True     # on the S/F line
-            is_on_track(0.73)  -> True
-            is_on_track(-1)    -> False    # not on the track
-            is_on_track(None)  -> False    # no telemetry for the car
+            is_valid_lap_dist(0.0)   >>> True     # on the S/F line
+            is_valid_lap_dist(0.73)  >>> True
+            is_valid_lap_dist(-1)    >>> False    # not on the track
+            is_valid_lap_dist(None)  >>> False    # no telemetry for the car
 
         Args:
             lap_dist_pct: Lap distance of a car (CarIdxLapDistPct).
@@ -118,7 +120,7 @@ class TrackPositionComponent:
             negative when it is behind, 0.0 when level. None when either
             car is not on the track.
         """
-        if not (cls.is_on_track(reference_dist) and cls.is_on_track(target_dist)):
+        if not (cls.is_valid_lap_dist(reference_dist) and cls.is_valid_lap_dist(target_dist)):
             return None
 
         return cls.wrap_to_nearest_lap(target_dist - reference_dist, 1.0)
