@@ -1,7 +1,7 @@
 import pytest
 
 from backend.components.car_class import CarClassComponent
-from backend.components.track_position import CarPositionContext
+from backend.components.track_position import CarTrackContext
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import Leaderboard
 
@@ -226,19 +226,19 @@ def test_build_context_calculates_lap_deltas_from_player(mock_service):
     assert ctx.lap_deltas == {1: 0, 2: -1}
 
 
-def test_build_context_collects_car_positions_once_per_snapshot(mock_service):
+def test_build_context_collects_car_track_data_once_per_snapshot(mock_service):
     ctx = mock_service._build_context()
 
-    assert ctx.car_positions == Leaderboard._build_car_positions(
+    assert ctx.car_track_data == Leaderboard._build_car_track_data(
         drivers=ctx.drivers,
         lap_dist_pct=ctx.lap_dist_pct,
         est_times=ctx.est_times,
     )
-    assert set(ctx.car_positions) == set(range(len(ctx.drivers)))
+    assert set(ctx.car_track_data) == set(range(len(ctx.drivers)))
 
 
-def test_build_car_positions_takes_values_by_car_index():
-    positions = Leaderboard._build_car_positions(
+def test_build_car_track_data_takes_values_by_car_index():
+    positions = Leaderboard._build_car_track_data(
         drivers=[
             {"CarClassID": 4074, "CarClassEstLapTime": 230.72},
             {"CarClassID": 4074, "CarClassEstLapTime": 232.76},
@@ -250,8 +250,8 @@ def test_build_car_positions_takes_values_by_car_index():
     )
 
     assert positions == {
-        0: CarPositionContext(0.5, 115.36, 230.72, 4074),
-        1: CarPositionContext(0.62, 144.31, 232.76, 4074),
+        0: CarTrackContext(0.5, 115.36, 230.72, 4074),
+        1: CarTrackContext(0.62, 144.31, 232.76, 4074),
     }
 
 

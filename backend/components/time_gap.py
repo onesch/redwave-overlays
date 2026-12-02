@@ -1,7 +1,7 @@
 from backend.components.car_class import CarClassComponent
 from backend.components.lap_time import LapTimeComponent
 from backend.components.track_position import (
-    CarPositionContext,
+    CarTrackContext,
     TrackPositionComponent,
 )
 from backend.components.track_time_line import TrackTimeLineComponent
@@ -33,8 +33,8 @@ class TimeGapComponent:
 
     def time_gap(
         self,
-        reference: CarPositionContext,
-        target: CarPositionContext,
+        reference: CarTrackContext,
+        target: CarTrackContext,
         time_line: TrackTimeLineComponent | None = None,
     ) -> float | None:
         """
@@ -62,8 +62,8 @@ class TimeGapComponent:
                     27.54 * 100.0 / 102.0 - 20.0 = 27.0 - 20.0       -> 7.0
 
         Args:
-            reference: Position of the reference car, usually the player.
-            target: Position of the target car.
+            reference: Track data of the reference car, usually the player.
+            target: Track data of the target car.
             time_line: Time line of the reference car, if the caller keeps
                 one.
 
@@ -88,8 +88,8 @@ class TimeGapComponent:
 
     @staticmethod
     def _est_time_gap(
-        reference: CarPositionContext,
-        target: CarPositionContext,
+        reference: CarTrackContext,
+        target: CarTrackContext,
     ) -> float | None:
         """
         Return the time gap from CarIdxEstTime of two cars of the same class.
@@ -111,8 +111,8 @@ class TimeGapComponent:
             (without rescaling: 116.15 - 115.0 = 1.15 s ahead, wrong)
 
         Args:
-            reference: Position of the reference car.
-            target: Position of a target car of the same class.
+            reference: Track data of the reference car.
+            target: Track data of a target car of the same class.
 
         Returns:
             Seconds, positive when the target is ahead. None when either
@@ -141,8 +141,8 @@ class TimeGapComponent:
 
     @staticmethod
     def _distance_time_gap(
-        reference: CarPositionContext,
-        target: CarPositionContext,
+        reference: CarTrackContext,
+        target: CarTrackContext,
     ) -> float | None:
         """
         Return the time gap from the distance gap at the reference car's
@@ -157,8 +157,8 @@ class TimeGapComponent:
             distance_gap = 0.003, 0.003 * 115.25  -> 0.35 s ahead
 
         Args:
-            reference: Position of the reference car.
-            target: Position of the target car.
+            reference: Track data of the reference car.
+            target: Track data of the target car.
 
         Returns:
             Seconds, positive when the target is ahead. None when either car

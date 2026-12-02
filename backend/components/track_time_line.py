@@ -3,7 +3,7 @@ from typing import Any
 
 from backend.components.lap_time import LapTimeComponent
 from backend.components.track_position import (
-    CarPositionContext,
+    CarTrackContext,
     TrackPositionComponent,
 )
 
@@ -125,7 +125,7 @@ class TrackTimeLineComponent:
             self._track_id, self._class_id, self._est_lap_time = binding
             self.clear()
 
-    def record(self, car: CarPositionContext) -> None:
+    def record(self, car: CarTrackContext) -> None:
         """
         Record one sample of a car of the time line's class.
 

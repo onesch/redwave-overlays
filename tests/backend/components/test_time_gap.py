@@ -1,7 +1,7 @@
 import pytest
 
 from backend.components.time_gap import TimeGapComponent
-from backend.components.track_position import CarPositionContext
+from backend.components.track_position import CarTrackContext
 
 
 @pytest.fixture
@@ -9,7 +9,7 @@ def time_gap() -> TimeGapComponent:
     return TimeGapComponent()
 
 
-def make_cars(**overrides) -> tuple[CarPositionContext, CarPositionContext]:
+def make_cars(**overrides) -> tuple[CarTrackContext, CarTrackContext]:
     """The reference and the target car; by default of one class and model."""
     values = {
         "reference_dist": 0.2,
@@ -23,13 +23,13 @@ def make_cars(**overrides) -> tuple[CarPositionContext, CarPositionContext]:
     }
     values.update(overrides)
 
-    reference = CarPositionContext(
+    reference = CarTrackContext(
         lap_dist_pct=values["reference_dist"],
         est_time=values["reference_est_time"],
         est_lap_time=values["reference_est_lap_time"],
         class_id=values["reference_class"],
     )
-    target = CarPositionContext(
+    target = CarTrackContext(
         lap_dist_pct=values["target_dist"],
         est_time=values["target_est_time"],
         est_lap_time=values["target_est_lap_time"],

@@ -1,6 +1,6 @@
 import pytest
 
-from backend.components.track_position import CarPositionContext
+from backend.components.track_position import CarTrackContext
 from backend.components.track_time_line import (
     MAX_INTERPOLATION_SPAN,
     SEGMENTS_PER_LAP,
@@ -14,8 +14,8 @@ def segment_center(segment: int) -> float:
     return (segment + 0.5) / SEGMENTS_PER_LAP
 
 
-def car(lap_dist_pct, est_time, est_lap_time=LAP_TIME) -> CarPositionContext:
-    return CarPositionContext(
+def car(lap_dist_pct, est_time, est_lap_time=LAP_TIME) -> CarTrackContext:
+    return CarTrackContext(
         lap_dist_pct=lap_dist_pct,
         est_time=est_time,
         est_lap_time=est_lap_time,

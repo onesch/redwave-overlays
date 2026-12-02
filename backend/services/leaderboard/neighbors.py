@@ -69,11 +69,8 @@ class NeighborsService:
             Candidates ahead and behind the player:
             {"idx": car index, "gap_pct": distance gap, "gap_sec": time gap}.
         """
-        # Validate the player's required telemetry arrays.
-        if not self._has_required_arrays(player_idx, ctx):
-            return [], []
-
-        player = ctx.car_positions.get(player_idx)
+        # Cars missing from the telemetry arrays have no track data.
+        player = ctx.car_track_data.get(player_idx)
         if player is None:
             return [], []
 
@@ -88,10 +85,7 @@ class NeighborsService:
             if CarClassComponent.is_pace_car(driver):
                 continue
 
-            if not self._has_required_arrays(idx, ctx):
-                continue
-
-            car = ctx.car_positions.get(idx)
+            car = ctx.car_track_data.get(idx)
             if car is None:
                 continue
 
@@ -173,24 +167,3 @@ class NeighborsService:
             })
 
         return neighbors
-
-    @staticmethod
-    def _has_required_arrays(idx: int, ctx: LeaderboardContext) -> bool:
-        """
-        Validate that driver has all required telemetry arrays.
-
-        A driver can exist in the session data but have incomplete telemetry.
-
-        Required data:
-            - lap distance;
-            - lap count;
-            - estimated time.
-
-        Returns:
-            True if driver data is complete enough for calculations.
-        """
-        return (
-            0 <= idx < len(ctx.lap_dist_pct)
-            and 0 <= idx < len(ctx.laps_started)
-            and 0 <= idx < len(ctx.est_times)
-        )

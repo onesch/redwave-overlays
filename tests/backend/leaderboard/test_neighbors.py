@@ -1,6 +1,6 @@
 import pytest
 
-from backend.components.track_position import CarPositionContext
+from backend.components.track_position import CarTrackContext
 from backend.components.track_time_line import (
     SEGMENTS_PER_LAP,
     TrackTimeLineComponent,
@@ -143,7 +143,7 @@ def test_time_gaps_to_every_car_come_from_the_time_line(mock_neighbors, mock_ctx
     for segment in range(SEGMENTS_PER_LAP):
         pct = (segment + 0.5) / SEGMENTS_PER_LAP
         time_line.record(
-            CarPositionContext(
+            CarTrackContext(
                 lap_dist_pct=pct,
                 est_time=pct * 100 + min(max(pct - 0.5, 0), 0.2) * 50,
                 est_lap_time=100.0,

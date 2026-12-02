@@ -3,24 +3,26 @@ from typing import Any
 
 
 @dataclass(frozen=True)
-class CarPositionContext:
+class CarTrackContext:
     """
-    Position of one car on the track with the data to turn it into time.
+    Track data of one car: where it is on the lap, its time scale and class.
 
     Built once per snapshot by a feature service from the iRacing telemetry
     arrays (one entry per car index) and the car's driver info, and passed
     to the track components (TimeGapComponent, TrackTimeLineComponent)
     instead of loose numbers, so a calculation always gets the data of one
-    car together.
+    car together and can not mix up two cars.
 
     Values are taken from iRacing as they are and may be invalid
-    (a negative lap distance, a missing time); the components check them.
+    (a negative lap distance, a missing time). The rules for them live in
+    the components: TrackPositionComponent.is_on_track,
+    LapTimeComponent.is_valid_lap_time, CarClassComponent.is_same_class.
 
-    Example:
+    Exemplar:
 
         A GT3 Ferrari halfway around Le Mans:
 
-        CarPositionContext(
+        CarTrackContext(
             lap_dist_pct=0.5,       # CarIdxLapDistPct
             est_time=115.36,        # CarIdxEstTime
             est_lap_time=230.72,    # DriverInfo.Drivers[i].CarClassEstLapTime

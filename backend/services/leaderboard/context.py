@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 
-from backend.components.track_position import CarPositionContext
+from backend.components.track_position import CarTrackContext
 from backend.components.track_time_line import TrackTimeLineComponent
 from backend.services.base import SessionStateContext
 
@@ -38,10 +38,10 @@ class LeaderboardContext(SessionStateContext):
             radio is idle.
         player_idx (int | None):
             Car index of the player, read once per snapshot.
-        car_positions (dict[int, CarPositionContext]):
-            Track position of each car with its lap distance, estimated
-            time, reference lap and class, keyed by car index. Cars missing
-            from the telemetry arrays are not included.
+        car_track_data (dict[int, CarTrackContext]):
+            Track data of each car (lap distance, estimated time, reference
+            lap and class), keyed by car index. Cars missing from the
+            telemetry arrays are not included.
         lap_deltas (dict[int, int]):
             Whole laps each car is ahead (positive) or behind (negative) of
             the player, keyed by car index (see LapRelationComponent).
@@ -71,7 +71,7 @@ class LeaderboardContext(SessionStateContext):
     radio_transmit_car_idx: int = -1
     player_idx: int | None = None
     # Set in Leaderboard._build_context().
-    car_positions: dict[int, CarPositionContext] = field(default_factory=dict)
+    car_track_data: dict[int, CarTrackContext] = field(default_factory=dict)
     # Set in Leaderboard._build_context().
     lap_deltas: dict[int, int] = field(default_factory=dict)
     # Time line of the player's car, kept by Leaderboard across snapshots.

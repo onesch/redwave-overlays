@@ -6,7 +6,7 @@ from backend.components.lap_relation import LapRelationComponent
 from backend.components.lap_time import LapTimeComponent
 from backend.components.pit_stop import PitStopComponent
 from backend.components.session import SessionComponent
-from backend.components.track_position import CarPositionContext
+from backend.components.track_position import CarTrackContext
 from backend.components.track_time_line import TrackTimeLineComponent
 from backend.services.base import BaseService
 from backend.services.irsdk.service import IRSDKService
@@ -90,7 +90,7 @@ class Leaderboard(BaseService):
             lap_dist_pct=ctx.lap_dist_pct,
             reference_idx=player_idx,
         )
-        ctx.car_positions = self._build_car_positions(
+        ctx.car_track_data = self._build_car_track_data(
             drivers=ctx.drivers,
             lap_dist_pct=ctx.lap_dist_pct,
             est_times=ctx.est_times,
@@ -102,19 +102,20 @@ class Leaderboard(BaseService):
         return ctx
 
     @staticmethod
-    def _build_car_positions(
+    def _build_car_track_data(
         drivers: list[dict[str, Any]],
         lap_dist_pct: list[float],
         est_times: list[float],
-    ) -> dict[int, CarPositionContext]:
+    ) -> dict[int, CarTrackContext]:
         """
-        Collect the track position of every car for the track components.
+        Collect the track data of every car for the track components.
 
         Built once per snapshot from the telemetry arrays read in
         _build_context(), so the neighbors and the time line recording
-        use the same values.
+        use the same values. A car missing from any of the sources has no
+        track data, so the components never get half of a car.
 
-        Example:
+        Exemplar:
 
             drivers      = [{"CarClassID": 4074, "CarClassEstLapTime": 230.72},
                             {"CarClassID": 4074, "CarClassEstLapTime": 232.76},
@@ -122,9 +123,9 @@ class Leaderboard(BaseService):
             lap_dist_pct = [0.5, 0.62]
             est_times    = [115.36, 144.31]
 
-            -> {
-                0: CarPositionContext(0.5, 115.36, 230.72, 4074),
-                1: CarPositionContext(0.62, 144.31, 232.76, 4074),
+            >>> {
+                0: CarTrackContext(0.5, 115.36, 230.72, 4074),
+                1: CarTrackContext(0.62, 144.31, 232.76, 4074),
             }
 
             Car 2 has no telemetry yet and is left out.
@@ -135,13 +136,13 @@ class Leaderboard(BaseService):
             est_times: Estimated time by car index (CarIdxEstTime).
 
         Returns:
-            Track positions keyed by car index, for the cars present in all
-            three sources.
+            Track data keyed by car index, for the cars present in all
+                three sources.
         """
         count = min(len(drivers), len(lap_dist_pct), len(est_times))
 
         return {
-            idx: CarPositionContext(
+            idx: CarTrackContext(
                 lap_dist_pct=lap_dist_pct[idx],
                 est_time=est_times[idx],
                 est_lap_time=drivers[idx].get("CarClassEstLapTime"),
@@ -198,7 +199,7 @@ class Leaderboard(BaseService):
             if idx < len(ctx.is_pitroad) and ctx.is_pitroad[idx]:
                 continue
 
-            car = ctx.car_positions.get(idx)
+            car = ctx.car_track_data.get(idx)
             if car is None:
                 continue
 
