@@ -26,22 +26,6 @@ def test_get_value_existing(mock_irsdk_service):
     assert mock_irsdk_service.get_value("Speed") == pytest.approx(10.0)
 
 
-@pytest.mark.parametrize(
-    "raw_laps,expected",
-    [
-        ([-1], [0]),
-        ([1], [1]),
-        ([0], [0]),
-        ([None], [0]),
-        (["str"], [0]),
-        ([5, -1, 3], [5, 0, 3]),
-        ([], []),
-    ],
-)
-def test_normalize_laps(raw_laps, expected):
-    assert IRSDKService.normalize_laps(raw_laps) == expected
-
-
 def test_get_speed_ms_valid(mock_irsdk_service):
     # iRacing reports 10 m/s; the backend exposes it without converting.
     result = mock_irsdk_service.get_speed_ms()

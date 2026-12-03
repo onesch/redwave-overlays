@@ -30,13 +30,13 @@ def test_track_map_builder_sends_the_class_color_in_multiclass_sessions(
 @pytest.mark.parametrize(
     "delta,expected",
     [
-        (1, (True, False)),
-        (-2, (False, True)),
-        (0, (False, False)),
-        (None, (False, False)),
+        (1, "ahead"),
+        (-2, "behind"),
+        (0, None),
+        (None, None),
     ],
 )
-def test_track_map_builder_adds_lap_flags_from_context(
+def test_track_map_builder_adds_lap_relation_from_context(
     mock_builder,
     mock_ctx,
     delta,
@@ -47,7 +47,7 @@ def test_track_map_builder_adds_lap_flags_from_context(
 
     car = mock_builder.build(1, ctx)
 
-    assert (car["is_lap_ahead"], car["is_lap_behind"]) == expected
+    assert car["lap_relation"] == expected
 
 
 # --- Negative tests ---

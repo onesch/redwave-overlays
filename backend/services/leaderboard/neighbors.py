@@ -130,7 +130,7 @@ class NeighborsService:
         Build the car data of the chosen neighbors for API/UI.
 
         The car data of CarDataBuilder is extended with the relation to the
-        player: the lap flags and the absolute time gap, rounded. The
+        player: the lap relation and the absolute time gap, rounded. The
         distance gap is only used to choose and order the neighbors, the
         leaderboard shows the time gap.
 
@@ -138,8 +138,7 @@ class NeighborsService:
 
             candidate {"idx": 4, "gap_pct": -0.12345, "gap_sec": -12.3456}
 
-            -> {**car data of car 4, "is_lap_ahead": False,
-                "is_lap_behind": False, "gap_sec": 12.35}
+            >>> {**car data of car 4, "lap_relation": None, "gap_sec": 12.35}
 
         Args:
             candidates: Chosen candidates, closest first.
@@ -156,13 +155,13 @@ class NeighborsService:
             if not car_data:
                 continue
 
-            lap_delta = ctx.lap_deltas.get(idx)
             gap_sec = candidate["gap_sec"]
 
             neighbors.append({
                 **car_data,
-                "is_lap_ahead": LapRelationComponent.is_lap_ahead(lap_delta),
-                "is_lap_behind": LapRelationComponent.is_lap_behind(lap_delta),
+                "lap_relation": LapRelationComponent.relation(
+                    ctx.lap_deltas.get(idx)
+                ),
                 "gap_sec": round(abs(gap_sec), 2) if gap_sec is not None else None,
             })
 

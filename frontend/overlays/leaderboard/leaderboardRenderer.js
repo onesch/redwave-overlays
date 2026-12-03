@@ -290,8 +290,8 @@ export class LeaderboardRenderer extends BaseRenderer {
         gapElement.className = 'gap';
 
         // Lap relation to the player's car, calculated by the backend.
-        gapElement.classList.toggle('ahead_lap', car.is_lap_ahead === true);
-        gapElement.classList.toggle('behind_lap', car.is_lap_behind === true);
+        gapElement.classList.toggle('ahead_lap', car.lap_relation === 'ahead');
+        gapElement.classList.toggle('behind_lap', car.lap_relation === 'behind');
 
         if (car.is_in_pitroad) {
             gapElement.classList.add('in-pit');

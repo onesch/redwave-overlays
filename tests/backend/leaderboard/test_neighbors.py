@@ -299,10 +299,10 @@ def test_pace_car_does_not_take_a_neighbor_row(mock_neighbors, mock_ctx):
     assert [car["name"] for car in neighbors["ahead"]] == ["ahead_2", "ahead_3", "ahead_4"]
 
 
-# --- lap flags ---
+# --- lap relation ---
 
 
-def test_neighbors_take_lap_flags_from_context_lap_deltas(
+def test_neighbors_take_lap_relation_from_context_lap_deltas(
     mock_neighbors,
     mock_ctx,
 ):
@@ -325,13 +325,13 @@ def test_neighbors_take_lap_flags_from_context_lap_deltas(
     )
 
     neighbors = mock_neighbors.get_neighbors(0, ctx)
-    lap_flags = {
-        car["name"]: (car["is_lap_ahead"], car["is_lap_behind"])
+    lap_relations = {
+        car["name"]: car["lap_relation"]
         for car in neighbors["ahead"] + neighbors["behind"]
     }
 
-    assert lap_flags == {
-        "lap_ahead": (True, False),
-        "same_lap": (False, False),
-        "lap_behind": (False, True),
+    assert lap_relations == {
+        "lap_ahead": "ahead",
+        "same_lap": None,
+        "lap_behind": "behind",
     }

@@ -109,7 +109,7 @@ def test_snapshot_cars_contain_class_colors_in_multiclass_sessions(
     assert [car["class_color"] for car in cars] == ["#ff0000", "#0000ff"]
 
 
-def test_snapshot_cars_contain_lap_flags_relative_to_player(
+def test_snapshot_cars_contain_lap_relation_to_player(
     irsdk_mock_factory, mock_values_dict
 ):
     # Player 0 at 5 + 0.3; car 1 at 6 + 0.2 is almost a lap up the road.
@@ -117,19 +117,17 @@ def test_snapshot_cars_contain_lap_flags_relative_to_player(
 
     cars = TrackMapService(irsdk_mock_factory(values)).get_snapshot()["cars"]
 
-    assert [car["is_lap_ahead"] for car in cars] == [False, True]
-    assert [car["is_lap_behind"] for car in cars] == [False, False]
+    assert [car["lap_relation"] for car in cars] == [None, "ahead"]
 
 
-def test_snapshot_cars_have_no_lap_flags_without_lap_data(mock_service):
+def test_snapshot_cars_have_no_lap_relation_without_lap_data(mock_service):
     # mock_values_dict has no CarIdxLap.
     cars = mock_service.get_snapshot()["cars"]
 
-    assert [car["is_lap_ahead"] for car in cars] == [False, False]
-    assert [car["is_lap_behind"] for car in cars] == [False, False]
+    assert [car["lap_relation"] for car in cars] == [None, None]
 
 
-def test_snapshot_cars_have_no_lap_flags_when_player_is_off_track(
+def test_snapshot_cars_have_no_lap_relation_when_player_is_off_track(
     irsdk_mock_factory, mock_values_dict
 ):
     values = {
@@ -140,8 +138,7 @@ def test_snapshot_cars_have_no_lap_flags_when_player_is_off_track(
 
     cars = TrackMapService(irsdk_mock_factory(values)).get_snapshot()["cars"]
 
-    assert [car["is_lap_ahead"] for car in cars] == [False, False]
-    assert [car["is_lap_behind"] for car in cars] == [False, False]
+    assert [car["lap_relation"] for car in cars] == [None, None]
 
 
 def test_snapshot_contains_multiclass_and_track(mock_service):

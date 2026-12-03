@@ -10,7 +10,6 @@ from backend.components.position import PositionComponent
 from backend.components.session import SessionComponent
 from backend.components.track_time_line import TrackTimeLineComponent
 from backend.services.base import BaseService
-from backend.services.irsdk.service import IRSDKService
 from backend.services.leaderboard.car_data_builder import CarDataBuilder
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.neighbors import NeighborsService
@@ -25,7 +24,6 @@ class Leaderboard(BaseService):
         super().__init__(irsdk_service, builder)
         self.neighbors = NeighborsService(builder)
         self.irating_calculator = IRatingCalculator()
-        self.lap_relation = LapRelationComponent()
         # Learned across snapshots, so it lives in the service.
         self.track_time_line = TrackTimeLineComponent()
         self.pit_stops = PitStopComponent()
@@ -65,7 +63,7 @@ class Leaderboard(BaseService):
             starting_class_positions=starting_class_positions,
             last_lap_times=self.irsdk.get_value("CarIdxLastLapTime") or [],
             best_lap_times=self.irsdk.get_value("CarIdxBestLapTime") or [],
-            laps_started=IRSDKService.normalize_laps(
+            laps_started=LapRelationComponent.normalize_laps(
                 self.irsdk.get_value("CarIdxLap") or []
             ),
             lap_dist_pct=self.irsdk.get_value("CarIdxLapDistPct") or [],
@@ -87,7 +85,7 @@ class Leaderboard(BaseService):
         }
         ctx.irating_deltas = self._calculate_irating_deltas(ctx)
         ctx.sof = self._calculate_sof(ctx, player_idx)
-        ctx.lap_deltas = self.lap_relation.compute(
+        ctx.lap_deltas = LapRelationComponent.compute(
             laps=ctx.laps_started,
             lap_dist_pct=ctx.lap_dist_pct,
             reference_idx=player_idx,

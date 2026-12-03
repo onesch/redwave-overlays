@@ -1,4 +1,4 @@
-from typing import Any, Sequence
+from typing import Any, Literal, Sequence
 
 from backend.components.lap_distance import LapDistanceComponent
 
@@ -15,8 +15,37 @@ class LapRelationComponent:
     a lap ahead (the leader catching up to lap it).
     """
 
+    @staticmethod
+    def normalize_laps(raw_laps: list[Any]) -> list[int]:
+        """
+        Return the lap counts by car index with invalid values replaced by 0.
+
+        iRacing sends -1 in CarIdxLap for a car that is not in the session
+        world; None or a non-integer can come from missing telemetry. Such
+        a car counts as on lap 0, so the lap math gets only integers. A car
+        that is not on the track is left out of the lap relations by its
+        lap distance (see compute).
+
+        Examples:
+            ```
+            normalize_laps([5, -1, 3])      >>> [5, 0, 3]
+            normalize_laps([None, "bad"])   >>> [0, 0]
+            normalize_laps([])              >>> []
+            ```
+        Args:
+            raw_laps: Lap counts by car index (CarIdxLap).
+
+        Returns:
+            Lap counts from 0 up, one per car index.
+        """
+        return [
+            lap if isinstance(lap, int) and lap >= 0 else 0
+            for lap in raw_laps
+        ]
+
+    @classmethod
     def compute(
-        self,
+        cls,
         laps: Sequence[int],
         lap_dist_pct: Sequence[float],
         reference_idx: int | None,
@@ -25,47 +54,52 @@ class LapRelationComponent:
         Calculate the lap difference of every car relative to the reference
         car.
 
-        Example:
+        Only the cars present in both arrays are compared. A car is left out
+        when its lap distance is not valid (see
+        LapDistanceComponent.is_valid_lap_dist).
 
+        Examples:
+            ```
             Reference car 0 on lap 5 at 0.5.
 
-            laps         = [5,   7,   5,   3,   6]
+            laps         = [5,   7,   5,   3,    6]
             lap_dist_pct = [0.5, 0.6, 0.7, 0.4, -1]
 
-            compute(laps, lap_dist_pct, reference_idx=0)
-                -> {1: 2, 2: 0, 3: -2}
+            compute(laps, lap_dist_pct, reference_idx=0) >>> {1: 2, 2: 0, 3: -2}
 
             Car 4 is not on the track and car 0 is the reference car: both
             are left out.
-
+            ```
         Args:
-            laps: Normalized lap counts by car index (CarIdxLap).
-            lap_dist_pct: Lap distance by car index; negative when the car
-                is not on the track (CarIdxLapDistPct).
+            laps: Lap counts by car index (see normalize_laps).
+            lap_dist_pct: Lap distance by car index (CarIdxLapDistPct).
             reference_idx: Index of the car the relations are measured from.
 
         Returns:
             Whole laps ahead (positive) or behind (negative) by car index.
-            Cars without valid telemetry and the reference car are not
-            included; empty when the reference car has no valid position.
+            Cars without a valid lap distance and the reference car are not
+            included; empty when the reference car is missing or not on the
+            track.
         """
-        if not self._has_position(reference_idx, laps, lap_dist_pct):
+        count = min(len(laps), len(lap_dist_pct))
+        if not (isinstance(reference_idx, int) and 0 <= reference_idx < count):
             return {}
 
-        reference_laps = laps[reference_idx]
         reference_dist = lap_dist_pct[reference_idx]
+        if not LapDistanceComponent.is_valid_lap_dist(reference_dist):
+            return {}
 
         deltas: dict[int, int] = {}
 
-        for idx in range(min(len(laps), len(lap_dist_pct))):
+        for idx in range(count):
             if idx == reference_idx:
                 continue
 
-            if not self._has_position(idx, laps, lap_dist_pct):
+            if not LapDistanceComponent.is_valid_lap_dist(lap_dist_pct[idx]):
                 continue
 
-            deltas[idx] = self.lap_delta(
-                reference_laps=reference_laps,
+            deltas[idx] = cls.lap_delta(
+                reference_laps=laps[reference_idx],
                 reference_dist=reference_dist,
                 target_laps=laps[idx],
                 target_dist=lap_dist_pct[idx],
@@ -128,61 +162,29 @@ class LapRelationComponent:
         return round(covered_diff)
 
     @staticmethod
-    def is_lap_ahead(delta: int | None) -> bool:
+    def relation(delta: int | None) -> Literal["ahead", "behind"] | None:
         """
-        Return True when a car is at least a lap ahead of the reference car.
+        Return whether a car is laps ahead of or behind the reference car.
 
-        Example:
+        How many laps does not matter for the overlays: a car one lap ahead
+        and a car two laps ahead are both shown as ahead.
 
-            is_lap_ahead(1)    -> True
-            is_lap_ahead(2)    -> True
-            is_lap_ahead(0)    -> False    # same lap
-            is_lap_ahead(-1)   -> False    # a lap behind
-            is_lap_ahead(None) -> False    # unknown
-
+        Examples:
+            ```
+            relation(2)     >>> "ahead"
+            relation(1)     >>> "ahead"
+            relation(0)     >>> None        # same lap
+            relation(-1)    >>> "behind"
+            relation(None)  >>> None        # unknown
+            ```
         Args:
             delta: Lap difference of the car from compute(), or None when
                 the car is not in the result.
 
         Returns:
-            True for a positive lap difference.
+            "ahead" for a positive lap difference, "behind" for a negative
+                one, None on the same lap or when it is unknown.
         """
-        return delta is not None and delta > 0
-
-    @staticmethod
-    def is_lap_behind(delta: int | None) -> bool:
-        """
-        Return True when a car is at least a lap behind the reference car.
-
-        Example:
-
-            is_lap_behind(-1)   -> True
-            is_lap_behind(-2)   -> True
-            is_lap_behind(0)    -> False    # same lap
-            is_lap_behind(1)    -> False    # a lap ahead
-            is_lap_behind(None) -> False    # unknown
-
-        Args:
-            delta: Lap difference of the car from compute(), or None when
-                the car is not in the result.
-
-        Returns:
-            True for a negative lap difference.
-        """
-        return delta is not None and delta < 0
-
-    @staticmethod
-    def _has_position(
-        idx: Any,
-        laps: Sequence[int],
-        lap_dist_pct: Sequence[float],
-    ) -> bool:
-        """Return True when a car has a lap count and a valid lap distance."""
-        if not isinstance(idx, int) or not (
-            0 <= idx < len(laps) and idx < len(lap_dist_pct)
-        ):
-            return False
-
-        return isinstance(laps[idx], int) and LapDistanceComponent.is_valid_lap_dist(
-            lap_dist_pct[idx]
-        )
+        if not delta:
+            return None
+        return "ahead" if delta > 0 else "behind"

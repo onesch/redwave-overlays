@@ -9,7 +9,6 @@ from backend.services.base import (
     BaseCarBuilder,
     SessionStateContext,
 )
-from backend.services.irsdk.service import IRSDKService
 from backend.services.track_map.track_api import fetch_track_geometry
 from backend.services.track_map.track_cache import (
     TRACK_CACHE_FILENAME,
@@ -53,9 +52,9 @@ class TrackMapCarBuilder(BaseCarBuilder):
         car["class_color"] = CarClassComponent.class_color(
             driver.get("CarClassColor"), ctx.multiclass
         )
-        lap_delta = ctx.lap_deltas.get(idx)
-        car["is_lap_ahead"] = LapRelationComponent.is_lap_ahead(lap_delta)
-        car["is_lap_behind"] = LapRelationComponent.is_lap_behind(lap_delta)
+        car["lap_relation"] = LapRelationComponent.relation(
+            ctx.lap_deltas.get(idx)
+        )
         return car
 
 
@@ -72,8 +71,6 @@ class TrackMapService(BaseService):
         self._track_cache = TrackGeometryCache(
             get_user_data_path() / TRACK_CACHE_FILENAME
         )
-
-        self.lap_relation = LapRelationComponent()
 
         super().__init__(irsdk_service, TrackMapCarBuilder())
 
@@ -118,7 +115,7 @@ class TrackMapService(BaseService):
         multiclass: bool = CarClassComponent.is_multiclass(drivers)
         player_idx: int | None = self.irsdk.get_value("PlayerCarIdx")
         lap_dist_pct = self.irsdk.get_value("CarIdxLapDistPct") or []
-        laps = IRSDKService.normalize_laps(
+        laps = LapRelationComponent.normalize_laps(
             self.irsdk.get_value("CarIdxLap") or []
         )
 
@@ -130,7 +127,7 @@ class TrackMapService(BaseService):
             class_positions=self.irsdk.get_value("CarIdxClassPosition") or [],
             multiclass=multiclass,
             player_idx=player_idx,
-            lap_deltas=self.lap_relation.compute(
+            lap_deltas=LapRelationComponent.compute(
                 laps=laps,
                 lap_dist_pct=lap_dist_pct,
                 reference_idx=player_idx,
@@ -164,8 +161,7 @@ class TrackMapService(BaseService):
                     "lap_dist_pct": car["lap_dist_pct"],
                     "class_id": car["class_id"],
                     "class_color": car["class_color"],
-                    "is_lap_ahead": car["is_lap_ahead"],
-                    "is_lap_behind": car["is_lap_behind"],
+                    "lap_relation": car["lap_relation"],
                 }
             )
         return {

@@ -37,21 +37,6 @@ class IRSDKService():
         except KeyError:
             return None
 
-    @staticmethod
-    def normalize_laps(raw_laps: list[Any]) -> list[int]:
-        """
-        Normalize lap counts by car index (CarIdxLap).
-
-        Negative values, non-integers and None are treated as 0.
-
-        :param raw_laps: the CarIdxLap value.
-        :return: lap counts with invalid values replaced by 0.
-        """
-        return [
-            lap if isinstance(lap, int) and lap >= 0 else 0
-            for lap in raw_laps
-        ]
-
     def get_car_location(self) -> str:
         """Return 'track' if player is on track, 'garage' otherwise."""
         is_on_track: bool = self.get_value("IsOnTrack")

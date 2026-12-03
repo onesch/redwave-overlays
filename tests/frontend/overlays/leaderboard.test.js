@@ -249,7 +249,7 @@ test('LeaderboardRenderer shows the iRating delta sent with the car', async () =
   assert.deepEqual(deltaOf({ irating_delta: null }), { text: '--', classes: ['ir-delta'] });
 });
 
-test('LeaderboardRenderer colors the gap by the lap flags of the car', async () => {
+test('LeaderboardRenderer colors the gap by the lap relation of the car', async () => {
   const { FakeDocument } = require('../helpers/dom');
   const { LeaderboardRenderer } = await import(LEADERBOARD_RENDERER);
 
@@ -266,13 +266,13 @@ test('LeaderboardRenderer colors the gap by the lap flags of the car', async () 
     return [...gap.classList.names].sort();
   };
 
-  assert.deepEqual(gapClasses({ is_lap_ahead: true, is_lap_behind: false }), ['ahead_lap', 'gap']);
-  assert.deepEqual(gapClasses({ is_lap_ahead: false, is_lap_behind: true }), ['behind_lap', 'gap']);
+  assert.deepEqual(gapClasses({ lap_relation: 'ahead' }), ['ahead_lap', 'gap']);
+  assert.deepEqual(gapClasses({ lap_relation: 'behind' }), ['behind_lap', 'gap']);
   // The same lap: the classes of the previous render are cleared.
-  assert.deepEqual(gapClasses({ is_lap_ahead: false, is_lap_behind: false }), ['gap']);
+  assert.deepEqual(gapClasses({ lap_relation: null }), ['gap']);
   // A car in the pits keeps its lap color.
   assert.deepEqual(
-    gapClasses({ is_lap_ahead: true, is_lap_behind: false, is_in_pitroad: true }),
+    gapClasses({ lap_relation: 'ahead', is_in_pitroad: true }),
     ['ahead_lap', 'gap', 'in-pit'],
   );
 });
