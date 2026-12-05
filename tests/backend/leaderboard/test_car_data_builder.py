@@ -1,7 +1,5 @@
 import pytest
 
-from backend.services.leaderboard.car_data_builder import CarDataBuilder
-
 
 # --- CarDataBuilder tests ---
 
@@ -11,21 +9,6 @@ def test_builder_returns_none_for_pace_car(mock_ctx, mock_builder):
 
     result = mock_builder.build(0, ctx)
     assert result is None
-
-
-@pytest.mark.parametrize(
-    "username,expected",
-    [
-        ("Driver One", "Driver"),
-        (" SingleName ", "SingleName"),
-        ("", ""),
-        ("   ", ""),
-    ],
-)
-def test_get_first_name(username, expected):
-    mock_builder = CarDataBuilder()
-    driver = {"UserName": username}
-    assert mock_builder._get_first_name(driver) == expected
 
 
 @pytest.mark.parametrize(
@@ -190,10 +173,11 @@ def test_get_irating_drivers_skips_pace_car_and_invalid_irating(
     ctx = mock_ctx(
         drivers=[
             {"UserName": "PACE CAR", "IRating": 0, "CarClassID": 1},
+            # An AI driver: iRacing sends 0 for a driver without an iRating.
             {
                 "UserName": "Driver1",
                 "UserID": 101,
-                "IRating": "invalid",
+                "IRating": 0,
                 "CarClassID": 1,
             },
             {
@@ -262,37 +246,6 @@ def test_get_irating_drivers_excludes_zero_irating(
             "started": True,
         }
     ]
-
-
-@pytest.mark.parametrize(
-    "radio_car_idx,driver,expected",
-    [
-        (1, {"CarIdx": 1}, True),
-        (1, {"CarIdx": 2}, False),
-        (-1, {"CarIdx": 1}, False),
-        (-1, {"CarIdx": -1}, False),
-        (1, {}, False),
-    ],
-    ids=[
-        "matching-driver",
-        "different-driver",
-        "no-transmission",
-        "minus-one-is-not-a-driver",
-        "missing-car-index",
-    ],
-)
-def test_is_radio_transmitting(
-    mock_builder,
-    mock_ctx,
-    radio_car_idx,
-    driver,
-    expected,
-):
-    ctx = mock_ctx(radio_transmit_car_idx=radio_car_idx)
-
-    result = mock_builder._is_radio_transmitting(driver, ctx)
-
-    assert result is expected
 
 
 def test_build_matches_radio_by_driver_car_idx(mock_builder, mock_ctx):

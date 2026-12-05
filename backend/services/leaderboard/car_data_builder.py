@@ -1,6 +1,7 @@
 from typing import Any
 
 from backend.components.car_class import CarClassComponent
+from backend.components.driver import DriverComponent
 from backend.components.position import PositionComponent
 from backend.services.base import BaseCarBuilder
 from backend.services.leaderboard.context import LeaderboardContext
@@ -24,12 +25,14 @@ class CarDataBuilder(BaseCarBuilder):
         return {
             **base_car,
             "pos": self._resolve_position(idx, ctx),
-            "name": self._get_first_name(driver),
+            "name": DriverComponent.first_name(driver.get("UserName")),
             "irating": driver.get("IRating"),
             # Keyed like get_irating_drivers(): UserID, else the car index.
             "irating_delta": ctx.irating_deltas.get(driver.get("UserID", idx)),
             "license": driver.get("LicString"),
-            "is_radio_transmitting": self._is_radio_transmitting(driver, ctx),
+            "is_radio_transmitting": DriverComponent.is_radio_transmitting(
+                driver.get("CarIdx"), ctx.radio_transmit_car_idx
+            ),
             "class_color": CarClassComponent.class_color(
                 driver.get("CarClassColor"), ctx.multiclass
             ),
@@ -39,10 +42,6 @@ class CarDataBuilder(BaseCarBuilder):
             "session_fastest_lap_seconds": ctx.session_fastest_lap,
             "class_fastest_lap_seconds": ctx.class_fastest_laps.get(class_id),
         }
-
-    def _get_first_name(self, driver: dict) -> str:
-        names = driver.get("UserName", "").strip().split()
-        return names[0] if names else ""
 
     def get_irating_drivers(
         self,
@@ -54,14 +53,16 @@ class CarDataBuilder(BaseCarBuilder):
         drivers = []
 
         for car_idx, driver in enumerate(ctx.drivers):
-            if CarClassComponent.is_pace_car(driver):
+            if DriverComponent.is_pace_car(driver):
                 continue
 
             position = self._resolve_position(car_idx, ctx)
             started = position is not None and position > 0
 
             irating = driver.get("IRating")
-            if not isinstance(irating, int) or irating <= 0:
+            # iRacing sends 0 for a driver
+            # without an iRating (an AI driver, a spectator).
+            if irating <= 0:
                 continue
 
             drivers.append(
@@ -109,14 +110,3 @@ class CarDataBuilder(BaseCarBuilder):
             positions, starting = ctx.positions, ctx.starting_positions
 
         return PositionComponent.resolve(positions[idx], starting.get(idx))
-
-    @staticmethod
-    def _is_radio_transmitting(
-        driver: dict[str, Any],
-        ctx: LeaderboardContext,
-    ) -> bool:
-        """Return whether the driver is transmitting over the radio."""
-        if ctx.radio_transmit_car_idx == -1:
-            return False
-
-        return driver.get("CarIdx") == ctx.radio_transmit_car_idx

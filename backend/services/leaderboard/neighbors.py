@@ -1,4 +1,4 @@
-from backend.components.car_class import CarClassComponent
+from backend.components.driver import DriverComponent
 from backend.components.lap_distance import LapDistanceComponent
 from backend.components.lap_relation import LapRelationComponent
 from backend.components.time_gap import TimeGapComponent
@@ -82,7 +82,7 @@ class NeighborsService:
             if idx == player_idx:
                 continue
 
-            if CarClassComponent.is_pace_car(driver):
+            if DriverComponent.is_pace_car(driver):
                 continue
 
             car = ctx.car_track_data.get(idx)

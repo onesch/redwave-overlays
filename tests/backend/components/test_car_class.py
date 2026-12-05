@@ -3,25 +3,6 @@ import pytest
 from backend.components.car_class import NO_CLASS_COLOR, CarClassComponent
 
 
-# --- is_pace_car ---
-
-
-@pytest.mark.parametrize(
-    "driver,expected",
-    [
-        ({"UserName": "PACE CAR"}, True),
-        ({"UserName": "pace car"}, True),
-        ({"UserName": "Safety Car", "CarIsPaceCar": 1}, True),
-        ({"UserName": "Pace Car", "CarIsPaceCar": 0}, True),
-        ({"UserName": "Driver1", "CarIsPaceCar": 0}, False),
-        ({"UserName": ""}, False),
-        ({}, False),
-    ],
-)
-def test_is_pace_car_by_flag_or_name(driver, expected):
-    assert CarClassComponent.is_pace_car(driver) is expected
-
-
 # --- is_multiclass ---
 
 

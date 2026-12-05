@@ -2,6 +2,7 @@ import time
 from typing import Any
 
 from backend.components.car_class import CarClassComponent
+from backend.components.driver import DriverComponent
 from backend.components.lap_distance import CarTrackContext
 from backend.components.lap_relation import LapRelationComponent
 from backend.components.lap_time import LapTimeComponent
@@ -194,7 +195,7 @@ class Leaderboard(BaseService):
         for idx, driver in enumerate(ctx.drivers):
             if driver.get("CarClassID") != class_id:
                 continue
-            if CarClassComponent.is_pace_car(driver):
+            if DriverComponent.is_pace_car(driver):
                 continue
             if idx < len(ctx.is_pitroad) and ctx.is_pitroad[idx]:
                 continue
