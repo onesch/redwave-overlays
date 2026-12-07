@@ -3,6 +3,7 @@ from typing import Any
 
 from backend.components.car_class import CarClassComponent
 from backend.components.driver import DriverComponent
+from backend.components.irating import CarIRatingContext, IRatingComponent
 from backend.components.lap_distance import CarTrackContext
 from backend.components.lap_relation import LapRelationComponent
 from backend.components.lap_time import LapTimeComponent
@@ -14,25 +15,26 @@ from backend.services.base import BaseService
 from backend.services.leaderboard.car_data_builder import CarDataBuilder
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.neighbors import NeighborsService
-from backend.utils.irating_calculation import IRatingCalculator
 
 
 class Leaderboard(BaseService):
-    """Main service for building leaderboard telemetry data."""
+    """Main service for building leaderboard data."""
 
     def __init__(self, irsdk_service):
         builder = CarDataBuilder()
         super().__init__(irsdk_service, builder)
         self.neighbors = NeighborsService(builder)
-        self.irating_calculator = IRatingCalculator()
-        # Learned across snapshots, so it lives in the service.
+        # Stateful components: they remember across snapshots, so they live in
+        # the service. Stateless components are called on the class.
         self.track_time_line = TrackTimeLineComponent()
         self.pit_stops = PitStopComponent()
         self.session = SessionComponent()
 
     def _build_snapshot(self, ctx: LeaderboardContext) -> dict[str, Any]:
-        # Read once in _build_context(): the snapshot and the context
-        # calculations (SOF, lap deltas) must use the same player car.
+        """
+        Generates the snapshot for the API.
+        Overridden method from BaseService.
+        """
         player_idx = ctx.player_idx
 
         return {
@@ -44,6 +46,10 @@ class Leaderboard(BaseService):
         }
 
     def _build_context(self) -> LeaderboardContext | None:
+        """
+        Returns LeaderboardContext with up-to-date leaderboard data.
+        Overridden method from BaseService.
+        """
         driver_info: dict[str, Any] = self.irsdk.get_value("DriverInfo") or {}
         drivers: list[dict[str, Any]] = driver_info.get("Drivers", []) or []
         player_idx: int = self.irsdk.get_value("PlayerCarIdx")
@@ -51,17 +57,11 @@ class Leaderboard(BaseService):
         if not drivers:
             return None
 
-        qualify_info: dict[str, Any] = self.irsdk.get_value("QualifyResultsInfo") or {}
-        starting_positions, starting_class_positions = (
-            PositionComponent.starting_positions(qualify_info.get("Results") or [])
-        )
-
+        # Raw telemetry of the snapshot.
         ctx = LeaderboardContext(
             drivers=drivers,
             positions=self.irsdk.get_value("CarIdxPosition") or [],
             class_positions=self.irsdk.get_value("CarIdxClassPosition") or [],
-            starting_positions=starting_positions,
-            starting_class_positions=starting_class_positions,
             last_lap_times=self.irsdk.get_value("CarIdxLastLapTime") or [],
             best_lap_times=self.irsdk.get_value("CarIdxBestLapTime") or [],
             laps_started=LapRelationComponent.normalize_laps(
@@ -75,6 +75,8 @@ class Leaderboard(BaseService):
             player_idx=player_idx,
         )
 
+        # Places and lap times.
+        ctx.places = self._build_places(ctx)
         ctx.session_fastest_lap = LapTimeComponent.fastest_lap(ctx.best_lap_times)
         ctx.class_fastest_laps = {
             class_id: LapTimeComponent.class_fastest_lap(
@@ -84,8 +86,13 @@ class Leaderboard(BaseService):
             )
             for class_id in {driver.get("CarClassID") for driver in drivers}
         }
-        ctx.irating_deltas = self._calculate_irating_deltas(ctx)
-        ctx.sof = self._calculate_sof(ctx, player_idx)
+
+        # iRating, calculated from the places.
+        irating_cars = self._build_irating_cars(ctx.drivers, ctx.places)
+        ctx.irating_deltas = IRatingComponent.deltas(irating_cars)
+        ctx.sof = self._calculate_sof(irating_cars, ctx)
+
+        # Track: laps relative to the player, the time line and the pits.
         ctx.lap_deltas = LapRelationComponent.compute(
             laps=ctx.laps_started,
             lap_dist_pct=ctx.lap_dist_pct,
@@ -102,6 +109,30 @@ class Leaderboard(BaseService):
 
         return ctx
 
+    def _build_places(self, ctx: LeaderboardContext) -> list[int | None]:
+        """
+        Return the place to show for every car.
+
+        The class place in a multiclass session, the overall place otherwise
+        (see PositionComponent.places).
+
+        Args:
+            ctx: Leaderboard context of the current snapshot.
+
+        Returns:
+            The place of every car by car index, None for a car without one.
+        """
+        qualify_info: dict[str, Any] = self.irsdk.get_value("QualifyResultsInfo") or {}
+        starting_positions, starting_class_positions = (
+            PositionComponent.starting_positions(qualify_info.get("Results") or [])
+        )
+
+        if ctx.multiclass:
+            return PositionComponent.places(
+                ctx.class_positions, starting_class_positions
+            )
+        return PositionComponent.places(ctx.positions, starting_positions)
+
     @staticmethod
     def _build_car_track_data(
         drivers: list[dict[str, Any]],
@@ -111,10 +142,8 @@ class Leaderboard(BaseService):
         """
         Collect the track data of every car for the track components.
 
-        Built once per snapshot from the telemetry arrays read in
-        _build_context(), so the neighbors and the time line recording
-        use the same values. A car missing from any of the sources has no
-        track data, so the components never get half of a car.
+        The neighbors and the time line use the same values. A car missing
+        from any of the sources has no track data.
 
         Examples:
             ```
@@ -124,7 +153,7 @@ class Leaderboard(BaseService):
             lap_dist_pct = [0.5, 0.62]
             est_times    = [115.36, 144.31]
 
-            >>> {
+            _build_car_track_data(drivers, lap_dist_pct, est_times) >>> {
                 0: CarTrackContext(0.5, 115.36, 230.72, 4074),
                 1: CarTrackContext(0.62, 144.31, 232.76, 4074),
             }
@@ -156,22 +185,19 @@ class Leaderboard(BaseService):
         """
         Record the cars of the player's class into the player's time line.
 
-        The time line is bound to the track, the player's class and the
-        player's reference lap (cleared when any of them changes), then every
-        car of the class on the track records its CarIdxEstTime; the time
-        line rescales it to the player's car. Cars of another class, cars in
-        the pits and the pace car are not recorded.
+        The time line is cleared when the track, the player's class or its
+        reference lap changes. Each recorded time is rescaled to the player's car.
 
-        Example:
-
+        Examples:
+            ```
             Player: Ferrari GT3 (class 4074, reference lap 230.72) at Le Mans.
 
-            Ferrari GT3 (player)   -> recorded
-            BMW GT3     (4074)     -> recorded, rescaled 232.76 -> 230.72
-            Porsche GT3 (4074), in the pits     -> skipped
-            LMP2        (2523)     -> skipped, another class
-            Pace car               -> skipped
-
+            Ferrari GT3 (player)          >>> recorded
+            BMW GT3     (4074)            >>> recorded, 232.76 rescaled to 230.72
+            Porsche GT3 (4074), in pits   >>> skipped
+            LMP2        (2523)            >>> skipped, another class
+            Pace car                      >>> skipped
+            ```
         Args:
             ctx: Leaderboard context of the current snapshot.
 
@@ -186,12 +212,14 @@ class Leaderboard(BaseService):
         class_id = player_driver.get("CarClassID")
         weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
 
+        # Clears the time line when the track, class or reference lap changes.
         self.track_time_line.bind(
             track_id=weekend_info.get("TrackID"),
             class_id=class_id,
             est_lap_time=player_driver.get("CarClassEstLapTime"),
         )
 
+        # Only the cars of the player's class on the track.
         for idx, driver in enumerate(ctx.drivers):
             if driver.get("CarClassID") != class_id:
                 continue
@@ -210,10 +238,8 @@ class Leaderboard(BaseService):
         """
         Update the pit stops of all cars and return their pit labels.
 
-        Runs once per snapshot for every car, so the pit stops are followed
-        even for cars that are not shown (only the player and the neighbors
-        are built). Pit stops of the previous session are cleared first
-        (see SessionComponent.is_changed).
+        Runs for every car, also for the cars that are not shown. The pit
+        stops of the previous session are cleared first.
 
         Examples:
             ```
@@ -226,6 +252,7 @@ class Leaderboard(BaseService):
         Returns:
             Pit labels keyed by car index (see PitStopComponent.labels).
         """
+        # A new session or a restart (see SessionComponent.is_changed).
         weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
         if self.session.is_changed(
             session_id=weekend_info.get("SessionID"),
@@ -242,56 +269,84 @@ class Leaderboard(BaseService):
         )
         return self.pit_stops.labels(now)
 
-    def _calculate_irating_deltas(self, ctx: LeaderboardContext) -> dict[int, int]:
+    @staticmethod
+    def _build_irating_cars(
+        drivers: list[dict[str, Any]],
+        places: list[int | None],
+    ) -> list[CarIRatingContext]:
         """
-        Calculate iRating deltas from current leaderboard state.
-        Returns mapping: UserID -> delta.
+        Collect the iRating data of the cars whose driver has an iRating.
+
+        Built once per snapshot for the iRating changes and the SOF.
+
+        Examples:
+            ```
+            drivers = [{"IRating": 2000, "CarClassID": 4074},
+                       {"IRating": 0,    "CarClassID": 4074},    # AI driver
+                       {"UserName": "Pace Car", "IRating": 0}]
+            places  = [2, 1, None]
+
+            >>> [CarIRatingContext(0, 2000, 4074, 2)]
+            ```
+        Args:
+            drivers: DriverInfo.Drivers entries.
+            places: Place of every car (see LeaderboardContext.places).
+
+        Returns:
+            iRating data of the cars, in the order of the car indexes.
         """
-        drivers = self.builder.get_irating_drivers(ctx)
+        cars = []
 
-        classes: dict[int, list[dict[str, Any]]] = {}
-
-        for driver in drivers:
-            if not driver["started"]:
+        for idx, driver in enumerate(drivers):
+            if DriverComponent.is_pace_car(driver):
                 continue
 
-            classes.setdefault(
-                driver["class_id"],
-                []
-            ).append(driver)
+            # iRacing sends 0 for a driver without an iRating (an AI driver,
+            # a spectator).
+            irating = driver.get("IRating")
+            if irating <= 0:
+                continue
 
-
-        deltas: dict[int, int] = {}
-
-        for class_id, class_drivers in classes.items():
-
-            race_results = {
-                driver["id"]: driver["irating"]
-                for driver in class_drivers
-            }
-
-            class_deltas = self.irating_calculator.calculate(
-                race_results
+            cars.append(
+                CarIRatingContext(
+                    car_idx=idx,
+                    irating=irating,
+                    class_id=driver.get("CarClassID"),
+                    place=places[idx],
+                )
             )
 
-            deltas.update(class_deltas)
+        return cars
 
-        return {
-            driver_id: delta
-            for driver_id, delta in deltas.items()
-        }
+    @staticmethod
+    def _calculate_sof(
+        cars: list[CarIRatingContext],
+        ctx: LeaderboardContext,
+    ) -> int:
+        """
+        Return the Strength of Field of the player's race.
 
-    def _calculate_sof(self, ctx: LeaderboardContext, player_idx: int) -> int:
-        """Calculate Strength of Field for the active leaderboard class."""
-        drivers = self.builder.get_irating_drivers(ctx)
-        player_class_id = ctx.drivers[player_idx].get("CarClassID")
+        In a multiclass session only the player's class is counted. Cars
+        without a place are counted too.
 
-        race_results = {
-            driver["id"]: driver["irating"]
-            for driver in drivers
-            if (not ctx.multiclass or driver["class_id"] == player_class_id)
-        }
-        return self.irating_calculator.calculate_sof(race_results)
+        Examples:
+            ```
+            Single class:  2000, 1800, 2500                >>> 2081
+            Multiclass:    GT3 (player) 2000, 1800,
+                           LMP2 2500                       >>> 1897  # GT3 only
+            ```
+        Args:
+            cars: iRating data of the cars (see _build_irating_cars).
+            ctx: Leaderboard context of the current snapshot.
+
+        Returns:
+            The SOF, 0 without drivers with an iRating.
+        """
+        if ctx.multiclass:
+            player_class_id = ctx.drivers[ctx.player_idx].get("CarClassID")
+            cars = [car for car in cars if car.class_id == player_class_id]
+
+        return IRatingComponent.sof([car.irating for car in cars])
 
     def _build_session_progress(
         self,
@@ -301,10 +356,8 @@ class Leaderboard(BaseService):
         """
         Build the session progress of the player, ready to show.
 
-        A session is limited by laps or by time: the limit is shown as it is,
-        the other one is estimated from the lap time of the player's car and
-        marked with "~". laps_started is the lap the player's car is on
-        (CarIdxLap).
+        The session limit (laps or time) is shown as it is, the other one is
+        estimated from the player's lap time and marked with "~".
 
         Examples:
             ```
@@ -335,6 +388,7 @@ class Leaderboard(BaseService):
         session_time_total = self.irsdk.get_value("SessionTimeTotal")
         session_time_current = self.irsdk.get_value("SessionTime")
 
+        # One of the totals is the limit, the other one is estimated.
         time_total, time_is_estimate = SessionComponent.total_time(
             session, lap_time, session_time_total,
         )
@@ -367,23 +421,20 @@ class Leaderboard(BaseService):
         """
         Return the lap time of the player's car for the session estimates.
 
-        Takes the player's values from the context arrays and lets
-        LapTimeComponent.reference_lap_time() choose between them.
+        The choice is made by LapTimeComponent.reference_lap_time.
 
-        Example:
-
-            best_lap_times[player_idx]                = 0       # no lap yet
-            drivers[player_idx]["CarClassEstLapTime"] = 82.0
-
-            -> 82.0
-
+        Examples:
+            ```
+            best_lap_times[player_idx]                = 0     # no lap yet
+            drivers[player_idx]["CarClassEstLapTime"] = 82.0  >>> 82.0
+            ```
         Args:
             player_idx: Car index of the player.
             ctx: Leaderboard context of the current snapshot.
 
         Returns:
             The player's best lap, else the reference lap of the car model,
-            else None.
+                else None.
         """
         best_lap = (
             ctx.best_lap_times[player_idx]

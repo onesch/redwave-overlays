@@ -1,6 +1,7 @@
 import pytest
 from typing import Callable
 
+from backend.components.position import PositionComponent
 from backend.services.leaderboard.neighbors import NeighborsService
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import (
@@ -72,6 +73,16 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
 
     def _make_ctx(**overrides):
         data = {**defaults, **overrides}
+        starting_positions = data.pop("starting_positions")
+        starting_class_positions = data.pop("starting_class_positions")
+        # Chosen like Leaderboard._build_context() does.
+        if data["multiclass"]:
+            places = PositionComponent.places(
+                data["class_positions"], starting_class_positions
+            )
+        else:
+            places = PositionComponent.places(data["positions"], starting_positions)
+        data.setdefault("places", places)
         # Built from the context arrays like Leaderboard._build_context() does.
         data.setdefault(
             "car_track_data",

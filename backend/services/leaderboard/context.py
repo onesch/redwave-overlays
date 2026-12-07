@@ -24,15 +24,16 @@ class LeaderboardContext(SessionStateContext):
         est_times (list[float]):
            Estimated time in seconds from the S/F line to the cars current position.
         irating_deltas (dict[int, int]):
-            Calculated iRating delta for each driver, keyed by driver ID.
+            iRating change of each car if the race ended now, keyed by car
+            index; only the placed cars with an iRating
+            (see IRatingComponent.deltas).
         sof (int):
             Strength of Field for the displayed leaderboard class.
-        starting_positions (dict[int, int]):
-            Starting overall positions by car index from
-            QualifyResultsInfo.
-        starting_class_positions (dict[int, int]):
-            Starting class positions by car index from
-            QualifyResultsInfo.
+        places (list[int | None]):
+            Place of each car shown on the leaderboard, by car index: the
+            class place in a multiclass session, otherwise the overall
+            place; the starting place until the car is classified, None
+            for a car without a place (see PositionComponent.places).
         radio_transmit_car_idx (int):
             Car index of the currently transmitting driver, or -1 when the
             radio is idle.
@@ -64,10 +65,12 @@ class LeaderboardContext(SessionStateContext):
     # Set in Leaderboard._build_context(). Keyed by CarClassID.
     class_fastest_laps: dict[int | None, float | None] = field(default_factory=dict)
     est_times: list[float] = field(default_factory=list)
+    # Set in Leaderboard._build_context().
     irating_deltas: dict[int, int] = field(default_factory=dict)
+    # Set in Leaderboard._build_context().
     sof: int = 0
-    starting_positions: dict[int, int] = field(default_factory=dict)
-    starting_class_positions: dict[int, int] = field(default_factory=dict)
+    # Set in Leaderboard._build_context().
+    places: list[int | None] = field(default_factory=list)
     radio_transmit_car_idx: int = -1
     player_idx: int | None = None
     # Set in Leaderboard._build_context().

@@ -1,6 +1,7 @@
 import pytest
 
 from backend.components.car_class import CarClassComponent
+from backend.components.irating import CarIRatingContext
 from backend.components.lap_distance import CarTrackContext
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import Leaderboard
@@ -184,8 +185,10 @@ def test_build_context_success(mock_service):
     assert ctx.class_fastest_laps == {1: pytest.approx(11.1)}
     assert ctx.multiclass is False
     assert ctx.sof == 1829
-    assert ctx.starting_positions == {0: 2, 1: 3, 2: 1}
-    assert ctx.starting_class_positions == {0: 2, 1: 3, 2: 1}
+    # Places 1, 2, 3 with 2000, 1800 and 1700, keyed by car index.
+    assert ctx.irating_deltas == {0: 60, 1: 2, 2: -60}
+    # The overall places: CarIdxPosition, all cars are classified.
+    assert ctx.places == [1, 2, 3]
     assert ctx.radio_transmit_car_idx == -1
     assert ctx.player_idx == 0
 
@@ -200,9 +203,10 @@ def test_build_context_multiclass(mock_values):
         2: pytest.approx(22.2),
     }
     assert ctx.multiclass is True
-    assert ctx.sof == 1845  # for class №1 from mock_values 101 and 103 ids.
-    assert ctx.starting_positions == {0: 2, 1: 3, 2: 1}
-    assert ctx.starting_class_positions == {0: 2, 1: 2, 2: 1}
+    assert ctx.sof == 1845  # the player's class 1: cars 0 and 2.
+    # The class places: CarIdxClassPosition [0, 1, 2], car 0 is not
+    # classified yet and takes its starting class place.
+    assert ctx.places == [2, 1, 2]
 
 
 def test_build_context_returns_none_when_no_drivers(irsdk_mock_factory):
@@ -256,7 +260,7 @@ def test_build_car_track_data_takes_values_by_car_index():
 
 
 def test_build_snapshot_sends_the_irating_delta_with_every_car(mock_service, mock_ctx):
-    ctx = mock_ctx(irating_deltas={101: 60, 102: 2, 103: -60})
+    ctx = mock_ctx(irating_deltas={0: 60, 1: 2, 2: -60})
 
     snapshot = mock_service._build_snapshot(ctx)
     neighbors = snapshot["neighbors"]["ahead"] + snapshot["neighbors"]["behind"]
@@ -289,160 +293,50 @@ def test_get_snapshot_reads_player_car_idx_once(mock_values):
     assert len(reads) == 1
 
 
-def test_calculate_irating_deltas_uses_finishing_order_by_class(
-    mock_service,
-    mock_ctx,
-):
-    ctx = mock_ctx(
+def test_build_irating_cars_skip_pace_car_and_drivers_without_irating():
+    cars = Leaderboard._build_irating_cars(
         drivers=[
-            {
-                "UserName": "Driver1",
-                "UserID": 101,
-                "IRating": 2000,
-                "CarClassID": 1,
-            },
-            {
-                "UserName": "Driver2",
-                "UserID": 102,
-                "IRating": 1800,
-                "CarClassID": 2,
-            },
-            {
-                "UserName": "Driver3",
-                "UserID": 103,
-                "IRating": 1700,
-                "CarClassID": 1,
-            },
-            {
-                "UserName": "Driver4",
-                "UserID": 104,
-                "IRating": 1600,
-                "CarClassID": 2,
-            },
+            {"UserName": "Pace Car", "IRating": 0},
+            # An AI driver: iRacing sends 0 for a driver without an iRating.
+            {"UserName": "AI", "IRating": 0, "CarClassID": 1},
+            {"UserName": "Driver", "IRating": 1800, "CarClassID": 1},
         ],
-        positions=[2, 1, 1, -1],
-        class_positions=[2, 1, 1, -1],
-        multiclass=True,
+        places=[None, 1, 2],
     )
 
-    result = mock_service._calculate_irating_deltas(ctx)
-
-    assert result == {103: 56, 101: -55, 102: 1}
-    assert 104 not in result
+    assert cars == [CarIRatingContext(2, 1800, class_id=1, place=2)]
 
 
-def test_calculate_sof_returns_expected_value(
-    mock_service,
-    mock_ctx,
-):
-    ctx = mock_ctx(
-        drivers=[
-            {
-                "UserID": 101,
-                "IRating": 2000,
-                "CarClassID": 1,
-            },
-            {
-                "UserID": 102,
-                "IRating": 1800,
-                "CarClassID": 1,
-            },
-            {
-                "UserID": 103,
-                "IRating": 1700,
-                "CarClassID": 1,
-            },
-        ],
-        multiclass=False,
+def test_build_irating_cars_keep_cars_without_a_place():
+    cars = Leaderboard._build_irating_cars(
+        drivers=[{"IRating": 2000, "CarClassID": 1}],
+        places=[None],
     )
 
-    result = mock_service._calculate_sof(ctx, player_idx=0)
-
-    expected = mock_service.irating_calculator.calculate_sof(
-        {
-            101: 2000,
-            102: 1800,
-            103: 1700,
-        }
-    )
-
-    assert result == expected
+    assert cars == [CarIRatingContext(0, 2000, class_id=1, place=None)]
 
 
-def test_calculate_sof_uses_player_class_in_multiclass(
-    mock_service,
-    mock_ctx,
-):
-    ctx = mock_ctx(
-        drivers=[
-            {
-                "UserID": 101,
-                "IRating": 2000,
-                "CarClassID": 1,
-            },
-            {
-                "UserID": 102,
-                "IRating": 1800,
-                "CarClassID": 2,
-            },
-            {
-                "UserID": 103,
-                "IRating": 1700,
-                "CarClassID": 1,
-            },
-        ],
-        multiclass=True,
-    )
-
-    result = mock_service._calculate_sof(ctx, player_idx=0)
-
-    expected = mock_service.irating_calculator.calculate_sof(
-        {
-            101: 2000,
-            103: 1700,
-        }
-    )
-
-    assert result == expected
+IRATING_CARS = [
+    CarIRatingContext(0, 2000, class_id=1, place=1),
+    CarIRatingContext(1, 1800, class_id=2, place=1),
+    CarIRatingContext(2, 1700, class_id=1, place=None),
+]
 
 
-def test_calculate_sof_includes_unstarted_drivers(
-    mock_service,
-    mock_ctx,
-):
-    ctx = mock_ctx(
-        drivers=[
-            {
-                "UserID": 101,
-                "IRating": 2000,
-                "CarClassID": 1,
-            },
-            {
-                "UserID": 102,
-                "IRating": 1800,
-                "CarClassID": 1,
-            },
-            {
-                "UserID": 103,
-                "IRating": 1700,
-                "CarClassID": 1,
-            },
-        ],
-        positions=[0, 0, 0],
-        multiclass=False,
-    )
+def test_calculate_sof_counts_every_car_in_a_single_class_session(mock_ctx):
+    # The cars without a place are counted too.
+    assert Leaderboard._calculate_sof(IRATING_CARS, mock_ctx()) == 1829
 
-    result = mock_service._calculate_sof(ctx, player_idx=0)
 
-    expected = mock_service.irating_calculator.calculate_sof(
-        {
-            101: 2000,
-            102: 1800,
-            103: 1700,
-        }
-    )
+def test_calculate_sof_counts_the_player_class_in_multiclass(mock_ctx):
+    # The player (car 0) is in class 1: cars 0 and 2.
+    ctx = mock_ctx(multiclass=True)
 
-    assert result == expected
+    assert Leaderboard._calculate_sof(IRATING_CARS, ctx) == 1845
+
+
+def test_calculate_sof_is_zero_without_cars(mock_ctx):
+    assert Leaderboard._calculate_sof([], mock_ctx()) == 0
 
 
 # --- track time line ---

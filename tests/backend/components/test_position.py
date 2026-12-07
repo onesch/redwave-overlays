@@ -41,18 +41,34 @@ def test_starting_positions_are_empty_without_qualify_results():
     assert PositionComponent.starting_positions([]) == ({}, {})
 
 
-# --- resolve ---
+# --- places ---
 
 
 @pytest.mark.parametrize(
-    "position,starting_position,expected",
+    "position,starting_positions,expected",
     [
-        (9, 2, 9),          # classified
-        (0, 2, 2),          # not classified yet: the starting position
-        (0, None, None),    # no qualifying either
-        (-1, 2, None),      # the car has no place
-        (None, 2, 2),       # no telemetry for the car
+        (9, {0: 2}, 9),     # classified
+        (0, {0: 2}, 2),     # not classified yet: the starting position
+        (0, {}, None),      # no qualifying either
+        (-1, {0: 2}, None), # the car has no place
     ],
 )
-def test_resolve(position, starting_position, expected):
-    assert PositionComponent.resolve(position, starting_position) == expected
+def test_places_of_one_car(position, starting_positions, expected):
+    assert PositionComponent.places([position], starting_positions) == [expected]
+
+
+def test_places_resolve_every_car():
+    # Classified, not yet (the start), no place, not yet without a start.
+    positions = [3, 0, -1, 0]
+    starting_positions = {1: 2, 2: 4}
+
+    assert PositionComponent.places(positions, starting_positions) == [
+        3,
+        2,
+        None,
+        None,
+    ]
+
+
+def test_places_are_empty_without_positions():
+    assert PositionComponent.places([], {0: 1}) == []

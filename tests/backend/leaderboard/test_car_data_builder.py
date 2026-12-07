@@ -11,48 +11,11 @@ def test_builder_returns_none_for_pace_car(mock_ctx, mock_builder):
     assert result is None
 
 
-@pytest.mark.parametrize(
-    "multiclass,positions,idx,expected",
-    [
-         # Current overall position is available.
-        (False, [9, 2, 3], 0, 9),
-        # Current position is -1 -> car is not classified.
-        (False, [-1, 2, 3], 0, None),
-        # fallback to starting position.
-        (False, [0, 2, 3], 0, 2),
-        # Current overall position is available in multiclass.
-        (True, [9, 2, 3], 0, 9),
-        # Current position is -1 -> car is not classified in multiclass.
-        (True, [-1, 2, 3], 0, None),
-        # fallback to starting position in multiclass.
-        (True, [1, 0, 3], 1, 3),
-    ],
-)
-def test_resolve_position(
-    mock_builder,
-    mock_ctx,
-    multiclass,
-    positions,
-    idx,
-    expected,
-):
-    ctx = mock_ctx(
-        positions=positions,
-        class_positions=positions,
-        multiclass=multiclass,
-    )
-    assert mock_builder._resolve_position(idx, ctx) == expected
+def test_build_takes_the_place_from_context(mock_builder, mock_ctx):
+    ctx = mock_ctx(places=[7, None, 1])
 
-
-def test_resolve_position_returns_none_when_starting_position_missing(
-    mock_builder,
-    mock_ctx,
-):
-    ctx = mock_ctx(
-        positions=[0, 2, 3],
-        starting_positions={},
-    )
-    assert mock_builder._resolve_position(0, ctx) is None
+    assert mock_builder.build(0, ctx)["pos"] == 7
+    assert mock_builder.build(1, ctx)["pos"] is None
 
 
 def test_starting_position_falls_back_to_race(mock_builder, mock_ctx):
@@ -84,9 +47,9 @@ def test_builder_returns_valid_data(mock_builder, mock_ctx):
     assert result["lap_dist_pct"] == pytest.approx(0.6)
 
 
-def test_builder_sends_the_irating_delta_of_the_driver(mock_builder, mock_ctx):
-    # Keyed by UserID: car 0 is driver 101, car 2 (103) has no delta.
-    ctx = mock_ctx(irating_deltas={101: 60, 102: 2})
+def test_builder_sends_the_irating_delta_of_the_car(mock_builder, mock_ctx):
+    # Keyed by car index: car 2 has no delta.
+    ctx = mock_ctx(irating_deltas={0: 60, 1: 2})
 
     assert mock_builder.build(0, ctx)["irating_delta"] == 60
     assert mock_builder.build(2, ctx)["irating_delta"] is None
@@ -112,140 +75,6 @@ def test_build_takes_pit_label_from_context(mock_builder, mock_ctx):
 
     assert mock_builder.build(0, ctx)["pit_label"] == "OUT L6"
     assert mock_builder.build(1, ctx)["pit_label"] is None
-
-
-def test_get_irating_drivers_returns_ordered_eligible_drivers(mock_builder, mock_ctx):
-    ctx = mock_ctx(
-        drivers=[
-            {
-                "UserName": "Driver1",
-                "UserID": 101,
-                "IRating": 2000,
-                "CarClassID": 1,
-            },
-            {
-                "UserName": "Driver2",
-                "UserID": 102,
-                "IRating": 1800,
-                "CarClassID": 1,
-            },
-            {
-                "UserName": "Driver3",
-                "UserID": 103,
-                "IRating": 1700,
-                "CarClassID": 2,
-            },
-        ],
-        positions=[3, 1, 2],
-    )
-
-    result = mock_builder.get_irating_drivers(ctx)
-
-    assert result == [
-        {
-            "id": 102,
-            "irating": 1800,
-            "position": 1,
-            "class_id": 1,
-            "started": True,
-        },
-        {
-            "id": 103,
-            "irating": 1700,
-            "position": 2,
-            "class_id": 2,
-            "started": True,
-        },
-        {
-            "id": 101,
-            "irating": 2000,
-            "position": 3,
-            "class_id": 1,
-            "started": True,
-        },
-    ]
-
-
-def test_get_irating_drivers_skips_pace_car_and_invalid_irating(
-    mock_builder,
-    mock_ctx,
-):
-    ctx = mock_ctx(
-        drivers=[
-            {"UserName": "PACE CAR", "IRating": 0, "CarClassID": 1},
-            # An AI driver: iRacing sends 0 for a driver without an iRating.
-            {
-                "UserName": "Driver1",
-                "UserID": 101,
-                "IRating": 0,
-                "CarClassID": 1,
-            },
-            {
-                "UserName": "Driver2",
-                "UserID": 102,
-                "IRating": 1800,
-                "CarClassID": 1,
-            },
-        ],
-        positions=[1, 2, 3],
-    )
-
-    result = mock_builder.get_irating_drivers(ctx)
-
-    assert result == [
-        {
-            "id": 102,
-            "irating": 1800,
-            "position": 3,
-            "class_id": 1,
-            "started": True,
-        }
-    ]
-
-
-def test_get_irating_drivers_marks_unresolved_position_as_not_started(
-    mock_builder,
-    mock_ctx,
-):
-    ctx = mock_ctx(positions=[-1, 1, 2])
-
-    result = mock_builder.get_irating_drivers(ctx)
-
-    assert result[-1]["id"] == 101
-    assert result[-1]["position"] is None
-    assert result[-1]["started"] is False
-
-
-def test_get_irating_drivers_excludes_zero_irating(
-    mock_service,
-    mock_ctx,
-):
-    ctx = mock_ctx(
-        drivers=[
-            {
-                "UserID": 101,
-                "IRating": 0,
-                "CarClassID": 1,
-            },
-            {
-                "UserID": 102,
-                "IRating": 1800,
-                "CarClassID": 1,
-            },
-        ],
-    )
-
-    result = mock_service.builder.get_irating_drivers(ctx)
-
-    assert result == [
-        {
-            "id": 102,
-            "irating": 1800,
-            "position": 2,
-            "class_id": 1,
-            "started": True,
-        }
-    ]
 
 
 def test_build_matches_radio_by_driver_car_idx(mock_builder, mock_ctx):

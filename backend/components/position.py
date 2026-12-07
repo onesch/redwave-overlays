@@ -53,30 +53,44 @@ class PositionComponent:
         return starting_positions, starting_class_positions
 
     @staticmethod
-    def resolve(position: Any, starting_position: int | None) -> int | None:
+    def places(
+        positions: list[int],
+        starting_positions: dict[int, int],
+    ) -> list[int | None]:
         """
-        Return the place to show for a car.
+        Return the place to show for every car.
 
         iRacing sends 0 until the car is classified (before the start), so
         the starting position is shown then; -1 means the car has no place.
 
         Examples:
             ```
-            resolve(9,  starting_position=2)    >>> 9     # classified
-            resolve(0,  starting_position=2)    >>> 2     # not yet, the start
-            resolve(0,  starting_position=None) >>> None  # no qualifying
-            resolve(-1, starting_position=2)    >>> None  # no place
+            positions          = [3, 0, -1, 0]
+            starting_positions = {1: 2, 2: 4}
+
+            places(positions, starting_positions) >>> [3, 2, None, None]
+
+            car 0: 3     classified
+            car 1: 2     not yet, the starting place
+            car 2: None  no place
+            car 3: None  not yet, no qualifying
             ```
         Args:
-            position: CarIdxPosition or CarIdxClassPosition of the car.
-            starting_position: Starting position of the car
+            positions: CarIdxPosition or CarIdxClassPosition.
+            starting_positions: Starting positions by car index
                 (see starting_positions).
 
         Returns:
-            The current place, else the starting place, else None.
+            The place of every car by car index, None for a car without one.
         """
-        if position == -1:
-            return None
-        if isinstance(position, int) and position > 0:
-            return position
-        return starting_position
+        places: list[int | None] = []
+
+        for idx, position in enumerate(positions):
+            if position > 0:
+                places.append(position)
+            elif position == 0:
+                places.append(starting_positions.get(idx))
+            else:
+                places.append(None)
+
+        return places

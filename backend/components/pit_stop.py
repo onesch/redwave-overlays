@@ -6,13 +6,17 @@ class PitStopComponent:
     """
     Pit stops of every car, followed across snapshots.
 
-    Telemetry only tells whether a car is on the pit road right now
-    (CarIdxOnPitRoad). The lap of the last pit stop and the moment the car
-    left the pit road are remembered here, so the leaderboard can still
-    show the stop after the car is back on the track.
+    CarIdxOnPitRoad only tells whether a car is in the pits right now, so the
+    lap of the stop and the exit time are remembered here.
 
-    Update it once per snapshot with update(), then read the labels with
-    labels(). Clear it when the session changes or restarts.
+    Examples:
+        ```
+        pit_stops = PitStopComponent()
+
+        pit_stops.update(laps_started, is_pitroad, now)   # every snapshot
+        pit_stops.labels(now)                             >>> {3: "IN L5"}
+        pit_stops.clear()                                 # a new session
+        ```
     """
 
     def __init__(self) -> None:
@@ -25,7 +29,7 @@ class PitStopComponent:
         """
         Forget all pit stops.
 
-        Called when the session changes or restarts: pit stops of the old
+        Called when the session changes or restarts, the stops of the old
         session are not shown in the new one.
 
         Returns:
@@ -43,19 +47,17 @@ class PitStopComponent:
         """
         Record the pit road state of every car for this snapshot.
 
-        A car on the pit road stores its current lap and drops its exit
-        time. A car that has a pit stop and is back on the track stores the
-        first moment it was seen out of the pits; later snapshots keep that
-        moment, so the "OUT" label lasts PIT_EXIT_HOLD_SEC from the exit.
+        The exit time is the first moment the car was seen out of the pits,
+        so the "OUT" label lasts PIT_EXIT_HOLD_SEC from the exit.
 
-        Example:
-
+        Examples:
+            ```
             now = 1000.0
 
-            car 0: on the pit road, lap 5     -> pit lap 5, no exit time
-            car 1: pit lap 6, back on track   -> exit time 1000.0
-            car 2: never in the pits          -> nothing stored
-
+            car 0: on the pit road, lap 5     >>> pit lap 5, no exit time
+            car 1: pit lap 6, back on track   >>> exit time 1000.0
+            car 2: never in the pits          >>> nothing stored
+            ```
         Args:
             laps_started: Laps started by car index (normalized CarIdxLap).
             is_pitroad: Pit road state by car index (CarIdxOnPitRoad).
@@ -77,26 +79,20 @@ class PitStopComponent:
         """
         Return the pit label of every car with a pit stop, ready to show.
 
-        A stop on lap 0 (before the start) has no lap to show, so the label
-        says "PIT" instead, and nothing once the "OUT" label is over.
-
-        Example:
-
+        Examples:
+            ```
             PIT_EXIT_HOLD_SEC = 5, now = 1000.0
 
-            car 0: on the pit road, lap 5                -> "IN L5"
-            car 1: pit lap 6, left at 997.0  (3 s ago)   -> "OUT L6"
-            car 2: pit lap 6, left at 990.0  (10 s ago)  -> "L6"
-            car 3: on the pit road, lap 0                -> "IN PIT"
-            car 4: pit lap 0, left at 997.0              -> "OUT PIT"
-            car 5: pit lap 0, left at 990.0              -> no label
-            car 6: never in the pits                     -> no label
-
+            car 0: on the pit road, lap 5                >>> "IN L5"
+            car 1: pit lap 6, left at 997.0  (3 s ago)   >>> "OUT L6"
+            car 2: pit lap 6, left at 990.0  (10 s ago)  >>> "L6"
+            car 3: never in the pits                     >>> no label
+            ```
         Args:
             now: Current time in seconds, the same as passed to update().
 
         Returns:
-            Pit labels keyed by car index.
+            Pit labels keyed by car index (see _label).
         """
         labels: dict[int, str] = {}
 
@@ -112,13 +108,27 @@ class PitStopComponent:
         """
         Return the pit label of one car.
 
+        A stop on lap 0 (before the start) has no lap to show, so the label
+        says "PIT" and is gone once the "OUT" label is over.
+
+        Examples:
+            ```
+            PIT_EXIT_HOLD_SEC = 5, now = 1000.0
+
+            _label(lap=5, exit_time=None,  now)  >>> "IN L5"
+            _label(lap=6, exit_time=997.0, now)  >>> "OUT L6"
+            _label(lap=6, exit_time=990.0, now)  >>> "L6"
+            _label(lap=0, exit_time=None,  now)  >>> "IN PIT"
+            _label(lap=0, exit_time=997.0, now)  >>> "OUT PIT"
+            _label(lap=0, exit_time=990.0, now)  >>> None
+            ```
         Args:
             lap: Lap of the pit stop.
             exit_time: Time the car left the pit road, None while in it.
             now: Current time in seconds.
 
         Returns:
-            "`IN ...`", "`OUT ...`", "`L<lap>`" or `None`.
+            The label, None for a stop on lap 0 after the "OUT" label.
         """
         lap_text = f"L{lap}" if lap > 0 else "PIT"
 
