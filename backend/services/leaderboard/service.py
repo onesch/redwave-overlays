@@ -17,7 +17,7 @@ from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.neighbors import NeighborsService
 
 
-class Leaderboard(BaseService):
+class LeaderboardService(BaseService):
     """Main service for building leaderboard data."""
 
     def __init__(self, irsdk_service):

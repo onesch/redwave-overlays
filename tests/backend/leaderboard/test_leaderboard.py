@@ -4,11 +4,11 @@ from backend.components.car_class import CarClassComponent
 from backend.components.irating import CarIRatingContext
 from backend.components.lap_distance import CarTrackContext
 from backend.services.leaderboard.context import LeaderboardContext
-from backend.services.leaderboard.service import Leaderboard
+from backend.services.leaderboard.service import LeaderboardService
 
 
 def test_build_session_progress_formats_the_session_counters(mock_values, mock_ctx):
-    lb = Leaderboard(mock_values())
+    lb = LeaderboardService(mock_values())
 
     # Race of 10 laps, the player on lap 5 with a lap of 11.1 s, 100 s
     # driven: the time is estimated from the laps (10 * 11.1 = 111 s).
@@ -23,7 +23,7 @@ def test_build_session_progress_formats_the_session_counters(mock_values, mock_c
 def test_build_session_progress_sends_none_for_unknown_laps_started(
     mock_values, mock_ctx
 ):
-    lb = Leaderboard(mock_values())
+    lb = LeaderboardService(mock_values())
 
     data = lb._build_session_progress(player_idx=0, ctx=mock_ctx(laps_started=[]))
 
@@ -37,7 +37,9 @@ def test_build_session_progress_estimates_the_laps_of_a_time_limited_session(
     session_info = irsdk.get_value("SessionInfo")
     session_info["Sessions"][1]["SessionLaps"] = "unlimited"
 
-    data = Leaderboard(irsdk)._build_session_progress(player_idx=0, ctx=mock_ctx())
+    data = LeaderboardService(irsdk)._build_session_progress(
+        player_idx=0, ctx=mock_ctx()
+    )
 
     # SessionTimeTotal 100 s / 11.1 s.
     assert data["time_total"] == "00:01m"
@@ -51,7 +53,9 @@ def test_build_session_progress_sends_none_for_an_unknown_session_time(
     get_value = irsdk.get_value
     irsdk.get_value = lambda key: None if key == "SessionTime" else get_value(key)
 
-    data = Leaderboard(irsdk)._build_session_progress(player_idx=0, ctx=mock_ctx())
+    data = LeaderboardService(irsdk)._build_session_progress(
+        player_idx=0, ctx=mock_ctx()
+    )
 
     # The frontend shows its own placeholder for a missing time.
     assert data["time_current"] is None
@@ -74,7 +78,7 @@ def test_player_lap_time_returns_best_or_reference_lap(
 ):
     ctx = mock_ctx(best_lap_times=best_lap_times)
 
-    assert Leaderboard._player_lap_time(player_idx, ctx) == expected
+    assert LeaderboardService._player_lap_time(player_idx, ctx) == expected
 
 
 def test_leaderboard_snapshot_structure(mock_service):
@@ -90,7 +94,7 @@ def test_leaderboard_snapshot_structure(mock_service):
 
 
 def test_leaderboard_snapshot_multiclass(mock_values):
-    lb = Leaderboard(mock_values(is_multiclass=True))
+    lb = LeaderboardService(mock_values(is_multiclass=True))
     snapshot = lb.get_snapshot()
     # Multiclass is decided by the backend: the class colors are sent.
     assert snapshot["player"]["class_color"] == "#ff0000"
@@ -98,7 +102,7 @@ def test_leaderboard_snapshot_multiclass(mock_values):
 
 def test_leaderboard_no_drivers_returns_error(irsdk_mock_factory):
     irsdk = irsdk_mock_factory({"DriverInfo": {"Drivers": []}})
-    mock_service = Leaderboard(irsdk)
+    mock_service = LeaderboardService(irsdk)
 
     result = mock_service.get_snapshot()
 
@@ -121,7 +125,7 @@ def _leaderboard_with_a_pit_stop(mock_values, **changes):
     on lap 3, then reads the mocked values with the given changes.
     """
     irsdk = mock_values()
-    lb = Leaderboard(irsdk)
+    lb = LeaderboardService(irsdk)
     lb._build_context()
     lb.pit_stops.update(laps_started=[3], is_pitroad=[True], now=0.0)
 
@@ -161,7 +165,7 @@ def test_build_context_collects_pit_labels_of_the_snapshot(mock_values, monkeypa
     monkeypatch.setattr(
         "backend.services.leaderboard.service.time.time", lambda: 1000.0
     )
-    lb = Leaderboard(irsdk)
+    lb = LeaderboardService(irsdk)
 
     ctx = lb._build_context()
 
@@ -194,7 +198,7 @@ def test_build_context_success(mock_service):
 
 
 def test_build_context_multiclass(mock_values):
-    mock_service = Leaderboard(mock_values(is_multiclass=True))
+    mock_service = LeaderboardService(mock_values(is_multiclass=True))
     ctx = mock_service._build_context()
 
     assert isinstance(ctx, LeaderboardContext)
@@ -216,7 +220,7 @@ def test_build_context_returns_none_when_no_drivers(irsdk_mock_factory):
         }
     )
 
-    mock_service = Leaderboard(irsdk)
+    mock_service = LeaderboardService(irsdk)
     ctx = mock_service._build_context()
 
     assert ctx is None
@@ -233,7 +237,7 @@ def test_build_context_calculates_lap_deltas_from_player(mock_service):
 def test_build_context_collects_car_track_data_once_per_snapshot(mock_service):
     ctx = mock_service._build_context()
 
-    assert ctx.car_track_data == Leaderboard._build_car_track_data(
+    assert ctx.car_track_data == LeaderboardService._build_car_track_data(
         drivers=ctx.drivers,
         lap_dist_pct=ctx.lap_dist_pct,
         est_times=ctx.est_times,
@@ -242,7 +246,7 @@ def test_build_context_collects_car_track_data_once_per_snapshot(mock_service):
 
 
 def test_build_car_track_data_takes_values_by_car_index():
-    positions = Leaderboard._build_car_track_data(
+    positions = LeaderboardService._build_car_track_data(
         drivers=[
             {"CarClassID": 4074, "CarClassEstLapTime": 230.72},
             {"CarClassID": 4074, "CarClassEstLapTime": 232.76},
@@ -283,7 +287,7 @@ def test_build_snapshot_uses_player_idx_from_context(mock_service, mock_ctx):
 def test_get_snapshot_reads_player_car_idx_once(mock_values):
     irsdk = mock_values()
 
-    Leaderboard(irsdk).get_snapshot()
+    LeaderboardService(irsdk).get_snapshot()
 
     reads = [
         call
@@ -294,7 +298,7 @@ def test_get_snapshot_reads_player_car_idx_once(mock_values):
 
 
 def test_build_irating_cars_skip_pace_car_and_drivers_without_irating():
-    cars = Leaderboard._build_irating_cars(
+    cars = LeaderboardService._build_irating_cars(
         drivers=[
             {"UserName": "Pace Car", "IRating": 0},
             # An AI driver: iRacing sends 0 for a driver without an iRating.
@@ -308,7 +312,7 @@ def test_build_irating_cars_skip_pace_car_and_drivers_without_irating():
 
 
 def test_build_irating_cars_keep_cars_without_a_place():
-    cars = Leaderboard._build_irating_cars(
+    cars = LeaderboardService._build_irating_cars(
         drivers=[{"IRating": 2000, "CarClassID": 1}],
         places=[None],
     )
@@ -325,25 +329,25 @@ IRATING_CARS = [
 
 def test_calculate_sof_counts_every_car_in_a_single_class_session(mock_ctx):
     # The cars without a place are counted too.
-    assert Leaderboard._calculate_sof(IRATING_CARS, mock_ctx()) == 1829
+    assert LeaderboardService._calculate_sof(IRATING_CARS, mock_ctx()) == 1829
 
 
 def test_calculate_sof_counts_the_player_class_in_multiclass(mock_ctx):
     # The player (car 0) is in class 1: cars 0 and 2.
     ctx = mock_ctx(multiclass=True)
 
-    assert Leaderboard._calculate_sof(IRATING_CARS, ctx) == 1845
+    assert LeaderboardService._calculate_sof(IRATING_CARS, ctx) == 1845
 
 
 def test_calculate_sof_is_zero_without_cars(mock_ctx):
-    assert Leaderboard._calculate_sof([], mock_ctx()) == 0
+    assert LeaderboardService._calculate_sof([], mock_ctx()) == 0
 
 
 # --- track time line ---
 
 
 class RecordingTimeLine:
-    """Records what Leaderboard records into the player's time line."""
+    """Records what LeaderboardService records into the player's time line."""
 
     def __init__(self):
         self.bindings = []

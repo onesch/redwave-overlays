@@ -53,33 +53,34 @@ class LeaderboardContext(SessionStateContext):
             Pit label of each car with a pit stop ("IN L5", "OUT L6", "L6"),
             keyed by car index (see PitStopComponent).
 
-    Used by NeighborsService, CarDataBuilder and Leaderboard to construct
-    and sort leaderboard telemetry data.
+    Used by NeighborsService, CarDataBuilder and LeaderboardService to
+    construct and sort leaderboard telemetry data.
     """
 
     last_lap_times: list[float]
     best_lap_times: list[float]
     laps_started: list[int]
-    # Set in Leaderboard._build_context(). None if no valid laps exist.
+    # Set in LeaderboardService._build_context(). None if no valid laps exist.
     session_fastest_lap: float | None = None
-    # Set in Leaderboard._build_context(). Keyed by CarClassID.
+    # Set in LeaderboardService._build_context(). Keyed by CarClassID.
     class_fastest_laps: dict[int | None, float | None] = field(default_factory=dict)
     est_times: list[float] = field(default_factory=list)
-    # Set in Leaderboard._build_context().
+    # Set in LeaderboardService._build_context().
     irating_deltas: dict[int, int] = field(default_factory=dict)
-    # Set in Leaderboard._build_context().
+    # Set in LeaderboardService._build_context().
     sof: int = 0
-    # Set in Leaderboard._build_context().
+    # Set in LeaderboardService._build_context().
     places: list[int | None] = field(default_factory=list)
     radio_transmit_car_idx: int = -1
     player_idx: int | None = None
-    # Set in Leaderboard._build_context().
+    # Set in LeaderboardService._build_context().
     car_track_data: dict[int, CarTrackContext] = field(default_factory=dict)
-    # Set in Leaderboard._build_context().
+    # Set in LeaderboardService._build_context().
     lap_deltas: dict[int, int] = field(default_factory=dict)
-    # Time line of the player's car, kept by Leaderboard across snapshots.
+    # Time line of the player's car, kept by LeaderboardService across
+    # snapshots.
     track_time_line: TrackTimeLineComponent = field(
         default_factory=TrackTimeLineComponent
     )
-    # Set in Leaderboard._build_context().
+    # Set in LeaderboardService._build_context().
     pit_labels: dict[int, str] = field(default_factory=dict)

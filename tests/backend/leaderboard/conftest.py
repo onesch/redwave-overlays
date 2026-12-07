@@ -6,17 +6,17 @@ from backend.services.leaderboard.neighbors import NeighborsService
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import (
     CarDataBuilder,
-    Leaderboard,
+    LeaderboardService,
 )
 
 
 @pytest.fixture
-def mock_service(mock_values: Callable) -> Leaderboard:
+def mock_service(mock_values: Callable) -> LeaderboardService:
     """
-    Returns the Leaderboard initialized with mock values.
+    Returns the LeaderboardService initialized with mock values.
     """
 
-    return Leaderboard(mock_values())
+    return LeaderboardService(mock_values())
 
 
 @pytest.fixture
@@ -75,7 +75,7 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
         data = {**defaults, **overrides}
         starting_positions = data.pop("starting_positions")
         starting_class_positions = data.pop("starting_class_positions")
-        # Chosen like Leaderboard._build_context() does.
+        # Chosen like LeaderboardService._build_context() does.
         if data["multiclass"]:
             places = PositionComponent.places(
                 data["class_positions"], starting_class_positions
@@ -83,10 +83,11 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
         else:
             places = PositionComponent.places(data["positions"], starting_positions)
         data.setdefault("places", places)
-        # Built from the context arrays like Leaderboard._build_context() does.
+        # Built from the context arrays like
+        # LeaderboardService._build_context() does.
         data.setdefault(
             "car_track_data",
-            Leaderboard._build_car_track_data(
+            LeaderboardService._build_car_track_data(
                 drivers=data["drivers"],
                 lap_dist_pct=data["lap_dist_pct"],
                 est_times=data["est_times"],
@@ -101,7 +102,7 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
 def mock_values(irsdk_mock_factory):
     """
     Return dictionary containing the data
-    required for testing the Leaderboard.
+    required for testing the LeaderboardService.
     """
 
     def _factory(is_multiclass: bool = False) -> dict:
