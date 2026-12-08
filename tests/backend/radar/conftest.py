@@ -1,5 +1,6 @@
 import pytest
 
+from backend.components.lap_distance import LapDistanceComponent
 from backend.services.radar.service import RadarContext, RadarService
 
 
@@ -24,7 +25,7 @@ def mock_ctx(mock_values: dict) -> RadarContext:
         "car_left_right": mock_values.get_value("CarLeftRight"),
         "lap_dist_pct": mock_values.get_value("CarIdxLapDistPct"),
         "player_idx": mock_values.get_value("PlayerCarIdx"),
-        "track_length_m": RadarService._parse_track_length(
+        "track_length_m": LapDistanceComponent.track_length_m(
             weekend_info.get("TrackLength")
         ),
     }

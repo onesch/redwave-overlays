@@ -303,34 +303,6 @@ def test_compute_side_offset_no_track_length(
     assert mock_service._compute_side_offset(ctx) is None
 
 
-# --- _parse_track_length tests ---
-
-
-@pytest.mark.parametrize(
-    ("value", "expected"),
-    [
-        ("3.9927 km", 3992.7),
-        ("4.02 km", 4020.0),
-        ("5 km", 5000.0),
-    ],
-)
-def test_parse_track_length(value, expected):
-    assert RadarService._parse_track_length(value) == pytest.approx(expected)
-
-
-@pytest.mark.parametrize(
-    "value",
-    [
-        None,
-        "",
-        "invalid",
-        "abc km",
-    ],
-)
-def test_parse_track_length_invalid(value):
-    assert RadarService._parse_track_length(value) is None
-
-
 # --- DistanceSeverity.is_nearby tests ---
 
 

@@ -3,8 +3,8 @@ from typing import Any
 
 class LapDistanceComponent:
     """
-    Lap distance of cars (CarIdxLapDistPct): whether it can be used and the
-    distance between two cars across the S/F line.
+    Lap distance of cars (CarIdxLapDistPct): whether it can be used, the
+    distance between two cars across the S/F line and the length of the lap.
     """
 
     @staticmethod
@@ -115,3 +115,26 @@ class LapDistanceComponent:
             target is ahead, negative when it is behind.
         """
         return value - round(value / lap) * lap
+
+    @staticmethod
+    def track_length_m(track_length: str | None) -> float | None:
+        """
+        Return the length of the track in meters.
+
+        iRacing sends WeekendInfo.TrackLength in kilometers with the unit.
+
+        Examples:
+            ```
+            track_length_m("3.9927 km") >>> 3992.7
+            track_length_m(None)        >>> None    # no WeekendInfo yet
+            ```
+        Args:
+            track_length: WeekendInfo.TrackLength.
+
+        Returns:
+            The length in meters, None without the track length.
+        """
+        if not track_length:
+            return None
+
+        return float(track_length.split()[0]) * 1000

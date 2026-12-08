@@ -92,34 +92,16 @@ class RadarService(BaseService):
 
         weekend_info = self.irsdk.get_value("WeekendInfo") or {}
 
-        track_length_m = self._parse_track_length(weekend_info.get("TrackLength"))
-
         return RadarContext(
             dist_ahead=self.irsdk.get_value("CarDistAhead"),
             dist_behind=self.irsdk.get_value("CarDistBehind"),
             car_left_right=car_left_right,
             lap_dist_pct=self.irsdk.get_value("CarIdxLapDistPct") or [],
             player_idx=self.irsdk.get_value("PlayerCarIdx"),
-            track_length_m=track_length_m,
+            track_length_m=LapDistanceComponent.track_length_m(
+                weekend_info.get("TrackLength")
+            ),
         )
-
-    @staticmethod
-    def _parse_track_length(track_length: str | None) -> float | None:
-        """
-        Convert iRacing TrackLength from kilometers to meters.
-
-        Example:
-            "3.9927 km" -> 3992.7
-        """
-        if not track_length:
-            return None
-
-        try:
-            value = float(track_length.split()[0])
-        except (ValueError, IndexError):
-            return None
-
-        return value * 1000
 
     def _build_snapshot(
         self,

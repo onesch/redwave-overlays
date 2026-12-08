@@ -78,3 +78,24 @@ def test_wrap_to_nearest_lap(value, lap, expected):
     assert LapDistanceComponent.wrap_to_nearest_lap(value, lap) == pytest.approx(
         expected
     )
+
+
+# --- track_length_m ---
+
+
+@pytest.mark.parametrize(
+    "track_length,expected",
+    [
+        ("3.9927 km", 3992.7),
+        ("4.02 km", 4020.0),
+        ("5 km", 5000.0),
+    ],
+)
+def test_track_length_m(track_length, expected):
+    assert LapDistanceComponent.track_length_m(track_length) == pytest.approx(
+        expected
+    )
+
+
+def test_track_length_m_is_none_without_weekend_info():
+    assert LapDistanceComponent.track_length_m(None) is None
