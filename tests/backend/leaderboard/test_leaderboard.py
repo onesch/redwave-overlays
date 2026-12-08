@@ -1,8 +1,8 @@
 import pytest
 
 from backend.components.car_class import CarClassComponent
+from backend.components.car_track import CarTrackContext
 from backend.components.irating import CarIRatingContext
-from backend.components.lap_distance import CarTrackContext
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import LeaderboardService
 

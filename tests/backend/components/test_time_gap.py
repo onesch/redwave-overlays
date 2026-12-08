@@ -1,6 +1,6 @@
 import pytest
 
-from backend.components.lap_distance import CarTrackContext
+from backend.components.car_track import CarTrackContext
 from backend.components.time_gap import TimeGapComponent
 
 

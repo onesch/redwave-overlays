@@ -1,10 +1,8 @@
 import math
 from typing import Any
 
-from backend.components.lap_distance import (
-    CarTrackContext,
-    LapDistanceComponent,
-)
+from backend.components.car_track import CarTrackContext
+from backend.components.lap_distance import LapDistanceComponent
 from backend.components.lap_time import LapTimeComponent
 
 # The lap is split into this many equal segments: about 2-14 m of track

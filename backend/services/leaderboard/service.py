@@ -2,9 +2,9 @@ import time
 from typing import Any
 
 from backend.components.car_class import CarClassComponent
+from backend.components.car_track import CarTrackContext
 from backend.components.driver import DriverComponent
 from backend.components.irating import CarIRatingContext, IRatingComponent
-from backend.components.lap_distance import CarTrackContext
 from backend.components.lap_relation import LapRelationComponent
 from backend.components.lap_time import LapTimeComponent
 from backend.components.pit_stop import PitStopComponent

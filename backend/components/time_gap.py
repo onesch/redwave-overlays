@@ -1,8 +1,6 @@
 from backend.components.car_class import CarClassComponent
-from backend.components.lap_distance import (
-    CarTrackContext,
-    LapDistanceComponent,
-)
+from backend.components.car_track import CarTrackContext
+from backend.components.lap_distance import LapDistanceComponent
 from backend.components.lap_time import LapTimeComponent
 from backend.components.track_time_line import TrackTimeLineComponent
 
