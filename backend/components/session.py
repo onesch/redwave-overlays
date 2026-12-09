@@ -1,7 +1,5 @@
 from typing import Any, Literal
 
-from backend.components.lap_time import LapTimeComponent
-
 
 class SessionComponent:
     """
@@ -197,7 +195,8 @@ class SessionComponent:
             ```
         Args:
             session: The current session (see current_session).
-            lap_time: Lap time of the player's car in seconds.
+            lap_time: Lap time of the player's car in seconds, None without
+                one (see LapTimeComponent.reference_lap_time).
             session_time_total: SessionTimeTotal in seconds.
 
         Returns:
@@ -208,9 +207,7 @@ class SessionComponent:
         if session_laps != "unlimited":
             return session_laps, False
 
-        if session_time_total is None:
-            return None, False
-        if not LapTimeComponent.is_valid_lap_time(lap_time):
+        if session_time_total is None or lap_time is None:
             return None, False
         return session_time_total / lap_time, True
 

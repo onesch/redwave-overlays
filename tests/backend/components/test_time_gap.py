@@ -117,7 +117,7 @@ def test_time_gap_same_class_rescales_another_car_model(time_gap):
 
 
 def test_time_gap_same_class_without_target_lap_time_is_not_rescaled(time_gap):
-    reference, target = make_cars(target_est_lap_time=None)
+    reference, target = make_cars(target_est_lap_time=0)
 
     assert time_gap.time_gap(reference, target) == pytest.approx(24.0)
 
@@ -164,10 +164,8 @@ def test_time_gap_same_class_without_lap_times_is_not_wrapped(time_gap):
     [
         ("reference_est_time", 0),
         ("reference_est_time", -1),
-        ("reference_est_time", None),
         ("target_est_time", 0),
         ("target_est_time", -1),
-        ("target_est_time", None),
     ],
 )
 def test_time_gap_same_class_without_estimated_time_returns_none(
@@ -228,7 +226,6 @@ def test_time_gap_other_class_ignores_estimated_time(time_gap):
         ("target_dist", -1),
         ("reference_dist", -1),
         ("reference_est_lap_time", 0),
-        ("reference_est_lap_time", None),
     ],
 )
 def test_time_gap_other_class_without_data_returns_none(time_gap, field, value):

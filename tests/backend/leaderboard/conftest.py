@@ -147,7 +147,7 @@ def mock_values(irsdk_mock_factory):
             "CarIdxClassPosition": [0, 1, 2],
             "CarIdxLap": [5, 5, 4],
             "CarIdxLastLapTime": [80.0, 81.5, 82.2],
-            "CarIdxBestLapTime": [11.1, 22.2, None],
+            "CarIdxBestLapTime": [11.1, 22.2, 0.0],
             "CarIdxLapDistPct": [0.6, 0.3, 0.9],
             "CarIdxEstTime": [48.0, 24.0, 72.0],
             "CarIdxOnPitRoad": [False, False, False],

@@ -103,7 +103,7 @@ class TrackTimeLineComponent:
             bind(252, 4074, 230.72)   # same binding: the time line is kept
             bind(252, 4074, 232.76)   # another GT3 model: the time line is cleared
             bind(341, 4074, 230.72)   # another track: the time line is cleared
-            bind(252, 4074, None)     # no reference lap: cleared and unbound,
+            bind(252, 4074, 0)        # no reference lap: cleared and unbound,
                                       # record() and time_at() are ignored
 
         Args:

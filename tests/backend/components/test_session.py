@@ -64,7 +64,6 @@ def test_total_time_falls_back_to_session_time_total(session):
         ({"SessionType": "Race", "SessionLaps": "unlimited"}, 80.0, 1200.0, (15.0, True)),
         # Nothing to estimate from.
         ({"SessionType": "Race", "SessionLaps": "unlimited"}, None, 1200.0, (None, False)),
-        ({"SessionType": "Race", "SessionLaps": "unlimited"}, 0, 1200.0, (None, False)),
         ({"SessionType": "Race", "SessionLaps": "unlimited"}, 80.0, None, (None, False)),
         ({}, 80.0, 1200.0, (None, False)),
     ],

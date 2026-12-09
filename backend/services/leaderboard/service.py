@@ -436,17 +436,7 @@ class LeaderboardService(BaseService):
             The player's best lap, else the reference lap of the car model,
                 else None.
         """
-        best_lap = (
-            ctx.best_lap_times[player_idx]
-            if player_idx < len(ctx.best_lap_times)
-            else None
-        )
-        est_lap_time = (
-            ctx.drivers[player_idx].get("CarClassEstLapTime")
-            if player_idx < len(ctx.drivers)
-            else None
-        )
         return LapTimeComponent.reference_lap_time(
-            best_lap=best_lap,
-            est_lap_time=est_lap_time,
+            best_lap=ctx.best_lap_times[player_idx],
+            est_lap_time=ctx.drivers[player_idx]["CarClassEstLapTime"],
         )

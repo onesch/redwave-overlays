@@ -114,9 +114,7 @@ def test_record_mixes_car_models_into_one_time_line():
         (1.0, 10.0, LAP_TIME),
         (0.5, 0, LAP_TIME),
         (0.5, -1, LAP_TIME),
-        (0.5, None, LAP_TIME),
         (0.5, 50.0, 0),
-        (0.5, 50.0, None),
     ],
 )
 def test_record_ignores_invalid_samples(dist, est, est_lap_time):
@@ -126,7 +124,7 @@ def test_record_ignores_invalid_samples(dist, est, est_lap_time):
     assert time_line._sample_counts == [0] * SEGMENTS_PER_LAP
 
 
-@pytest.mark.parametrize("est_lap_time", [0, -1, None])
+@pytest.mark.parametrize("est_lap_time", [0, -1])
 def test_record_without_time_line_lap_time_is_ignored(est_lap_time):
     time_line = make_time_line(est_lap_time=est_lap_time)
     time_line.record(car(0.5, 50.0))

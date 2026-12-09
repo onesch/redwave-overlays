@@ -67,10 +67,6 @@ def test_build_session_progress_sends_none_for_an_unknown_session_time(
         (0, [79.5, 81.0], 79.5),
         # No completed lap yet: the reference lap of the car model (80.0).
         (1, [79.5, 0], 80.0),
-        # Missing from best_lap_times: the reference lap as well.
-        (2, [79.5, 81.0], 80.0),
-        # Not a driver of the session.
-        (5, [79.5, 81.0], None),
     ],
 )
 def test_player_lap_time_returns_best_or_reference_lap(
