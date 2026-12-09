@@ -12,8 +12,6 @@ from backend.components.lap_distance import LapDistanceComponent
         (0, True),
         (0.5, True),
         (-1, False),
-        (None, False),
-        ("abc", False),
     ],
 )
 def test_is_valid_lap_dist(value, expected):
@@ -49,10 +47,48 @@ def test_distance_gap_returns_shortest_signed_gap(
     ) == pytest.approx(expected)
 
 
-@pytest.mark.parametrize("dist", [-1, None, "abc"])
-def test_distance_gap_without_valid_distance_returns_none(dist):
-    assert LapDistanceComponent.distance_gap(0.5, dist) is None
-    assert LapDistanceComponent.distance_gap(dist, 0.5) is None
+def test_distance_gap_off_the_track_returns_none():
+    assert LapDistanceComponent.distance_gap(0.5, -1) is None
+    assert LapDistanceComponent.distance_gap(-1, 0.5) is None
+
+
+# --- closest_gap ---
+
+
+@pytest.mark.parametrize(
+    "reference_dist,target_dists,expected",
+    [
+        (0.50, [0.51, 0.60], 0.01),
+        (0.50, [0.40, 0.55], 0.05),
+        (0.50, [0.40, 0.45], -0.05),
+        (0.99, [0.01, 0.90], 0.02),     # ahead across the S/F line
+    ],
+)
+def test_closest_gap(reference_dist, target_dists, expected):
+    assert LapDistanceComponent.closest_gap(reference_dist, target_dists) == (
+        pytest.approx(expected)
+    )
+
+
+def test_closest_gap_skips_targets_off_the_track():
+    # Near the S/F line a car in the garage (-1) would look level with the
+    # reference: -1 - 0.0 wraps to a zero gap.
+    assert LapDistanceComponent.closest_gap(0.0, [-1, 0.1]) == pytest.approx(0.1)
+
+
+@pytest.mark.parametrize(
+    "reference_dist,target_dists",
+    [
+        (-1, [0.5, 0.6]),   # reference off the track
+        (0.5, [-1]),        # every target off the track
+        (0.5, []),          # no targets
+    ],
+)
+def test_closest_gap_is_none_without_a_target_on_the_track(
+    reference_dist,
+    target_dists,
+):
+    assert LapDistanceComponent.closest_gap(reference_dist, target_dists) is None
 
 
 # --- wrap_to_nearest_lap ---

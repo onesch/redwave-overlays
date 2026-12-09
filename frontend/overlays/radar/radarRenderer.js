@@ -42,8 +42,8 @@ export class RadarRenderer extends BaseRenderer {
         }
 
         element.style.opacity = 1;
-        if (severity === 'red') element.classList.add('sev-red');
-        else if (severity === 'yellow') element.classList.add('sev-yellow');
+        if (severity === 'danger') element.classList.add('sev-red');
+        else if (severity === 'warning') element.classList.add('sev-yellow');
         else element.classList.add('sev-gray');
     }
 

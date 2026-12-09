@@ -226,7 +226,7 @@ def test_time_gap_other_class_ignores_estimated_time(time_gap):
     "field,value",
     [
         ("target_dist", -1),
-        ("reference_dist", None),
+        ("reference_dist", -1),
         ("reference_est_lap_time", 0),
         ("reference_est_lap_time", None),
     ],

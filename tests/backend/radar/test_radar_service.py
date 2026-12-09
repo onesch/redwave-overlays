@@ -1,16 +1,12 @@
 import pytest
 
-from backend.services.radar.service import (
-    RadarService,
-    DistanceSeverity,
-)
+from backend.services.radar.service import RadarService
 from backend.services.radar.constants import (
     CLR_LEFT,
     CLR_RIGHT,
     CLR_BOTH,
     CLR_TWO_LEFT,
     CLR_TWO_RIGHT,
-    MAX_SHOW_DIST,
 )
 
 
@@ -23,8 +19,8 @@ def test_snapshot_default(mock_service, mock_ctx):
     assert snapshot["status"] == "ok"
     assert snapshot["ahead_m"] == pytest.approx(5.0)
     assert snapshot["behind_m"] == pytest.approx(6.0)
-    assert snapshot["ahead_severity"] == "yellow"
-    assert snapshot["behind_severity"] == "yellow"
+    assert snapshot["ahead_severity"] == "warning"
+    assert snapshot["behind_severity"] == "warning"
     assert snapshot["left"] is None
     assert snapshot["right"] is None
 
@@ -95,13 +91,13 @@ def test_snapshot_suppresses_front_and_back_when_side_car_present(
 
 
 def test_snapshot_distance_sanitization(mock_service, mock_ctx):
-    # Distances out of range should become None and severity "none"
+    # Distances out of range should become None and severity None
     ctx = mock_ctx(dist_ahead=20.0, dist_behind=-1.0)
     snapshot = mock_service._build_snapshot(ctx)
     assert snapshot["ahead_m"] is None
-    assert snapshot["ahead_severity"] == "none"
+    assert snapshot["ahead_severity"] is None
     assert snapshot["behind_m"] is None
-    assert snapshot["behind_severity"] == "none"
+    assert snapshot["behind_severity"] is None
 
 
 def test_distances_out_of_range(irsdk_mock_factory):
@@ -113,9 +109,9 @@ def test_distances_out_of_range(irsdk_mock_factory):
     service = RadarService(irsdk_mock_factory(values))
     snapshot = service.get_snapshot()
     assert snapshot["ahead_m"] is None
-    assert snapshot["ahead_severity"] == "none"
+    assert snapshot["ahead_severity"] is None
     assert snapshot["behind_m"] is None
-    assert snapshot["behind_severity"] == "none"
+    assert snapshot["behind_severity"] is None
 
 
 # --- _build_context tests ---
@@ -128,53 +124,11 @@ def test_build_context(mock_service):
     assert ctx.dist_ahead == pytest.approx(5.0)
     assert ctx.dist_behind == pytest.approx(6.0)
     assert ctx.car_left_right == 0
+    assert ctx.drivers == [{"CarIdx": 0}, {"CarIdx": 1}]
     assert ctx.lap_dist_pct == [0.50, 0.51]
+    assert ctx.is_pitroad == [False, False]
     assert ctx.player_idx == 0
     assert ctx.track_length_m == pytest.approx(3992.7)
-
-
-# --- _find_closest_side_car tests ---
-
-
-def test_find_closest_side_car_basic(mock_service, mock_ctx):
-    # Car 1 at 0.51 is closer than car 2 at 0.60
-    ctx = mock_ctx(
-        lap_dist_pct=[0.50, 0.51, 0.60],
-        player_idx=0,
-    )
-    result = mock_service._find_closest_side_car(ctx)
-    assert result == 1
-
-
-def test_find_closest_side_car_skips_cars_off_the_track(mock_service, mock_ctx):
-    # Near the start/finish line a car in the garage (-1) used to look
-    # level with the player: -1 - 0.0 wrapped to a zero gap.
-    ctx = mock_ctx(
-        lap_dist_pct=[0.0, -1, 0.1],
-        player_idx=0,
-    )
-    assert mock_service._find_closest_side_car(ctx) == 2
-
-
-def test_find_closest_side_car_player_off_the_track(mock_service, mock_ctx):
-    ctx = mock_ctx(
-        lap_dist_pct=[-1, 0.5, 0.6],
-        player_idx=0,
-    )
-    assert mock_service._find_closest_side_car(ctx) is None
-
-
-def test_find_closest_side_car_no_player(mock_service, mock_ctx):
-    ctx = mock_ctx(player_idx=None)
-    assert mock_service._find_closest_side_car(ctx) is None
-
-
-def test_find_closest_side_car_empty(mock_service, mock_ctx):
-    ctx = mock_ctx(
-        lap_dist_pct=[],
-        player_idx=None,
-    )
-    assert mock_service._find_closest_side_car(ctx) is None
 
 
 # --- _compute_side_offset tests ---
@@ -285,8 +239,55 @@ def test_compute_side_offset_clamps_to_window(
     assert long_result["offset_ratio"] == pytest.approx(1.0)
 
 
-def test_compute_side_offset_no_player(mock_service, mock_ctx):
-    ctx = mock_ctx(player_idx=None)
+def test_compute_side_offset_skips_the_pace_car(mock_service, mock_ctx):
+    # The pace car at 0.5005 is closer, but car 2 at 0.501 is the side car.
+    # 0.001 * 4000 = 4 m -> 4 / 8 = 0.5
+    ctx = mock_ctx(
+        drivers=[{"CarIdx": 0}, {"CarIdx": 1, "CarIsPaceCar": 1}, {"CarIdx": 2}],
+        lap_dist_pct=[0.50, 0.5005, 0.501],
+        player_idx=0,
+        track_length_m=4000.0,
+    )
+
+    assert mock_service._compute_side_offset(ctx)["offset_ratio"] == (
+        pytest.approx(0.5)
+    )
+
+
+@pytest.mark.parametrize(
+    "is_pitroad",
+    [
+        [False, True, False],   # player on the track, car 1 on pit road
+        [True, False, True],    # player on pit road, car 1 on the track
+    ],
+)
+def test_compute_side_offset_skips_cars_behind_the_pit_wall(
+    mock_service,
+    mock_ctx,
+    is_pitroad,
+):
+    # Car 1 at 0.5005 is closer, but on the other side of the pit wall.
+    # Car 2 at 0.501: 0.001 * 4000 = 4 m -> 4 / 8 = 0.5
+    ctx = mock_ctx(
+        lap_dist_pct=[0.50, 0.5005, 0.501],
+        is_pitroad=is_pitroad,
+        player_idx=0,
+        track_length_m=4000.0,
+    )
+
+    assert mock_service._compute_side_offset(ctx)["offset_ratio"] == (
+        pytest.approx(0.5)
+    )
+
+
+def test_compute_side_offset_without_a_side_car(mock_service, mock_ctx):
+    ctx = mock_ctx(
+        drivers=[{"CarIdx": 0}, {"CarIdx": 1, "CarIsPaceCar": 1}],
+        lap_dist_pct=[0.50, 0.501],
+        player_idx=0,
+        track_length_m=4000.0,
+    )
+
     assert mock_service._compute_side_offset(ctx) is None
 
 
@@ -301,52 +302,3 @@ def test_compute_side_offset_no_track_length(
     )
 
     assert mock_service._compute_side_offset(ctx) is None
-
-
-# --- DistanceSeverity.is_nearby tests ---
-
-
-@pytest.mark.parametrize(
-    ("dist", "expected"),
-    [
-        (None, None),
-        (-1.0, None),
-        (0.0, 0.0),
-        (4.5, 4.5),
-        (15.0, 15.0),
-        (15.1, None),
-    ],
-)
-def test_sanitize_distance(dist, expected):
-    assert DistanceSeverity._sanitize_distance(dist) == expected
-
-
-@pytest.mark.parametrize(
-    ("dist", "expected"),
-    [
-        (None, (None, "none")),
-        (-1.0, (None, "none")),
-        (4.0, (4.0, "red")),
-        (5.0, (5.0, "yellow")),
-        (10.0, (10.0, "ok")),
-        (MAX_SHOW_DIST, (MAX_SHOW_DIST, "ok")),
-        (20.0, (None, "none")),
-    ],
-)
-def test_format_meta(dist, expected):
-    assert DistanceSeverity.format_meta(dist) == expected
-
-
-@pytest.mark.parametrize(
-    ("dist", "expected"),
-    [
-        (None, False),
-        (-1.0, False),
-        (0.0, True),
-        (5.0, True),
-        (MAX_SHOW_DIST, True),
-        (MAX_SHOW_DIST + 0.1, False),
-    ],
-)
-def test_is_nearby(dist, expected):
-    assert DistanceSeverity.is_nearby(dist) is expected

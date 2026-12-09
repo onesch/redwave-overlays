@@ -7,6 +7,13 @@ class RadarContext:
     Immutable container with radar-related telemetry data.
 
     Attributes:
+        player_idx (int):
+            Index of the player's car in the lap_dist_pct list.
+        drivers (list[dict]):
+            Raw driver info from iRacing (DriverInfo.Drivers), used to skip
+            the pace car.
+        is_pitroad (list[bool]):
+            Whether each car is on pit road (CarIdxOnPitRoad).
         dist_ahead (float | None):
             Distance to the car ahead in meters.
             None if not available or suppressed.
@@ -19,18 +26,17 @@ class RadarContext:
             (e.g., CLR_LEFT, CLR_RIGHT, CLR_BOTH).
         lap_dist_pct (list[float]):
             List of lap distance percentages for all cars in the session.
-        player_idx (int | None):
-            Index of the player's car in the lap_dist_pct list.
-            None if not available.
         track_length_m (float | None):
             Track length in meters.
             
     Used by RadarService to pass pre-fetched, consistent telemetry data
     into snapshot builders.
     """
+    player_idx: int
+    drivers: list[dict]
+    is_pitroad: list[bool]
     dist_ahead: float | None
     dist_behind: float | None
     car_left_right: int
     lap_dist_pct: list[float]
-    player_idx: int | None
     track_length_m: float | None

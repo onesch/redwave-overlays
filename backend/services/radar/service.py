@@ -1,12 +1,11 @@
 from typing import Any
 
+from backend.components.driver import DriverComponent
 from backend.components.lap_distance import LapDistanceComponent
+from backend.components.proximity import ProximityComponent
 from backend.services.base import BaseService
 from backend.services.radar.context import RadarContext
 from backend.services.radar.constants import (
-    RED_M,
-    YEL_M,
-    MAX_SHOW_DIST,
     SIDE_WINDOW_M,
     CLR_LEFT,
     CLR_TWO_LEFT,
@@ -14,65 +13,6 @@ from backend.services.radar.constants import (
     CLR_RIGHT,
     CLR_TWO_RIGHT,
 )
-
-
-class DistanceSeverity:
-    """Utility class responsible for classifying distance severity."""
-
-    @staticmethod
-    def _sanitize_distance(dist: float | None) -> float | None:
-        """Ignore distances outside valid range."""
-        if dist is None or not (0 <= dist <= MAX_SHOW_DIST):
-            return None
-        return dist
-
-    @staticmethod
-    def for_distance(dist: float | None) -> str:
-        """Return severity level for a given distance."""
-        if dist is None:
-            return "none"
-
-        if dist <= RED_M:
-            return "red"
-
-        if dist <= YEL_M:
-            return "yellow"
-
-        return "ok"
-
-    @staticmethod
-    def format_meta(dist: float | None) -> tuple[float | None, str]:
-        """Return sanitized distance with severity."""
-        sanitized_dist = DistanceSeverity._sanitize_distance(dist)
-
-        return (
-            sanitized_dist,
-            DistanceSeverity.for_distance(sanitized_dist),
-        )
-
-    @staticmethod
-    def is_nearby(dist: float | None) -> bool:
-        """
-        Return whether the distance is within radar visibility range.
-
-        A distance is considered nearby when it is between 0 and
-        MAX_SHOW_DIST meters, inclusive.
-
-        Example:
-
-            MAX_SHOW_DIST = 15.0
-
-            is_nearby(10.0) -> True
-            is_nearby(15.0) -> True
-            is_nearby(15.1) -> False
-            is_nearby(None) -> False
-
-        Result:
-
-            Returns True if the car is within the radar visibility range,
-            otherwise returns False.
-        """
-        return dist is not None and 0 <= dist <= MAX_SHOW_DIST
 
 
 class RadarService(BaseService):
@@ -91,13 +31,16 @@ class RadarService(BaseService):
             return None
 
         weekend_info = self.irsdk.get_value("WeekendInfo") or {}
+        driver_info = self.irsdk.get_value("DriverInfo") or {}
 
         return RadarContext(
+            player_idx=self.irsdk.get_value("PlayerCarIdx"),
+            drivers=driver_info.get("Drivers", []),
+            is_pitroad=self.irsdk.get_value("CarIdxOnPitRoad") or [],
             dist_ahead=self.irsdk.get_value("CarDistAhead"),
             dist_behind=self.irsdk.get_value("CarDistBehind"),
             car_left_right=car_left_right,
             lap_dist_pct=self.irsdk.get_value("CarIdxLapDistPct") or [],
-            player_idx=self.irsdk.get_value("PlayerCarIdx"),
             track_length_m=LapDistanceComponent.track_length_m(
                 weekend_info.get("TrackLength")
             ),
@@ -120,17 +63,19 @@ class RadarService(BaseService):
         dist_ahead = None if suppress_ahead else ctx.dist_ahead
         dist_behind = None if suppress_ahead else ctx.dist_behind
 
-        ahead_val, ahead_sev = DistanceSeverity.format_meta(dist_ahead)
-        behind_val, behind_sev = DistanceSeverity.format_meta(dist_behind)
+        if not ProximityComponent.is_nearby(dist_ahead):
+            dist_ahead = None
+        if not ProximityComponent.is_nearby(dist_behind):
+            dist_behind = None
 
         return {
             "status": "ok",
-            "ahead_m": ahead_val,
-            "ahead_severity": ahead_sev,
-            "ahead_nearby": DistanceSeverity.is_nearby(ctx.dist_ahead),
-            "behind_m": behind_val,
-            "behind_severity": behind_sev,
-            "behind_nearby": DistanceSeverity.is_nearby(ctx.dist_behind),
+            "ahead_m": dist_ahead,
+            "ahead_severity": ProximityComponent.severity(dist_ahead),
+            "ahead_nearby": ProximityComponent.is_nearby(ctx.dist_ahead),
+            "behind_m": dist_behind,
+            "behind_severity": ProximityComponent.severity(dist_behind),
+            "behind_nearby": ProximityComponent.is_nearby(ctx.dist_behind),
             "left": left_data,
             "right": right_data,
         }
@@ -168,58 +113,6 @@ class RadarService(BaseService):
 
         return left_data, right_data
 
-    def _find_closest_side_car(self, ctx: RadarContext) -> int | None:
-        """
-        Find the car closest to the player along the track.
-
-        Uses lap distance percentages to compare the longitudinal
-        position of each car relative to the player's car.
-        Wrap-around at the start/finish line is handled by
-        `LapDistanceComponent.distance_gap()`.
-        Cars off the track (negative lap distance) are skipped.
-
-        Example:
-            Player car is at 50% of the lap.
-            Other cars are at 51% and 60%.
-
-            The car at 51% is closest to the player
-            and its index is returned.
-
-        Returns:
-            The index of the closest other car, or None if the
-            player's car index is unavailable.
-        """
-        my_idx = ctx.player_idx
-        if my_idx is None:
-            return None
-
-        my_pct = ctx.lap_dist_pct[my_idx]
-
-        best_idx = None
-        best_score = float("inf")
-
-        # Check every car and find the one
-        # with the smallest lap-distance difference.
-        for i, pct in enumerate(ctx.lap_dist_pct):
-            if i == my_idx:
-                continue
-
-            # Longitudinal gap from the player's car; None when either car
-            # has no valid lap distance (missing or off the track).
-            gap = LapDistanceComponent.distance_gap(my_pct, pct)
-
-            if gap is None:
-                continue
-
-            delta = abs(gap)
-
-             # Keep the closest car found so far.
-            if delta < best_score:
-                best_score = delta
-                best_idx = i
-
-        return best_idx
-
     def _compute_side_offset(self, ctx: RadarContext) -> dict | None:
         """
         Computes the normalized longitudinal offset of the closest side car.
@@ -245,22 +138,24 @@ class RadarService(BaseService):
 
             {"offset_ratio": 1.0}
         """
-
-        if ctx.player_idx is None:
-            return None
-
         if ctx.track_length_m is None:
             return None
 
-        my_pct = ctx.lap_dist_pct[ctx.player_idx]
+        # The pace car and the cars on the other side of the pit wall are
+        # never beside the player, even with a close lap distance.
+        player_on_pitroad = ctx.is_pitroad[ctx.player_idx]
+        side_dists = [
+            ctx.lap_dist_pct[idx]
+            for idx, driver in enumerate(ctx.drivers)
+            if idx != ctx.player_idx
+            and ctx.is_pitroad[idx] == player_on_pitroad
+            and not DriverComponent.is_pace_car(driver)
+        ]
 
-        car_idx = self._find_closest_side_car(ctx)
-        if car_idx is None:
-            return None
-
-        other_pct = ctx.lap_dist_pct[car_idx]
-
-        delta_pct = LapDistanceComponent.distance_gap(my_pct, other_pct)
+        delta_pct = LapDistanceComponent.closest_gap(
+            ctx.lap_dist_pct[ctx.player_idx],
+            side_dists,
+        )
         if delta_pct is None:
             return None
 

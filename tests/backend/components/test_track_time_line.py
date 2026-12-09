@@ -79,7 +79,7 @@ def test_time_at_does_not_bridge_wide_holes():
     assert time_line.time_at(segment_center(502)) is None
 
 
-@pytest.mark.parametrize("dist", [-1, 1.0, None, "abc"])
+@pytest.mark.parametrize("dist", [-1, 1.0])
 def test_time_at_invalid_distance_returns_none(dist):
     assert filled_time_line().time_at(dist) is None
 
@@ -112,7 +112,6 @@ def test_record_mixes_car_models_into_one_time_line():
     [
         (-1, 10.0, LAP_TIME),
         (1.0, 10.0, LAP_TIME),
-        (None, 10.0, LAP_TIME),
         (0.5, 0, LAP_TIME),
         (0.5, -1, LAP_TIME),
         (0.5, None, LAP_TIME),

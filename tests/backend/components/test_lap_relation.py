@@ -148,11 +148,10 @@ def test_compute_excludes_reference_car():
     assert 0 not in deltas
 
 
-@pytest.mark.parametrize("dist", [-1, None, "bad"])
-def test_compute_skips_cars_without_valid_distance(dist):
+def test_compute_skips_cars_off_the_track():
     deltas = LapRelationComponent.compute(
         laps=[5, 6, 4],
-        lap_dist_pct=[0.5, dist, 0.4],
+        lap_dist_pct=[0.5, -1, 0.4],
         reference_idx=0,
     )
 

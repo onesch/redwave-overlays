@@ -1,14 +1,12 @@
-from typing import Any
-
-
 class LapDistanceComponent:
     """
     Lap distance of cars (CarIdxLapDistPct): whether it can be used, the
-    distance between two cars across the S/F line and the length of the lap.
+    distance between two cars across the S/F line, the closest car and the
+    length of the lap.
     """
 
     @staticmethod
-    def is_valid_lap_dist(lap_dist_pct: Any) -> bool:
+    def is_valid_lap_dist(lap_dist_pct: float) -> bool:
         """
         Return True when a lap distance can be used for distance math.
 
@@ -22,18 +20,17 @@ class LapDistanceComponent:
             is_valid_lap_dist(0.0)   >>> True     # on the S/F line
             is_valid_lap_dist(0.73)  >>> True
             is_valid_lap_dist(-1)    >>> False    # not on the track
-            is_valid_lap_dist(None)  >>> False    # no telemetry for the car
             ```
         Args:
             lap_dist_pct: Lap distance of a car (CarIdxLapDistPct).
 
         Returns:
-            True for a number from 0.0 up, otherwise False.
+            True from 0.0 up, False for a car off the track.
         """
-        return isinstance(lap_dist_pct, (int, float)) and lap_dist_pct >= 0
+        return lap_dist_pct >= 0
 
     @classmethod
-    def distance_gap(cls, reference_dist: Any, target_dist: Any) -> float | None:
+    def distance_gap(cls, reference_dist: float, target_dist: float) -> float | None:
         """
         Return the shortest signed distance from the reference car to the
         target car, in laps.
@@ -73,6 +70,36 @@ class LapDistanceComponent:
             return None
 
         return cls.wrap_to_nearest_lap(target_dist - reference_dist, 1.0)
+
+    @classmethod
+    def closest_gap(cls, reference_dist: float, target_dists: list[float]) -> float | None:
+        """
+        Return the distance gap from the reference car to the closest target.
+
+        Targets off the track are skipped (see distance_gap).
+
+        Examples:
+            ```
+            closest_gap(0.50, [0.51, 0.60])  >>> 0.01
+            closest_gap(0.50, [0.40, 0.55])  >>> 0.05     # closer ahead
+            closest_gap(0.0,  [-1, 0.98])    >>> -0.02    # -1 is off the track
+            closest_gap(-1,   [0.5])         >>> None     # reference off the track
+            ```
+        Args:
+            reference_dist: Lap distance of the reference car (CarIdxLapDistPct).
+            target_dists: Lap distances of the cars to compare with.
+
+        Returns:
+            The signed gap in laps with the smallest absolute value (see
+                distance_gap), None without a target on the track.
+        """
+        gaps = [cls.distance_gap(reference_dist, dist) for dist in target_dists]
+
+        return min(
+            (gap for gap in gaps if gap is not None),
+            key=abs,
+            default=None,
+        )
 
     @staticmethod
     def wrap_to_nearest_lap(value: float, lap: float) -> float:

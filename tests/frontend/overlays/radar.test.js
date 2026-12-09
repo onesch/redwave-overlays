@@ -71,9 +71,9 @@ test('RadarRenderer keeps indicator state, positions and reappearance', async ()
 
   renderer.render({
     ahead_m: 2,
-    ahead_severity: 'red',
+    ahead_severity: 'danger',
     behind_m: null,
-    behind_severity: 'none',
+    behind_severity: null,
     ahead_nearby: true,
     behind_nearby: false,
     left: { offset_ratio: 1 },
