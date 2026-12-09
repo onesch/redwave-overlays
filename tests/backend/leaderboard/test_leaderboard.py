@@ -106,12 +106,22 @@ def test_leaderboard_no_drivers_returns_error(irsdk_mock_factory):
 
 
 def test_is_multiclass_returns_false_for_single_class(mock_ctx):
-    ctx = mock_ctx(drivers=[{"CarClassID": 1}, {"CarClassID": 1}])
+    ctx = mock_ctx(
+        drivers=[
+            {"CarClassID": 1, "CarClassEstLapTime": 80.0},
+            {"CarClassID": 1, "CarClassEstLapTime": 80.0},
+        ]
+    )
     assert CarClassComponent.is_multiclass(ctx.drivers) is False
 
 
 def test_is_multiclass_returns_true_for_multiple_classes(mock_ctx):
-    ctx = mock_ctx(drivers=[{"CarClassID": 1}, {"CarClassID": 2}])
+    ctx = mock_ctx(
+        drivers=[
+            {"CarClassID": 1, "CarClassEstLapTime": 80.0},
+            {"CarClassID": 2, "CarClassEstLapTime": 90.0},
+        ]
+    )
     assert CarClassComponent.is_multiclass(ctx.drivers) is True
 
 
@@ -364,11 +374,16 @@ def test_track_time_line_records_player_class_cars_off_pit_road(
     ctx = mock_ctx(
         drivers=[
             {"CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"CarClassID": 2},
+            {"CarClassID": 2, "CarClassEstLapTime": 90.0},
             # Another car model of the player's class.
             {"CarClassID": 1, "CarClassEstLapTime": 102.0},
-            {"CarClassID": 1},
-            {"CarClassID": 1, "UserName": "Pace Car", "CarIsPaceCar": 1},
+            {"CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {
+                "CarClassID": 1,
+                "CarClassEstLapTime": 100.0,
+                "UserName": "Pace Car",
+                "CarIsPaceCar": 1,
+            },
         ],
         lap_dist_pct=[0.1, 0.2, 0.3, 0.4, 0.5],
         est_times=[10.0, 20.0, 30.0, 40.0, 50.0],

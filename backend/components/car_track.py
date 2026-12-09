@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import Any
 
 
 @dataclass(frozen=True)
@@ -13,11 +12,6 @@ class CarTrackContext:
     instead of loose numbers, so a calculation always gets the data of one
     car together and can not mix up two cars.
 
-    Values are taken from iRacing as they are and may be invalid
-    (a negative lap distance, a missing time). The rules for them live in
-    the components: LapDistanceComponent.is_valid_lap_dist,
-    LapTimeComponent.is_valid_lap_time, CarClassComponent.is_same_class.
-
     Examples:
         ```
         A GT3 Ferrari halfway around Le Mans:
@@ -30,23 +24,23 @@ class CarTrackContext:
         )
         ```
     Attributes:
-        lap_dist_pct (float | None):
+        lap_dist_pct (float):
             Part of the lap the car has covered since the S/F line, from 0.0
             to 1.0 (CarIdxLapDistPct). Negative when the car is not on the
             track (in the garage, towed, disconnected).
-        est_time (float | None):
+        est_time (float):
             Time the car's model needs from the S/F line to this point at its
             reference pace (CarIdxEstTime). It depends only on the car model
             and the point, not on how the car is actually driven.
-        est_lap_time (float | None):
+        est_lap_time (float):
             Reference lap time of the car's model (CarClassEstLapTime): the
             time scale of `est_time`. Car models of one class can differ by
             a second or two (GT3, GT4).
-        class_id (int | None):
+        class_id (int):
             Car class of the car (CarClassID).
     """
 
-    lap_dist_pct: Any = None
-    est_time: Any = None
-    est_lap_time: Any = None
-    class_id: int | None = None
+    lap_dist_pct: float
+    est_time: float
+    est_lap_time: float
+    class_id: int

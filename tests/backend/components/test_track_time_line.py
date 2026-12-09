@@ -19,6 +19,7 @@ def car(lap_dist_pct, est_time, est_lap_time=LAP_TIME) -> CarTrackContext:
         lap_dist_pct=lap_dist_pct,
         est_time=est_time,
         est_lap_time=est_lap_time,
+        class_id=1,
     )
 
 
