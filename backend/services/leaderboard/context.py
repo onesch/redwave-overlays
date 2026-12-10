@@ -11,7 +11,7 @@ class LeaderboardContext(SessionStateContext):
     Container for leaderboard telemetry data for a racing session.
 
     Attributes:
-        player_idx (int | None):
+        player_idx (int):
             Car index of the player, read once per snapshot.
         last_lap_times (list[float]):
             Last lap time of each driver in seconds.
@@ -61,7 +61,7 @@ class LeaderboardContext(SessionStateContext):
     """
 
     # Telemetry, read from irsdk when the context is created.
-    player_idx: int | None
+    player_idx: int
     last_lap_times: list[float]
     best_lap_times: list[float]
     laps_started: list[int]

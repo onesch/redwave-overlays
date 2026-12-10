@@ -139,9 +139,9 @@ def test_update_pit_stops_keeps_the_pit_stops_of_the_same_session(mock_values):
 @pytest.mark.parametrize(
     "changes",
     [
-        {"SessionNum": 2},                       # another session
-        {"WeekendInfo": {"SessionID": 2}},       # another event
-        {"SessionTime": 0.5},                    # restart
+        {"SessionNum": 2},                                   # another session
+        {"WeekendInfo": {"SessionID": 2, "TrackID": 123}},   # another event
+        {"SessionTime": 0.5},                                # restart
     ],
 )
 def test_update_pit_stops_clears_the_pit_stops_of_the_previous_session(
@@ -410,14 +410,6 @@ def test_track_time_line_is_bound_to_track_class_and_player_lap_time(
     mock_service._record_track_time_line(ctx)
 
     assert mock_service.track_time_line.bindings == [(123, 1, 100.0)]
-
-
-def test_track_time_line_is_not_recorded_without_player(mock_service, mock_ctx):
-    mock_service.track_time_line = RecordingTimeLine()
-
-    mock_service._record_track_time_line(mock_ctx(player_idx=None))
-
-    assert mock_service.track_time_line.samples == []
 
 
 def test_build_context_keeps_one_track_time_line_across_snapshots(mock_service):

@@ -1,5 +1,4 @@
 import math
-from typing import Any
 
 from backend.components.car_track import CarTrackContext
 from backend.components.lap_distance import LapDistanceComponent
@@ -73,8 +72,8 @@ class TrackTimeLineComponent:
 
     def __init__(self, segments: int = SEGMENTS_PER_LAP):
         self._segments = segments
-        self._track_id: Any = None
-        self._class_id: Any = None
+        self._track_id: int | None = None
+        self._class_id: int | None = None
         self._est_lap_time: float | None = None
         self.clear()
 
@@ -88,7 +87,7 @@ class TrackTimeLineComponent:
         self._time_sums = [0.0] * self._segments
         self._sample_counts = [0] * self._segments
 
-    def bind(self, track_id: Any, class_id: Any, est_lap_time: Any) -> None:
+    def bind(self, track_id: int, class_id: int, est_lap_time: float) -> None:
         """
         Bind the time line to a track, a car class and the car it describes;
         clear the time line when any of them changes.
@@ -172,7 +171,7 @@ class TrackTimeLineComponent:
         )
         self._sample_counts[segment] += 1
 
-    def time_at(self, lap_dist_pct: Any) -> float | None:
+    def time_at(self, lap_dist_pct: float) -> float | None:
         """
         Return the time from the S/F line to a point of the track at the
         time line's car pace.
@@ -227,7 +226,7 @@ class TrackTimeLineComponent:
             (position - lower) / (upper - lower)
         )
 
-    def time_between(self, reference_dist: Any, target_dist: Any) -> float | None:
+    def time_between(self, reference_dist: float, target_dist: float) -> float | None:
         """
         Return the time the time line's car needs from the reference point to the
         target point: the time gap to a car at the target point.
@@ -256,12 +255,9 @@ class TrackTimeLineComponent:
 
         Returns:
             Seconds, positive when the target is ahead, negative when it is
-            behind, within half a lap. None when the time line is not bound to
-            a reference lap or has no data at either point.
+            behind, within half a lap. None when the time line has no data at
+            either point (also while it has no reference lap: see bind).
         """
-        if self._est_lap_time is None:
-            return None
-
         reference_time = self.time_at(reference_dist)
         target_time = self.time_at(target_dist)
 

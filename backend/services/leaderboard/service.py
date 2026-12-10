@@ -202,37 +202,29 @@ class LeaderboardService(BaseService):
             ctx: Leaderboard context of the current snapshot.
 
         Returns:
-            None. Nothing is recorded without a valid player car.
+            None.
         """
-        player_idx = ctx.player_idx
-        if player_idx is None or not 0 <= player_idx < len(ctx.drivers):
-            return
-
-        player_driver = ctx.drivers[player_idx]
-        class_id = player_driver.get("CarClassID")
+        player_driver = ctx.drivers[ctx.player_idx]
+        class_id = player_driver["CarClassID"]
         weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
 
         # Clears the time line when the track, class or reference lap changes.
         self.track_time_line.bind(
-            track_id=weekend_info.get("TrackID"),
+            track_id=weekend_info["TrackID"],
             class_id=class_id,
-            est_lap_time=player_driver.get("CarClassEstLapTime"),
+            est_lap_time=player_driver["CarClassEstLapTime"],
         )
 
         # Only the cars of the player's class on the track.
         for idx, driver in enumerate(ctx.drivers):
-            if driver.get("CarClassID") != class_id:
+            if driver["CarClassID"] != class_id:
                 continue
             if DriverComponent.is_pace_car(driver):
                 continue
-            if idx < len(ctx.is_pitroad) and ctx.is_pitroad[idx]:
+            if ctx.is_pitroad[idx]:
                 continue
 
-            car = ctx.car_track_data.get(idx)
-            if car is None:
-                continue
-
-            self.track_time_line.record(car)
+            self.track_time_line.record(ctx.car_track_data[idx])
 
     def _update_pit_stops(self, ctx: LeaderboardContext) -> dict[int, str]:
         """

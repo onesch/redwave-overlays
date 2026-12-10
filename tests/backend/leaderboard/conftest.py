@@ -156,7 +156,7 @@ def mock_values(irsdk_mock_factory):
             "SessionTime": 100.0,
             "SessionTimeTotal": 100.0,
             "SessionNum": 1,
-            "WeekendInfo": {"SessionID": 1},
+            "WeekendInfo": {"SessionID": 1, "TrackID": 123},
             "QualifyResultsInfo": {
                 "Results": [
                     {"CarIdx": 0, "Position": 1, "ClassPosition": 1},
