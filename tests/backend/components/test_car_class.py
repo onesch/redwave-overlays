@@ -20,8 +20,9 @@ from backend.components.car_class import NO_CLASS_COLOR, CarClassComponent
             ],
             False,
         ),
-        # Entries without a class id are ignored.
-        ([{"CarClassID": 1}, {"CarClassID": None}, {}], False),
+        # Class 0 (an AI session without classes) counts as a class too.
+        ([{"CarClassID": 0}, {"CarClassID": 0}], False),
+        ([{"CarClassID": 0}, {"CarClassID": 1}], True),
         ([], False),
     ],
 )
@@ -37,9 +38,7 @@ def test_is_multiclass(drivers, expected):
     [
         (1, 1, True),
         (1, 2, False),
-        (1, None, False),
-        (None, 1, False),
-        (None, None, False),
+        (0, 0, True),
     ],
 )
 def test_is_same_class(reference_class_id, target_class_id, expected):
@@ -64,16 +63,9 @@ def test_class_color_in_multiclass_sessions(rgb, expected):
     assert CarClassComponent.class_color(rgb, multiclass=True) == expected
 
 
-@pytest.mark.parametrize(
-    "rgb",
-    [
-        None,
-        "16711680",
-        NO_CLASS_COLOR,  # white stands for "no class color"
-    ],
-)
-def test_class_color_returns_none_without_color(rgb):
-    assert CarClassComponent.class_color(rgb, multiclass=True) is None
+def test_class_color_returns_none_without_color():
+    # White stands for "no class color".
+    assert CarClassComponent.class_color(NO_CLASS_COLOR, multiclass=True) is None
 
 
 def test_class_color_returns_none_in_single_class_sessions():

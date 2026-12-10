@@ -74,17 +74,29 @@ def test_other_class_cars_are_kept_in_neighbors_by_lap_distance(
 ):
     ctx = mock_ctx(
         drivers=[
-            {"UserName": "me", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"UserName": "same_class", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {
+                "UserName": "me",
+                "CarClassID": 1,
+                "CarClassEstLapTime": 100.0,
+                "CarClassColor": 0xFF0000,
+            },
+            {
+                "UserName": "same_class",
+                "CarClassID": 1,
+                "CarClassEstLapTime": 100.0,
+                "CarClassColor": 0xFF0000,
+            },
             {
                 "UserName": "traffic_ahead",
                 "CarClassID": 2,
                 "CarClassEstLapTime": 80.0,
+                "CarClassColor": 0x0000FF,
             },
             {
                 "UserName": "traffic_behind",
                 "CarClassID": 2,
                 "CarClassEstLapTime": 80.0,
+                "CarClassColor": 0x0000FF,
             },
         ],
         lap_dist_pct=[0.5, 0.6, 0.7, 0.4],
@@ -112,13 +124,24 @@ def make_traffic_ctx(mock_ctx, **overrides):
     """The player, a GT3 car of another model and a car of another class."""
     values = dict(
         drivers=[
-            {"UserName": "me", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {
+                "UserName": "me",
+                "CarClassID": 1,
+                "CarClassEstLapTime": 100.0,
+                "CarClassColor": 0xFF0000,
+            },
             # Same class, another car model: a 2% slower reference lap.
-            {"UserName": "same_class", "CarClassID": 1, "CarClassEstLapTime": 102.0},
+            {
+                "UserName": "same_class",
+                "CarClassID": 1,
+                "CarClassEstLapTime": 102.0,
+                "CarClassColor": 0xFF0000,
+            },
             {
                 "UserName": "traffic_ahead",
                 "CarClassID": 2,
                 "CarClassEstLapTime": 80.0,
+                "CarClassColor": 0x0000FF,
             },
         ],
         lap_dist_pct=[0.5, 0.6, 0.7],

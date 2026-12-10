@@ -85,17 +85,6 @@ def test_time_gap_falls_back_without_time_line_data(
     assert time_gap.time_gap(reference, target, time_line) == pytest.approx(expected)
 
 
-def test_time_gap_without_known_classes_uses_the_distance(time_gap):
-    # Unknown classes are not the same class: CarIdxEstTime is not trusted.
-    reference, target = make_cars(
-        reference_class=None,
-        target_class=None,
-        target_est_time=70.0,
-    )
-
-    assert time_gap.time_gap(reference, target) == pytest.approx(24.0)
-
-
 # --- time_gap: same class without the time line ---
 
 
