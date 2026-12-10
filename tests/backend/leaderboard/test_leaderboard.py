@@ -20,16 +20,6 @@ def test_build_session_progress_formats_the_session_counters(mock_values, mock_c
     }
 
 
-def test_build_session_progress_sends_none_for_unknown_laps_started(
-    mock_values, mock_ctx
-):
-    lb = LeaderboardService(mock_values())
-
-    data = lb._build_session_progress(player_idx=0, ctx=mock_ctx(laps_started=[]))
-
-    assert data["laps_started"] is None
-
-
 def test_build_session_progress_estimates_the_laps_of_a_time_limited_session(
     mock_values, mock_ctx
 ):

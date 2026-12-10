@@ -39,6 +39,7 @@ def mock_ctx(mock_values: dict) -> TrackMapContext:
             "CarIdxClassPosition"
         ),
         "multiclass": False,
+        "player_idx": mock_values.get_value("PlayerCarIdx"),
     }
 
     def _make_ctx(**overrides):

@@ -65,6 +65,9 @@ def test_build_context_multiclass_flag(irsdk_mock_factory):
                 {"CarClassID": 2},
             ]
         },
+        "PlayerCarIdx": 0,
+        "CarIdxLap": [5, 5],
+        "CarIdxLapDistPct": [0.3, 0.2],
     }
     service = TrackMapService(irsdk_mock_factory(values))
     ctx = service._build_context()
@@ -81,6 +84,9 @@ def test_build_context_ignores_pace_car_class(irsdk_mock_factory):
                 {"UserName": "Pace Car", "CarClassID": 11, "CarIsPaceCar": 1},
             ]
         },
+        "PlayerCarIdx": 0,
+        "CarIdxLap": [5, 5, 0],
+        "CarIdxLapDistPct": [0.3, 0.2, -1],
     }
     service = TrackMapService(irsdk_mock_factory(values))
     ctx = service._build_context()

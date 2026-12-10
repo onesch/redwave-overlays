@@ -115,8 +115,6 @@ def test_keeps_whole_lap_at_start_finish(other_laps, other_dist, expected):
         ([-1], [0]),
         ([1], [1]),
         ([0], [0]),
-        ([None], [0]),
-        (["str"], [0]),
         ([5, -1, 3], [5, 0, 3]),
         ([], []),
     ],
@@ -168,29 +166,11 @@ def test_compute_skips_cars_missing_from_shorter_array():
     assert deltas == {1: 1}
 
 
-@pytest.mark.parametrize(
-    "laps,lap_dist_pct,reference_idx",
-    [
-        # The reference car is not on the track.
-        ([5, 6], [-1, 0.6], 0),
-        # No reference car.
-        ([5, 6], [0.5, 0.6], None),
-        # The reference index is out of range.
-        ([5, 6], [0.5, 0.6], 99),
-        ([5, 6], [0.5, 0.6], -1),
-        # No telemetry.
-        ([], [], 0),
-    ],
-)
-def test_compute_returns_empty_relations_without_reference_position(
-    laps,
-    lap_dist_pct,
-    reference_idx,
-):
+def test_compute_returns_empty_relations_with_the_reference_car_off_the_track():
     deltas = LapRelationComponent.compute(
-        laps=laps,
-        lap_dist_pct=lap_dist_pct,
-        reference_idx=reference_idx,
+        laps=[5, 6],
+        lap_dist_pct=[-1, 0.6],
+        reference_idx=0,
     )
 
     assert deltas == {}

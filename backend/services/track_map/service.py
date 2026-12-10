@@ -23,14 +23,14 @@ class TrackMapContext(SessionStateContext):
     Context container for track-map related data.
 
     Attributes:
-        player_idx (int | None):
+        player_idx (int):
             Car index of the player.
         lap_deltas (dict[int, int]):
             Whole laps each car is ahead (positive) or behind (negative) of
             the player, keyed by car index (see LapRelationComponent).
     """
 
-    player_idx: int | None = None
+    player_idx: int
     lap_deltas: dict[int, int] = field(default_factory=dict)
 
 
@@ -113,7 +113,7 @@ class TrackMapService(BaseService):
             return None
 
         multiclass: bool = CarClassComponent.is_multiclass(drivers)
-        player_idx: int | None = self.irsdk.get_value("PlayerCarIdx")
+        player_idx: int = self.irsdk.get_value("PlayerCarIdx")
         lap_dist_pct = self.irsdk.get_value("CarIdxLapDistPct") or []
         laps = LapRelationComponent.normalize_laps(
             self.irsdk.get_value("CarIdxLap") or []

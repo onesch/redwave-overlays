@@ -397,11 +397,7 @@ class LeaderboardService(BaseService):
         )
 
         return {
-            "laps_started": (
-                ctx.laps_started[player_idx]
-                if player_idx < len(ctx.laps_started)
-                else None
-            ),
+            "laps_started": ctx.laps_started[player_idx],
             "laps_total": SessionComponent.format_laps(
                 laps_total, approximate=laps_is_estimate,
             ),

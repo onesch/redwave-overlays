@@ -1,4 +1,4 @@
-from typing import Any, Literal, Sequence
+from typing import Literal, Sequence
 
 from backend.components.lap_distance import LapDistanceComponent
 
@@ -16,21 +16,17 @@ class LapRelationComponent:
     """
 
     @staticmethod
-    def normalize_laps(raw_laps: list[Any]) -> list[int]:
+    def normalize_laps(raw_laps: list[int]) -> list[int]:
         """
-        Return the lap counts by car index with invalid values replaced by 0.
+        Return the lap counts by car index with -1 replaced by 0.
 
         iRacing sends -1 in CarIdxLap for a car that is not in the session
-        world; None or a non-integer can come from missing telemetry. Such
-        a car counts as on lap 0, so the lap math gets only integers. A car
-        that is not on the track is left out of the lap relations by its
-        lap distance (see compute).
+        world; it counts as on lap 0. A car that is not on the track is left
+        out of the lap relations by its lap distance (see compute).
 
         Examples:
             ```
-            normalize_laps([5, -1, 3])      >>> [5, 0, 3]
-            normalize_laps([None, "bad"])   >>> [0, 0]
-            normalize_laps([])              >>> []
+            normalize_laps([5, -1, 3])  >>> [5, 0, 3]
             ```
         Args:
             raw_laps: Lap counts by car index (CarIdxLap).
@@ -38,17 +34,14 @@ class LapRelationComponent:
         Returns:
             Lap counts from 0 up, one per car index.
         """
-        return [
-            lap if isinstance(lap, int) and lap >= 0 else 0
-            for lap in raw_laps
-        ]
+        return [max(lap, 0) for lap in raw_laps]
 
     @classmethod
     def compute(
         cls,
         laps: Sequence[int],
         lap_dist_pct: Sequence[float],
-        reference_idx: int | None,
+        reference_idx: int,
     ) -> dict[int, int]:
         """
         Calculate the lap difference of every car relative to the reference
@@ -78,13 +71,9 @@ class LapRelationComponent:
         Returns:
             Whole laps ahead (positive) or behind (negative) by car index.
             Cars without a valid lap distance and the reference car are not
-            included; empty when the reference car is missing or not on the
-            track.
+            included; empty when the reference car is not on the track.
         """
         count = min(len(laps), len(lap_dist_pct))
-        if not (isinstance(reference_idx, int) and 0 <= reference_idx < count):
-            return {}
-
         reference_dist = lap_dist_pct[reference_idx]
         if not LapDistanceComponent.is_valid_lap_dist(reference_dist):
             return {}
@@ -115,46 +104,37 @@ class LapRelationComponent:
         target_dist: float,
     ) -> int:
         """
-        Return the whole laps between two cars beyond the distance between
-        them on the track.
+        Return how many whole laps the target car is ahead of or behind the
+        reference car, apart from the distance between them on the track.
 
-        The covered distance (lap + lap distance) of both cars is compared
-        and rounded to whole laps. What is left after rounding is the
-        distance between the cars on the track, within half a lap (see
-        LapDistanceComponent.distance_gap):
+        The race distance of each car is its lap plus its lap distance; their
+        difference is rounded to whole laps. The remainder, within half a lap,
+        is the distance on the track (see LapDistanceComponent.distance_gap):
 
-            covered difference = lap delta + distance gap
+            target covered - reference covered = lap delta + distance gap
 
-        So the lap counter alone or the S/F line does not make a car a lap
-        ahead; the car has to be a whole lap further than its position on
-        the track next to the reference car.
+        Examples:
+            ```
+            Reference car on lap 5 at 0.90: covered 5.90.
 
-        Example:
-
-            Reference car on lap 5 at 0.90 (covered 5.90).
-
-            Target on lap 6 at 0.10 (covered 6.10):
-                6.10 - 5.90 = +0.20 -> round -> 0
-                Same lap: just ahead across the S/F line.
-
-            Target on lap 6 at 0.95 (covered 6.95):
-                6.95 - 5.90 = +1.05 -> round -> 1
-                A lap ahead, 0.05 lap up the road.
-
-            Target on lap 6 at 0.60 (covered 6.60):
-                6.60 - 5.90 = +0.70 -> round -> 1
-                A lap ahead, 0.30 lap behind on the track: about to lap
-                the reference car.
-
+            Target          covered  difference  >>> delta  on the track
+            lap 6 at 0.10   6.10     +0.20       >>>  0     0.20 ahead, past the S/F
+            lap 6 at 0.95   6.95     +1.05       >>>  1     0.05 ahead
+            lap 6 at 0.60   6.60     +0.70       >>>  1     0.30 behind, laps it soon
+            lap 5 at 0.30   5.30     -0.60       >>> -1     0.40 ahead, lapped soon
+            lap 4 at 0.95   4.95     -0.95       >>> -1     0.05 ahead
+            ```
         Args:
-            reference_laps: Lap count of the reference car (CarIdxLap).
-            reference_dist: Lap distance of the reference car.
-            target_laps: Lap count of the target car (CarIdxLap).
-            target_dist: Lap distance of the target car.
+            reference_laps: Lap of the reference car (CarIdxLap).
+            reference_dist: Lap distance of the reference car (CarIdxLapDistPct).
+            target_laps: Lap of the target car (CarIdxLap).
+            target_dist: Lap distance of the target car (CarIdxLapDistPct).
 
         Returns:
             Whole laps, positive when the target is ahead, negative when it
-            is behind, 0 on the same lap.
+                is behind, 0 on the same lap. A difference ending in exactly
+                half a lap goes to the even number (Python round):
+                +0.5 >>> 0, +1.5 >>> 2.
         """
         covered_diff = (
             (target_laps + target_dist) - (reference_laps + reference_dist)
