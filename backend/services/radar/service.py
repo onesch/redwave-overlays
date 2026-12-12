@@ -35,7 +35,7 @@ class RadarService(BaseService):
 
         return RadarContext(
             player_idx=self.irsdk.get_value("PlayerCarIdx"),
-            drivers=driver_info.get("Drivers", []),
+            drivers=DriverComponent.race_drivers(driver_info.get("Drivers", [])),
             is_pitroad=self.irsdk.get_value("CarIdxOnPitRoad") or [],
             dist_ahead=self.irsdk.get_value("CarDistAhead"),
             dist_behind=self.irsdk.get_value("CarDistBehind"),
@@ -141,15 +141,14 @@ class RadarService(BaseService):
         if ctx.track_length_m is None:
             return None
 
-        # The pace car and the cars on the other side of the pit wall are
-        # never beside the player, even with a close lap distance.
+        # The cars on the other side of the pit wall are never beside the
+        # player, even with a close lap distance.
         player_on_pitroad = ctx.is_pitroad[ctx.player_idx]
         side_dists = [
             ctx.lap_dist_pct[idx]
-            for idx, driver in enumerate(ctx.drivers)
+            for idx in ctx.drivers
             if idx != ctx.player_idx
             and ctx.is_pitroad[idx] == player_on_pitroad
-            and not DriverComponent.is_pace_car(driver)
         ]
 
         delta_pct = LapDistanceComponent.closest_gap(

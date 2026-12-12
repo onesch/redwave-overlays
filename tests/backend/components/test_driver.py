@@ -3,6 +3,27 @@ import pytest
 from backend.components.driver import DriverComponent
 
 
+# --- race_drivers ---
+
+
+def test_race_drivers_are_keyed_by_car_index_without_the_pace_car():
+    drivers = [
+        {"CarIdx": 0, "UserName": "Driver1"},
+        # Car index 1 is skipped: the list position is not the car index.
+        {"CarIdx": 2, "UserName": "Driver3"},
+        {"CarIdx": 64, "UserName": "Pace Car", "CarIsPaceCar": 1},
+    ]
+
+    assert DriverComponent.race_drivers(drivers) == {
+        0: {"CarIdx": 0, "UserName": "Driver1"},
+        2: {"CarIdx": 2, "UserName": "Driver3"},
+    }
+
+
+def test_race_drivers_of_an_empty_session():
+    assert DriverComponent.race_drivers([]) == {}
+
+
 # --- is_pace_car ---
 
 

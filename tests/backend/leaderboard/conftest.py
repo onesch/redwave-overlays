@@ -1,6 +1,7 @@
 import pytest
 from typing import Callable
 
+from backend.components.driver import DriverComponent
 from backend.components.position import PositionComponent
 from backend.services.leaderboard.neighbors import NeighborsService
 from backend.services.leaderboard.context import LeaderboardContext
@@ -73,6 +74,8 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
 
     def _make_ctx(**overrides):
         data = {**defaults, **overrides}
+        # Keyed by car index like LeaderboardService._build_context() does.
+        data["drivers"] = DriverComponent.race_drivers(data["drivers"])
         starting_positions = data.pop("starting_positions")
         starting_class_positions = data.pop("starting_class_positions")
         # Chosen like LeaderboardService._build_context() does.

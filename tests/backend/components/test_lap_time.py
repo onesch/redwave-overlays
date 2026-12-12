@@ -28,12 +28,12 @@ def test_fastest_lap_returns_none_without_valid_values():
 
 def test_class_fastest_lap_takes_best_laps_of_the_class():
     best_lap_times = [82.0, 79.5, 90.0, 0]
-    drivers = [
-        {"CarClassID": 1},
-        {"CarClassID": 1},
-        {"CarClassID": 2},
-        {"CarClassID": 2},
-    ]
+    drivers = {
+        0: {"CarClassID": 1},
+        1: {"CarClassID": 1},
+        2: {"CarClassID": 2},
+        3: {"CarClassID": 2},
+    }
 
     assert LapTimeComponent.class_fastest_lap(best_lap_times, drivers, 1) == pytest.approx(79.5)
     assert LapTimeComponent.class_fastest_lap(best_lap_times, drivers, 2) == pytest.approx(90.0)

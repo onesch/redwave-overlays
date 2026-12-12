@@ -1,4 +1,3 @@
-from backend.components.driver import DriverComponent
 from backend.components.lap_distance import LapDistanceComponent
 from backend.components.lap_relation import LapRelationComponent
 from backend.components.time_gap import TimeGapComponent
@@ -60,8 +59,8 @@ class NeighborsService:
         """
         Split the cars on the track into the cars ahead and behind the player.
 
-        The pace car is skipped before the closest cars are chosen, so it
-        never takes the row of a race car.
+        Only the race drivers are compared, the pace car is not among them,
+        so it never takes the row of a race car.
 
         Examples:
             ```
@@ -76,27 +75,18 @@ class NeighborsService:
             ctx: Leaderboard context of the current snapshot.
 
         Returns:
-            Candidates ahead and behind the player, both empty when the
-                player has no track data.
+            Candidates ahead and behind the player.
         """
-        # Cars missing from the telemetry arrays have no track data.
-        player = ctx.car_track_data.get(player_idx)
-        if player is None:
-            return [], []
+        player = ctx.car_track_data[player_idx]
 
         ahead = []
         behind = []
 
-        for idx, driver in enumerate(ctx.drivers):
+        for idx in ctx.drivers:
             if idx == player_idx:
                 continue
 
-            if DriverComponent.is_pace_car(driver):
-                continue
-
-            car = ctx.car_track_data.get(idx)
-            if car is None:
-                continue
+            car = ctx.car_track_data[idx]
 
             # Skip cars off the track or level with the player.
             gap_pct = LapDistanceComponent.distance_gap(
@@ -171,9 +161,6 @@ class NeighborsService:
         for candidate in candidates:
             idx = candidate["idx"]
             car_data = self.builder.build(idx, ctx)
-            if not car_data:
-                continue
-
             gap_sec = candidate["gap_sec"]
 
             # The side already tells the direction, the overlay shows the

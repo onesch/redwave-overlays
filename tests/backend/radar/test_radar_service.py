@@ -124,11 +124,31 @@ def test_build_context(mock_service):
     assert ctx.dist_ahead == pytest.approx(5.0)
     assert ctx.dist_behind == pytest.approx(6.0)
     assert ctx.car_left_right == 0
-    assert ctx.drivers == [{"CarIdx": 0}, {"CarIdx": 1}]
+    assert ctx.drivers == {0: {"CarIdx": 0}, 1: {"CarIdx": 1}}
     assert ctx.lap_dist_pct == [0.50, 0.51]
     assert ctx.is_pitroad == [False, False]
     assert ctx.player_idx == 0
     assert ctx.track_length_m == pytest.approx(3992.7)
+
+
+def test_build_context_leaves_out_the_pace_car(irsdk_mock_factory):
+    service = RadarService(
+        irsdk_mock_factory(
+            {
+                "CarLeftRight": 0,
+                "DriverInfo": {
+                    "Drivers": [
+                        {"CarIdx": 0},
+                        {"CarIdx": 1},
+                        {"CarIdx": 2, "UserName": "Pace Car", "CarIsPaceCar": 1},
+                    ],
+                },
+                "PlayerCarIdx": 0,
+            }
+        )
+    )
+
+    assert list(service._build_context().drivers) == [0, 1]
 
 
 # --- _compute_side_offset tests ---
@@ -239,11 +259,12 @@ def test_compute_side_offset_clamps_to_window(
     assert long_result["offset_ratio"] == pytest.approx(1.0)
 
 
-def test_compute_side_offset_skips_the_pace_car(mock_service, mock_ctx):
-    # The pace car at 0.5005 is closer, but car 2 at 0.501 is the side car.
+def test_compute_side_offset_reads_the_cars_by_car_index(mock_service, mock_ctx):
+    # Car index 1 at 0.5005 is closer, but has no driver (the pace car, a car
+    # that has left): car 2 at 0.501 is the side car.
     # 0.001 * 4000 = 4 m -> 4 / 8 = 0.5
     ctx = mock_ctx(
-        drivers=[{"CarIdx": 0}, {"CarIdx": 1, "CarIsPaceCar": 1}, {"CarIdx": 2}],
+        drivers=[{"CarIdx": 0}, {"CarIdx": 2}],
         lap_dist_pct=[0.50, 0.5005, 0.501],
         player_idx=0,
         track_length_m=4000.0,
@@ -281,8 +302,9 @@ def test_compute_side_offset_skips_cars_behind_the_pit_wall(
 
 
 def test_compute_side_offset_without_a_side_car(mock_service, mock_ctx):
+    # Car index 1 has no driver.
     ctx = mock_ctx(
-        drivers=[{"CarIdx": 0}, {"CarIdx": 1, "CarIsPaceCar": 1}],
+        drivers=[{"CarIdx": 0}],
         lap_dist_pct=[0.50, 0.501],
         player_idx=0,
         track_length_m=4000.0,

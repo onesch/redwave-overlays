@@ -1,5 +1,6 @@
 import pytest
 
+from backend.components.driver import DriverComponent
 from backend.components.lap_distance import LapDistanceComponent
 from backend.services.radar.service import RadarContext, RadarService
 
@@ -36,6 +37,8 @@ def mock_ctx(mock_values: dict) -> RadarContext:
         cars = range(len(data["lap_dist_pct"]))
         data.setdefault("drivers", [{"CarIdx": idx} for idx in cars])
         data.setdefault("is_pitroad", [False for _ in cars])
+        # Keyed by car index like RadarService._build_context() does.
+        data["drivers"] = DriverComponent.race_drivers(data["drivers"])
         return RadarContext(**data)
 
     return _make_ctx

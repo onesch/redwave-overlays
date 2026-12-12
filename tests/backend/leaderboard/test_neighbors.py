@@ -16,11 +16,11 @@ def test_collect_candidates_orders_ahead_and_behind_by_distance_gap(
 ):
     ctx = mock_ctx(
         drivers=[
-            {"UserName": "me", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"UserName": "ahead_far", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"UserName": "ahead_close", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"UserName": "behind_far", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"UserName": "behind_close", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 0, "UserName": "me", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 1, "UserName": "ahead_far", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 2, "UserName": "ahead_close", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 3, "UserName": "behind_far", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 4, "UserName": "behind_close", "CarClassID": 1, "CarClassEstLapTime": 100.0},
         ],
         positions=[1, 2, 3, 4, 5],
         class_positions=[1, 2, 3, 4, 5],
@@ -43,9 +43,9 @@ def test_collect_candidates_orders_ahead_and_behind_by_distance_gap(
 def test_collect_candidates_wraparound_neighbor_detection(mock_neighbors, mock_ctx):
     ctx = mock_ctx(
         drivers=[
-            {"UserName": "me", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"UserName": "ahead_across_line", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"UserName": "behind_across_line", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 0, "UserName": "me", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 1, "UserName": "ahead_across_line", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 2, "UserName": "behind_across_line", "CarClassID": 1, "CarClassEstLapTime": 100.0},
         ],
         lap_dist_pct=[0.98, 0.02, 0.95],
         laps_started=[5, 6, 5],
@@ -75,24 +75,28 @@ def test_other_class_cars_are_kept_in_neighbors_by_lap_distance(
     ctx = mock_ctx(
         drivers=[
             {
+                "CarIdx": 0,
                 "UserName": "me",
                 "CarClassID": 1,
                 "CarClassEstLapTime": 100.0,
                 "CarClassColor": 0xFF0000,
             },
             {
+                "CarIdx": 1,
                 "UserName": "same_class",
                 "CarClassID": 1,
                 "CarClassEstLapTime": 100.0,
                 "CarClassColor": 0xFF0000,
             },
             {
+                "CarIdx": 2,
                 "UserName": "traffic_ahead",
                 "CarClassID": 2,
                 "CarClassEstLapTime": 80.0,
                 "CarClassColor": 0x0000FF,
             },
             {
+                "CarIdx": 3,
                 "UserName": "traffic_behind",
                 "CarClassID": 2,
                 "CarClassEstLapTime": 80.0,
@@ -125,6 +129,7 @@ def make_traffic_ctx(mock_ctx, **overrides):
     values = dict(
         drivers=[
             {
+                "CarIdx": 0,
                 "UserName": "me",
                 "CarClassID": 1,
                 "CarClassEstLapTime": 100.0,
@@ -132,12 +137,14 @@ def make_traffic_ctx(mock_ctx, **overrides):
             },
             # Same class, another car model: a 2% slower reference lap.
             {
+                "CarIdx": 1,
                 "UserName": "same_class",
                 "CarClassID": 1,
                 "CarClassEstLapTime": 102.0,
                 "CarClassColor": 0xFF0000,
             },
             {
+                "CarIdx": 2,
                 "UserName": "traffic_ahead",
                 "CarClassID": 2,
                 "CarClassEstLapTime": 80.0,
@@ -194,16 +201,16 @@ def test_time_gaps_fall_back_until_the_time_line_has_data(mock_neighbors, mock_c
     assert gaps["traffic_ahead"] == pytest.approx(20.0)
 
 
-def test_collect_candidates_skips_missing_or_invalid_telemetry(mock_neighbors, mock_ctx):
+def test_collect_candidates_skips_cars_off_the_track(mock_neighbors, mock_ctx):
     ctx = mock_ctx(
         drivers=[
-            {"UserName": "me", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"UserName": "valid", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"UserName": "missing_est_time", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 0, "UserName": "me", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 1, "UserName": "valid", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 2, "UserName": "off_track", "CarClassID": 1, "CarClassEstLapTime": 100.0},
         ],
         lap_dist_pct=[0.5, 0.6, -1],
         laps_started=[5, 5, 5],
-        est_times=[50.0, 60.0],
+        est_times=[50.0, 60.0, -1],
         positions=[1, 2, 3],
         class_positions=[1, 2, 3],
         last_lap_times=[80.0] * 3,
@@ -221,10 +228,9 @@ def test_collect_candidates_returns_empty_for_invalid_player_telemetry(
     mock_neighbors,
     mock_ctx,
 ):
-    ctx = mock_ctx(lap_dist_pct=[-1, 0.6], laps_started=[5, 5], est_times=[50.0, 60.0])
+    ctx = mock_ctx(lap_dist_pct=[-1, 0.6, 0.9])
 
     assert mock_neighbors._collect_candidates(0, ctx) == ([], [])
-    assert mock_neighbors._collect_candidates(99, ctx) == ([], [])
 
 
 # --- sort_candidates ---
@@ -283,8 +289,13 @@ def make_field_ctx(mock_ctx, cars_ahead, cars_behind, **overrides):
     count = len(dists)
     values = dict(
         drivers=[
-            {"UserName": name, "CarClassID": 1, "CarClassEstLapTime": 100.0}
-            for name in names
+            {
+                "CarIdx": idx,
+                "UserName": name,
+                "CarClassID": 1,
+                "CarClassEstLapTime": 100.0,
+            }
+            for idx, name in enumerate(names)
         ],
         lap_dist_pct=dists,
         laps_started=[5] * count,
@@ -313,10 +324,12 @@ def test_get_neighbors_builds_only_the_shown_cars(mock_neighbors, mock_ctx):
     assert len(built) == 6
 
 
-def test_pace_car_does_not_take_a_neighbor_row(mock_neighbors, mock_ctx):
+def test_car_index_without_a_driver_does_not_take_a_neighbor_row(
+    mock_neighbors, mock_ctx
+):
     ctx = make_field_ctx(mock_ctx, cars_ahead=4, cars_behind=0)
-    # The closest car ahead is the pace car.
-    ctx.drivers[1]["CarIsPaceCar"] = 1
+    # The closest car ahead has left: car index 1 has no driver anymore.
+    del ctx.drivers[1]
 
     neighbors = mock_neighbors.get_neighbors(0, ctx)
 
@@ -332,10 +345,10 @@ def test_neighbors_take_lap_relation_from_context_lap_deltas(
 ):
     ctx = mock_ctx(
         drivers=[
-            {"UserName": "me", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"UserName": "lap_ahead", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"UserName": "same_lap", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"UserName": "lap_behind", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 0, "UserName": "me", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 1, "UserName": "lap_ahead", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 2, "UserName": "same_lap", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 3, "UserName": "lap_behind", "CarClassID": 1, "CarClassEstLapTime": 100.0},
         ],
         lap_dist_pct=[0.5, 0.6, 0.7, 0.4],
         laps_started=[5, 6, 5, 4],

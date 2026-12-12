@@ -1,5 +1,6 @@
 import pytest
 
+from backend.components.driver import DriverComponent
 from backend.services.base import (
     BaseCarBuilder,
     BaseService,
@@ -36,8 +37,8 @@ def mock_ctx():
 
     defaults = {
         "drivers": [
-            {"UserName": "Driver1", "CarNumber": "12"},
-            {"UserName": "Driver2", "CarNumber": "8"},
+            {"CarIdx": 0, "UserName": "Driver1", "CarNumber": "12"},
+            {"CarIdx": 1, "UserName": "Driver2", "CarNumber": "8"},
         ],
         "positions": [1, 2],
         "class_positions": [0, 1],
@@ -48,6 +49,8 @@ def mock_ctx():
 
     def _make_ctx(**overrides):
         data = {**defaults, **overrides}
+        # Keyed by car index like the services do.
+        data["drivers"] = DriverComponent.race_drivers(data["drivers"])
         return SessionStateContext(**data)
 
     return _make_ctx

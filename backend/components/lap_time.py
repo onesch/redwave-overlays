@@ -62,13 +62,13 @@ class LapTimeComponent:
     def class_fastest_lap(
         cls,
         best_lap_times: list[float],
-        drivers: list[dict],
+        drivers: dict[int, dict],
         class_id: int | None,
     ) -> float | None:
         """
         Return the fastest valid best lap of the cars of one car class.
 
-        The best laps are matched to the drivers by car index.
+        The best laps are matched to the drivers by their car index.
 
         Examples:
             ```
@@ -81,7 +81,8 @@ class LapTimeComponent:
             ```
         Args:
             best_lap_times: Best lap by car index (CarIdxBestLapTime).
-            drivers: DriverInfo.Drivers entries.
+            drivers: Race drivers keyed by car index
+                (see DriverComponent.race_drivers).
             class_id: Car class to look for (CarClassID).
 
         Returns:
@@ -89,7 +90,7 @@ class LapTimeComponent:
         """
         return cls.fastest_lap(
             best_lap_times[idx]
-            for idx, driver in enumerate(drivers)
+            for idx, driver in drivers.items()
             if driver.get("CarClassID") == class_id
         )
 

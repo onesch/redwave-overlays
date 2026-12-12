@@ -51,7 +51,9 @@ class LeaderboardService(BaseService):
         Overridden method from BaseService.
         """
         driver_info: dict[str, Any] = self.irsdk.get_value("DriverInfo") or {}
-        drivers: list[dict[str, Any]] = driver_info.get("Drivers", []) or []
+        drivers: dict[int, dict[str, Any]] = DriverComponent.race_drivers(
+            driver_info.get("Drivers", []) or []
+        )
         player_idx: int = self.irsdk.get_value("PlayerCarIdx")
 
         if not drivers:
@@ -84,7 +86,7 @@ class LeaderboardService(BaseService):
                 drivers=drivers,
                 class_id=class_id,
             )
-            for class_id in {driver.get("CarClassID") for driver in drivers}
+            for class_id in {driver.get("CarClassID") for driver in drivers.values()}
         }
 
         # iRating, calculated from the places.
@@ -135,50 +137,47 @@ class LeaderboardService(BaseService):
 
     @staticmethod
     def _build_car_track_data(
-        drivers: list[dict[str, Any]],
+        drivers: dict[int, dict[str, Any]],
         lap_dist_pct: list[float],
         est_times: list[float],
     ) -> dict[int, CarTrackContext]:
         """
         Collect the track data of every car for the track components.
 
-        The neighbors and the time line use the same values. A car missing
-        from any of the sources has no track data.
+        The neighbors and the time line use the same values. The telemetry
+        is read by the car index of each driver.
 
         Examples:
             ```
-            drivers      = [{"CarClassID": 4074, "CarClassEstLapTime": 230.72},
-                            {"CarClassID": 4074, "CarClassEstLapTime": 232.76},
-                            {"CarClassID": 2523, "CarClassEstLapTime": 211.4}]
-            lap_dist_pct = [0.5, 0.62]
-            est_times    = [115.36, 144.31]
+            drivers      = {0: {"CarClassID": 4074, "CarClassEstLapTime": 230.72},
+                            2: {"CarClassID": 2523, "CarClassEstLapTime": 211.4}}
+            lap_dist_pct = [0.5, -1, 0.62]
+            est_times    = [115.36, 0, 130.79]
 
             _build_car_track_data(drivers, lap_dist_pct, est_times) >>> {
                 0: CarTrackContext(0.5, 115.36, 230.72, 4074),
-                1: CarTrackContext(0.62, 144.31, 232.76, 4074),
+                2: CarTrackContext(0.62, 130.79, 211.4, 2523),
             }
 
-            Car 2 has no telemetry yet and is left out.
+            Car index 1 has no driver and is left out.
             ```
         Args:
-            drivers: DriverInfo.Drivers entries.
+            drivers: Race drivers keyed by car index
+                (see DriverComponent.race_drivers).
             lap_dist_pct: Lap distance by car index (CarIdxLapDistPct).
             est_times: Estimated time by car index (CarIdxEstTime).
 
         Returns:
-            Track data keyed by car index, for the cars present in all
-                three sources.
+            Track data of every race driver, keyed by car index.
         """
-        count = min(len(drivers), len(lap_dist_pct), len(est_times))
-
         return {
             idx: CarTrackContext(
                 lap_dist_pct=lap_dist_pct[idx],
                 est_time=est_times[idx],
-                est_lap_time=drivers[idx].get("CarClassEstLapTime"),
-                class_id=drivers[idx].get("CarClassID"),
+                est_lap_time=driver["CarClassEstLapTime"],
+                class_id=driver["CarClassID"],
             )
-            for idx in range(count)
+            for idx, driver in drivers.items()
         }
 
     def _record_track_time_line(self, ctx: LeaderboardContext) -> None:
@@ -196,7 +195,6 @@ class LeaderboardService(BaseService):
             BMW GT3     (4074)            >>> recorded, 232.76 rescaled to 230.72
             Porsche GT3 (4074), in pits   >>> skipped
             LMP2        (2523)            >>> skipped, another class
-            Pace car                      >>> skipped
             ```
         Args:
             ctx: Leaderboard context of the current snapshot.
@@ -216,10 +214,8 @@ class LeaderboardService(BaseService):
         )
 
         # Only the cars of the player's class on the track.
-        for idx, driver in enumerate(ctx.drivers):
+        for idx, driver in ctx.drivers.items():
             if driver["CarClassID"] != class_id:
-                continue
-            if DriverComponent.is_pace_car(driver):
                 continue
             if ctx.is_pitroad[idx]:
                 continue
@@ -263,7 +259,7 @@ class LeaderboardService(BaseService):
 
     @staticmethod
     def _build_irating_cars(
-        drivers: list[dict[str, Any]],
+        drivers: dict[int, dict[str, Any]],
         places: list[int | None],
     ) -> list[CarIRatingContext]:
         """
@@ -273,15 +269,15 @@ class LeaderboardService(BaseService):
 
         Examples:
             ```
-            drivers = [{"IRating": 2000, "CarClassID": 4074},
-                       {"IRating": 0,    "CarClassID": 4074},    # AI driver
-                       {"UserName": "Pace Car", "IRating": 0}]
-            places  = [2, 1, None]
+            drivers = {0: {"IRating": 2000, "CarClassID": 4074},
+                       1: {"IRating": 0,    "CarClassID": 4074}}    # AI driver
+            places  = [2, 1]
 
             >>> [CarIRatingContext(0, 2000, 4074, 2)]
             ```
         Args:
-            drivers: DriverInfo.Drivers entries.
+            drivers: Race drivers keyed by car index
+                (see DriverComponent.race_drivers).
             places: Place of every car (see LeaderboardContext.places).
 
         Returns:
@@ -289,10 +285,7 @@ class LeaderboardService(BaseService):
         """
         cars = []
 
-        for idx, driver in enumerate(drivers):
-            if DriverComponent.is_pace_car(driver):
-                continue
-
+        for idx, driver in drivers.items():
             # iRacing sends 0 for a driver without an iRating (an AI driver,
             # a spectator).
             irating = driver.get("IRating")

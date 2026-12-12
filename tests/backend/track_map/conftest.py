@@ -1,6 +1,7 @@
 import pytest
 from types import SimpleNamespace
 
+from backend.components.driver import DriverComponent
 from backend.services.track_map import service as track_map_service
 from backend.services.track_map.service import (
     TrackMapCarBuilder,
@@ -44,6 +45,8 @@ def mock_ctx(mock_values: dict) -> TrackMapContext:
 
     def _make_ctx(**overrides):
         data = {**defaults, **overrides}
+        # Keyed by car index like TrackMapService._build_context() does.
+        data["drivers"] = DriverComponent.race_drivers(data["drivers"])
         return TrackMapContext(**data)
 
     return _make_ctx
@@ -99,11 +102,13 @@ def mock_values_dict() -> dict:
         "DriverInfo": {
             "Drivers": [
                 {
+                    "CarIdx": 0,
                     "CarNumber": "12",
                     "CarClassColor": 16711680,
                     "CarClassID": 1,
                 },
                 {
+                    "CarIdx": 1,
                     "CarNumber": "8",
                     "CarClassColor": 16711680,
                     "CarClassID": 1,

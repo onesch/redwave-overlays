@@ -11,11 +11,9 @@ class CarDataBuilder(BaseCarBuilder):
 
     def build(
         self, idx: int, ctx: LeaderboardContext
-    ) -> dict[str, Any] | None:
+    ) -> dict[str, Any]:
         """Generates driver data for the leaderboard."""
         base_car = super().build(idx, ctx)
-        if not base_car:
-            return None
 
         driver: dict[str, Any] = ctx.drivers[idx]
         class_id: int = driver.get("CarClassID")

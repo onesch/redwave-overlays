@@ -1,7 +1,5 @@
 import pytest
 
-from backend.services.track_map.service import TrackMapCarBuilder
-
 
 # --- Positive tests ---
 
@@ -48,23 +46,3 @@ def test_track_map_builder_adds_lap_relation_from_context(
     car = mock_builder.build(1, ctx)
 
     assert car["lap_relation"] == expected
-
-
-# --- Negative tests ---
-
-
-def test_track_map_builder_returns_none_when_base_build_none(
-        mock_builder,
-        mock_ctx,
-        monkeypatch
-):
-    ctx = mock_ctx()
-
-    monkeypatch.setattr(
-        TrackMapCarBuilder,
-        "build",
-        lambda self, idx, ctx: None
-    )
-
-    car = mock_builder.build(0, ctx)
-    assert car is None

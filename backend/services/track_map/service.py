@@ -2,6 +2,7 @@ from typing import Any
 from dataclasses import dataclass, field
 
 from backend.components.car_class import CarClassComponent
+from backend.components.driver import DriverComponent
 from backend.components.lap_relation import LapRelationComponent
 from backend.components.session import SessionComponent
 from backend.services.base import (
@@ -39,13 +40,11 @@ class TrackMapCarBuilder(BaseCarBuilder):
     Car builder for track-map visualization.
     """
 
-    def build(self, idx: int, ctx: TrackMapContext) -> dict | None:
+    def build(self, idx: int, ctx: TrackMapContext) -> dict:
         """
         Extends base car data with class and lap relation data.
         """
         car = super().build(idx, ctx)
-        if not car:
-            return None
         # Specific fields
         driver = ctx.drivers[idx]
         car["class_id"] = driver.get("CarClassID")
@@ -108,7 +107,7 @@ class TrackMapService(BaseService):
         Overridden method from BaseService.
         """
         driver_info = self.irsdk.get_value("DriverInfo") or {}
-        drivers = driver_info.get("Drivers", [])
+        drivers = DriverComponent.race_drivers(driver_info.get("Drivers", []))
         if not drivers:
             return None
 
@@ -150,10 +149,8 @@ class TrackMapService(BaseService):
         )
 
         cars = []
-        for idx in range(len(ctx.drivers)):
+        for idx in ctx.drivers:
             car = self.builder.build(idx, ctx)
-            if not car:
-                continue
             cars.append(
                 {
                     "player_id": idx,

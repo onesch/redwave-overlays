@@ -9,9 +9,9 @@ class RadarContext:
     Attributes:
         player_idx (int):
             Index of the player's car in the lap_dist_pct list.
-        drivers (list[dict]):
-            Raw driver info from iRacing (DriverInfo.Drivers), used to skip
-            the pace car.
+        drivers (dict[int, dict]):
+            Race drivers keyed by car index, without the pace car
+            (see DriverComponent.race_drivers).
         is_pitroad (list[bool]):
             Whether each car is on pit road (CarIdxOnPitRoad).
         dist_ahead (float | None):
@@ -33,7 +33,7 @@ class RadarContext:
     into snapshot builders.
     """
     player_idx: int
-    drivers: list[dict]
+    drivers: dict[int, dict]
     is_pitroad: list[bool]
     dist_ahead: float | None
     dist_behind: float | None

@@ -1,8 +1,6 @@
 from dataclasses import dataclass
 from typing import Any
 
-from backend.components.driver import DriverComponent
-
 
 @dataclass
 class SessionStateContext:
@@ -10,8 +8,9 @@ class SessionStateContext:
     Immutable container with session-related session data.
 
     Attributes:
-        drivers (list[dict]):
-            Raw driver info from iRacing (DriverInfo.Drivers).
+        drivers (dict[int, dict]):
+            Race drivers keyed by car index, without the pace car
+            (see DriverComponent.race_drivers).
         positions (list[int]):
             Overall race positions by car index.
         class_positions (list[int]):
@@ -26,7 +25,7 @@ class SessionStateContext:
     Used by BaseService implementations to pass pre-fetched,
     consistent data into snapshot builders.
     """
-    drivers: list[dict]
+    drivers: dict[int, dict]
     positions: list[int]
     class_positions: list[int]
     lap_dist_pct: list[float]
@@ -42,13 +41,11 @@ class BaseCarBuilder:
     Intended to be subclassed by services that require
     additional car-specific fields.
     """
-    def build(self, idx: int, ctx: SessionStateContext) -> dict | None:
+    def build(self, idx: int, ctx: SessionStateContext) -> dict:
         """
         Build a base representation of a car.
         """
         driver = ctx.drivers[idx]
-        if DriverComponent.is_pace_car(driver):
-            return None
 
         return {
             "car_idx": idx,

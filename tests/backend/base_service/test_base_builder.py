@@ -15,33 +15,21 @@ def test_build_returns_car_data(mock_builder, mock_ctx):
     assert car["is_in_pitroad"] is False
 
 
-def test_build_returns_none_for_pace_car_flag(mock_builder, mock_ctx):
-    ctx = mock_ctx(
-        drivers=[{"UserName": "Safety", "CarNumber": "0", "CarIsPaceCar": 1}],
-        lap_dist_pct=[0.0],
-        is_pitroad=[False],
-        positions=[0],
-        class_positions=[0],
-    )
-
-    assert mock_builder.build(0, ctx) is None
-
-
-# --- Negative tests ---
-
-
-def test_build_returns_none_for_pace_car(mock_builder, mock_ctx):
+def test_build_reads_the_telemetry_by_car_index(mock_builder, mock_ctx):
+    # Car index 1 has no driver: the driver after it keeps its own CarIdx 2.
     ctx = mock_ctx(
         drivers=[
-            {"UserName": "PACE CAR", "CarNumber": "0"},
+            {"CarIdx": 0, "UserName": "Driver1", "CarNumber": "12"},
+            {"CarIdx": 2, "UserName": "Driver3", "CarNumber": "99"},
         ],
-        lap_dist_pct=[0.0],
-        is_pitroad=[False],
-        positions=[0],
-        class_positions=[0],
+        lap_dist_pct=[0.3, -1, 0.6],
+        is_pitroad=[False, False, True],
     )
 
-    result = mock_builder.build(0, ctx)
+    car = mock_builder.build(2, ctx)
 
-    assert result is None
+    assert car["car_idx"] == 2
+    assert car["car_number"] == "99"
+    assert car["lap_dist_pct"] == pytest.approx(0.6)
+    assert car["is_in_pitroad"] is True
 

@@ -4,17 +4,6 @@ import pytest
 # --- CarDataBuilder tests ---
 
 
-def test_builder_returns_none_for_pace_car(mock_ctx, mock_builder):
-    ctx = mock_ctx(
-        drivers=[
-            {"UserName": "PACE CAR", "CarClassID": 11, "CarClassEstLapTime": 90.0}
-        ]
-    )
-
-    result = mock_builder.build(0, ctx)
-    assert result is None
-
-
 def test_build_takes_the_place_from_context(mock_builder, mock_ctx):
     ctx = mock_ctx(places=[7, None, 1])
 

@@ -9,21 +9,12 @@ from backend.components.car_class import NO_CLASS_COLOR, CarClassComponent
 @pytest.mark.parametrize(
     "drivers,expected",
     [
-        ([{"CarClassID": 1}, {"CarClassID": 1}], False),
-        ([{"CarClassID": 1}, {"CarClassID": 2}], True),
-        # The pace car has its own class id, which must not count.
-        (
-            [
-                {"CarClassID": 5},
-                {"CarClassID": 5},
-                {"UserName": "Pace Car", "CarClassID": 11, "CarIsPaceCar": 1},
-            ],
-            False,
-        ),
+        ({0: {"CarClassID": 1}, 1: {"CarClassID": 1}}, False),
+        ({0: {"CarClassID": 1}, 1: {"CarClassID": 2}}, True),
         # Class 0 (an AI session without classes) counts as a class too.
-        ([{"CarClassID": 0}, {"CarClassID": 0}], False),
-        ([{"CarClassID": 0}, {"CarClassID": 1}], True),
-        ([], False),
+        ({0: {"CarClassID": 0}, 1: {"CarClassID": 0}}, False),
+        ({0: {"CarClassID": 0}, 1: {"CarClassID": 1}}, True),
+        ({}, False),
     ],
 )
 def test_is_multiclass(drivers, expected):
