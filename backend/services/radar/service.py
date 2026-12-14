@@ -42,7 +42,7 @@ class RadarService(BaseService):
             car_left_right=car_left_right,
             lap_dist_pct=self.irsdk.get_value("CarIdxLapDistPct") or [],
             track_length_m=LapDistanceComponent.track_length_m(
-                weekend_info.get("TrackLength")
+                weekend_info["TrackLength"]
             ),
         )
 
@@ -138,9 +138,6 @@ class RadarService(BaseService):
 
             {"offset_ratio": 1.0}
         """
-        if ctx.track_length_m is None:
-            return None
-
         # The cars on the other side of the pit wall are never beside the
         # player, even with a close lap distance.
         player_on_pitroad = ctx.is_pitroad[ctx.player_idx]

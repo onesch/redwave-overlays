@@ -42,29 +42,23 @@ class LapDistanceComponent:
         Whole laps between the cars (lapped cars) do not change the distance
         gap; see LapRelationComponent for them.
 
-        Example:
-
-            reference = 0.45, target = 0.47
-                0.47 - 0.45 = 0.02                -> 0.02 (2% of a lap ahead)
-
-            reference = 0.98, target = 0.02
-                0.02 - 0.98 = -0.96 -> +1 lap     -> 0.04 (ahead, past the line)
-
-            reference = 0.1, target = 0.7
-                0.7 - 0.1 = 0.6 -> -1 lap         -> -0.4 (40% of a lap behind)
-
-            reference = 0.5, target = -1          -> None (target off track)
+        Examples:
+            ```
+            distance_gap(0.45, 0.47)  >>> 0.02  # 2% of a lap ahead
+            distance_gap(0.98, 0.02)  >>> 0.04  # -0.96 + 1 lap: ahead, past the line
+            distance_gap(0.1,  0.7)   >>> -0.4  # 0.6 - 1 lap: 40% of a lap behind
+            distance_gap(0.5,  -1)    >>> None  # target off the track
 
             On a 4 km track 0.02 lap is 80 m.
-
+            ```
         Args:
             reference_dist: Lap distance of the reference car (CarIdxLapDistPct).
             target_dist: Lap distance of the target car (CarIdxLapDistPct).
 
         Returns:
             Laps from -0.5 to 0.5: positive when the target is ahead,
-            negative when it is behind, 0.0 when level. None when either
-            car is not on the track.
+                negative when it is behind, 0.0 when level. None when either
+                car is not on the track.
         """
         if not (cls.is_valid_lap_dist(reference_dist) and cls.is_valid_lap_dist(target_dist)):
             return None
@@ -80,10 +74,10 @@ class LapDistanceComponent:
 
         Examples:
             ```
-            closest_gap(0.50, [0.51, 0.60])  >>> 0.01
-            closest_gap(0.50, [0.40, 0.55])  >>> 0.05     # closer ahead
-            closest_gap(0.0,  [-1, 0.98])    >>> -0.02    # -1 is off the track
-            closest_gap(-1,   [0.5])         >>> None     # reference off the track
+            closest_gap(0.50, [0.51, 0.60])  >>> 0.01   # closest ahead
+            closest_gap(0.50, [0.40, 0.55])  >>> 0.05   # closer ahead
+            closest_gap(0.0,  [-1, 0.98])    >>> -0.02  # -1 is off the track
+            closest_gap(-1,   [0.5])         >>> None   # reference off the track
             ```
         Args:
             reference_dist: Lap distance of the reference car (CarIdxLapDistPct).
@@ -115,53 +109,41 @@ class LapDistanceComponent:
         Works for any unit of the lap: laps (lap = 1.0) or seconds
         (lap = reference lap time).
 
-        Example:
+        Examples:
+            ```
+            Lap distance, reference 0.98, target 0.02:
+            wrap_to_nearest_lap(0.02 - 0.98, 1.0)   >>> 0.04    # -0.96 + 1.0: 4% of a lap ahead
 
-            Lap distance (lap = 1.0):
-
-                reference = 0.98, target = 0.02
-                difference = 0.02 - 0.98 = -0.96
-                -0.96 - round(-0.96) * 1.0 = -0.96 + 1.0 = 0.04
-
-                The target is 4% of a lap ahead, just past the line.
-
-            Time (lap = 100.0 s):
-
-                reference = 98.0 s, target = 2.0 s
-                difference = 2.0 - 98.0 = -96.0
-                -96.0 - round(-0.96) * 100.0 = -96.0 + 100.0 = 4.0
-
-                The target is 4 s ahead.
-
+            Time, reference 98.0 s, target 2.0 s, lap of 100.0 s:
+            wrap_to_nearest_lap(2.0 - 98.0, 100.0)  >>> 4.0     # -96.0 + 100.0: 4 s ahead
+            ```
         Args:
             value: Difference of two positions, target minus reference.
             lap: Length of one lap in the units of `value`; must be positive.
 
         Returns:
             The difference between -lap / 2 and lap / 2: positive when the
-            target is ahead, negative when it is behind.
+                target is ahead, negative when it is behind.
         """
         return value - round(value / lap) * lap
 
     @staticmethod
-    def track_length_m(track_length: str | None) -> float | None:
+    def track_length_m(track_length: str) -> float:
         """
         Return the length of the track in meters.
 
-        iRacing sends WeekendInfo.TrackLength in kilometers with the unit.
+        iRacing sends WeekendInfo.TrackLength in kilometers with the unit,
+        also for the tracks in the US.
 
         Examples:
             ```
             track_length_m("3.9927 km") >>> 3992.7
-            track_length_m(None)        >>> None    # no WeekendInfo yet
+            track_length_m("2.3360 km") >>> 2336.0    # Lime Rock Park
             ```
         Args:
             track_length: WeekendInfo.TrackLength.
 
         Returns:
-            The length in meters, None without the track length.
+            The length in meters.
         """
-        if not track_length:
-            return None
-
         return float(track_length.split()[0]) * 1000

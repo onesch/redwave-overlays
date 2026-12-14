@@ -26,7 +26,7 @@ class RadarContext:
             (e.g., CLR_LEFT, CLR_RIGHT, CLR_BOTH).
         lap_dist_pct (list[float]):
             List of lap distance percentages for all cars in the session.
-        track_length_m (float | None):
+        track_length_m (float):
             Track length in meters.
             
     Used by RadarService to pass pre-fetched, consistent telemetry data
@@ -39,4 +39,4 @@ class RadarContext:
     dist_behind: float | None
     car_left_right: int
     lap_dist_pct: list[float]
-    track_length_m: float | None
+    track_length_m: float

@@ -131,7 +131,3 @@ def test_track_length_m(track_length, expected):
     assert LapDistanceComponent.track_length_m(track_length) == pytest.approx(
         expected
     )
-
-
-def test_track_length_m_is_none_without_weekend_info():
-    assert LapDistanceComponent.track_length_m(None) is None

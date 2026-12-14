@@ -102,10 +102,11 @@ def test_snapshot_distance_sanitization(mock_service, mock_ctx):
 
 def test_distances_out_of_range(irsdk_mock_factory):
     values = {
-            "CarDistAhead": 20.0,
-            "CarDistBehind": -1.0,
-            "CarLeftRight": 0,
-        }
+        "WeekendInfo": {"TrackLength": "3.9927 km"},
+        "CarDistAhead": 20.0,
+        "CarDistBehind": -1.0,
+        "CarLeftRight": 0,
+    }
     service = RadarService(irsdk_mock_factory(values))
     snapshot = service.get_snapshot()
     assert snapshot["ahead_m"] is None
@@ -135,6 +136,7 @@ def test_build_context_leaves_out_the_pace_car(irsdk_mock_factory):
     service = RadarService(
         irsdk_mock_factory(
             {
+                "WeekendInfo": {"TrackLength": "3.9927 km"},
                 "CarLeftRight": 0,
                 "DriverInfo": {
                     "Drivers": [
@@ -308,19 +310,6 @@ def test_compute_side_offset_without_a_side_car(mock_service, mock_ctx):
         lap_dist_pct=[0.50, 0.501],
         player_idx=0,
         track_length_m=4000.0,
-    )
-
-    assert mock_service._compute_side_offset(ctx) is None
-
-
-def test_compute_side_offset_no_track_length(
-    mock_service,
-    mock_ctx,
-):
-    ctx = mock_ctx(
-        lap_dist_pct=[0.50, 0.52],
-        player_idx=0,
-        track_length_m=None,
     )
 
     assert mock_service._compute_side_offset(ctx) is None

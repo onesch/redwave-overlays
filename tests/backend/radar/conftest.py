@@ -27,7 +27,7 @@ def mock_ctx(mock_values: dict) -> RadarContext:
         "lap_dist_pct": mock_values.get_value("CarIdxLapDistPct"),
         "player_idx": mock_values.get_value("PlayerCarIdx"),
         "track_length_m": LapDistanceComponent.track_length_m(
-            weekend_info.get("TrackLength")
+            weekend_info["TrackLength"]
         ),
     }
 
