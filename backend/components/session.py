@@ -13,14 +13,14 @@ class SessionComponent:
 
     def __init__(self) -> None:
         # The last (SessionID, SessionNum) and SessionTime seen by is_changed().
-        self._last_key: tuple[Any, Any] | None = None
+        self._last_key: tuple[int, int] | None = None
         self._last_session_time: float | None = None
 
     def is_changed(
         self,
-        session_id: Any,
-        session_num: Any,
-        session_time: float | None,
+        session_id: int,
+        session_num: int,
+        session_time: float,
     ) -> bool:
         """
         Return True when a new session starts, so its state can be reset.
@@ -34,36 +34,26 @@ class SessionComponent:
         Examples:
             ```
             is_changed(0, 2, 4204.5)  >>> True     # first session seen
-            is_changed(0, 2, 4205.5)  >>> False
+            is_changed(0, 2, 4205.5)  >>> False    # same session, time goes forward
             is_changed(0, 2, 0.1)     >>> True     # race restarted
             is_changed(0, 1, 0.2)     >>> True     # race -> qualify
             is_changed(7, 1, 30.0)    >>> True     # another event
-            is_changed(None, 1, 31.0) >>> False    # unknown, ignored
             ```
         Args:
-            session_id: WeekendInfo.SessionID.
+            session_id: WeekendInfo.SessionID, 0 in offline sessions.
             session_num: SessionNum.
             session_time: SessionTime in seconds.
 
         Returns:
-            True for a new session, False for the same one or when the
-            session is unknown (SessionID or SessionNum is None).
+            True for a new session, False for the same one.
         """
-        if session_id is None or session_num is None:
-            return False
-
         key = (session_id, session_num)
         changed = key != self._last_key
-        restarted = (
-            not changed
-            and session_time is not None
-            and self._last_session_time is not None
-            and session_time < self._last_session_time
-        )
+        # The same key was seen before, so the last time is known.
+        restarted = not changed and session_time < self._last_session_time
 
         self._last_key = key
-        if session_time is not None:
-            self._last_session_time = session_time
+        self._last_session_time = session_time
         return changed or restarted
 
     @staticmethod
@@ -78,23 +68,23 @@ class SessionComponent:
             ```
             session_info = {
                 "CurrentSessionNum": 1,
-                "Sessions": [{"SessionType": "Practice"},
-                             {"SessionType": "Race"}],
+                "Sessions": [
+                    {"SessionNum": 0, "SessionType": "Practice", ...},
+                    {"SessionNum": 1, "SessionType": "Race", ...},
+                    ...,
+                ],
+                ...,
             }
 
-            current_session(session_info) >>> {"SessionType": "Race"}
-
-            current_session({"Sessions": [], "CurrentSessionNum": 0}) >>> {}
+            current_session(session_info) >>> {"SessionNum": 1, "SessionType": "Race", ...}
             ```
         Args:
             session_info: SessionInfo from iRacing.
 
         Returns:
-            The current session, or an empty dict when it is not in Sessions.
+            The current session.
         """
-        sessions = session_info.get("Sessions", [])
-        current_num = session_info.get("CurrentSessionNum", 0)
-        return sessions[current_num] if current_num < len(sessions) else {}
+        return session_info["Sessions"][session_info["CurrentSessionNum"]]
 
     @staticmethod
     def race_time_by_laps(
@@ -124,12 +114,11 @@ class SessionComponent:
         Returns:
             The race time in seconds, or None when it is not estimated.
         """
-        session_laps: int | Literal["unlimited"] = session.get("SessionLaps")
-        session_type: str = session.get("SessionType", "")
+        session_laps: int | Literal["unlimited"] = session["SessionLaps"]
 
         if (
             session_laps != "unlimited"
-            and session_type == "Race"
+            and session["SessionType"] == "Race"
             and lap_time is not None
         ):
             return session_laps * lap_time
@@ -140,8 +129,8 @@ class SessionComponent:
         cls,
         session: dict[str, Any],
         lap_time: float | None,
-        session_time_total: float | None,
-    ) -> tuple[float | None, bool]:
+        session_time_total: float,
+    ) -> tuple[float, bool]:
         """
         Return the total time of the session and whether it is an estimate.
 
@@ -159,7 +148,8 @@ class SessionComponent:
             ```
         Args:
             session: The current session (see current_session).
-            lap_time: Lap time of the player's car in seconds.
+            lap_time: Lap time of the player's car in seconds, None without
+                one (see LapTimeComponent.reference_lap_time).
             session_time_total: SessionTimeTotal in seconds.
 
         Returns:
@@ -174,7 +164,7 @@ class SessionComponent:
     def total_laps(
         session: dict[str, Any],
         lap_time: float | None,
-        session_time_total: float | None,
+        session_time_total: float,
     ) -> tuple[float | None, bool]:
         """
         Return the total laps of the session and whether it is an estimate.
@@ -201,13 +191,13 @@ class SessionComponent:
 
         Returns:
             (laps, True when estimated from the time), or (None, False)
-                when the laps can not be estimated.
+                for a session limited by time without a lap time.
         """
-        session_laps: int | Literal["unlimited"] | None = session.get("SessionLaps")
+        session_laps: int | Literal["unlimited"] = session["SessionLaps"]
         if session_laps != "unlimited":
             return session_laps, False
 
-        if session_time_total is None or lap_time is None:
+        if lap_time is None:
             return None, False
         return session_time_total / lap_time, True
 
@@ -240,10 +230,10 @@ class SessionComponent:
 
     @staticmethod
     def format_session_time(
-        seconds: float | None,
+        seconds: float,
         show_seconds: bool,
         approximate: bool = False,
-    ) -> str | None:
+    ) -> str:
         """
         Format a session time as hours and minutes, with or without seconds.
 
@@ -258,7 +248,6 @@ class SessionComponent:
             format_session_time(605,  show_seconds=False) >>> "00:10m"    # HH:MM
             format_session_time(3665, show_seconds=False) >>> "01:01h"    # HH:MM
             format_session_time(3665, show_seconds=True)  >>> "01:01:05h" # HH:MM:SS
-            format_session_time(None, show_seconds=True)  >>> None        # no time
             format_session_time(800, show_seconds=False, approximate=True) >>> "~00:13m"
             ```
         Args:
@@ -270,11 +259,8 @@ class SessionComponent:
         Returns:
             The formatted time
                 (`MM:SS`, `HH:MM:SS` or `HH:MM`, with "~" in front for an
-                estimate), or `None` for a missing or negative time.
+                estimate).
         """
-        if seconds is None or seconds < 0:
-            return None
-
         hours = int(seconds // 3600)
         minutes = int((seconds % 3600) // 60)
         secs = int(seconds % 60)

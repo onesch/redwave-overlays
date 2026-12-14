@@ -45,6 +45,9 @@ def mock_values(irsdk_mock_factory) -> dict:
         "Brake": 0.11,
         "Gear": 4,
         "BrakeABSactive": True,
+        "WeekendInfo": {"SessionID": 1},
+        "SessionNum": 0,
+        "SessionTime": 100.0,
     }
     irsdk = irsdk_mock_factory(values)
     irsdk.get_speed_ms = lambda: 246.8

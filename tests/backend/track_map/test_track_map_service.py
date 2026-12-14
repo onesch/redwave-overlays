@@ -9,7 +9,9 @@ def test_get_snapshot_returns_expected_structure(mock_service):
 
     assert snapshot["status"] == "ok"
     assert snapshot["player_id"] == 0
-    assert snapshot["is_session_changed"] is False
+    # The first session seen is new, the next snapshot is the same session.
+    assert snapshot["is_session_changed"] is True
+    assert mock_service.get_snapshot()["is_session_changed"] is False
     assert len(snapshot["cars"]) == 2
 
 
@@ -19,6 +21,7 @@ def test_is_session_changed_returns_true_on_session_update(
     values = {
         "PlayerCarIdx": 0,
         "SessionNum": 0,
+        "SessionTime": 100.0,
         "CarIdxOnPitRoad": [False, False],
         "CarIdxLapDistPct": [0.3, 0.2],
         "CarIdxPosition": [1, 2],

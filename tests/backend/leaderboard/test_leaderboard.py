@@ -36,21 +36,6 @@ def test_build_session_progress_estimates_the_laps_of_a_time_limited_session(
     assert data["laps_total"] == "~9.0"
 
 
-def test_build_session_progress_sends_none_for_an_unknown_session_time(
-    mock_values, mock_ctx
-):
-    irsdk = mock_values()
-    get_value = irsdk.get_value
-    irsdk.get_value = lambda key: None if key == "SessionTime" else get_value(key)
-
-    data = LeaderboardService(irsdk)._build_session_progress(
-        player_idx=0, ctx=mock_ctx()
-    )
-
-    # The frontend shows its own placeholder for a missing time.
-    assert data["time_current"] is None
-
-
 @pytest.mark.parametrize(
     "player_idx,best_lap_times,expected",
     [
@@ -301,6 +286,8 @@ def test_build_context_matches_drivers_and_telemetry_by_car_index(
             "CarIdxEstTime": [48.0, 0, 27.0, 7.0],
             "CarIdxOnPitRoad": [False, False, False, False],
             "RadioTransmitCarIdx": -1,
+            "SessionNum": 0,
+            "SessionTime": 100.0,
             "WeekendInfo": {"SessionID": 1, "TrackID": 123},
         }
     )

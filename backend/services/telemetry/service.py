@@ -57,7 +57,7 @@ class TelemetryService(BaseService):
             self.irsdk.get_value("WeekendInfo") or {}
         )
         if self.session.is_changed(
-            session_id=weekend_info.get("SessionID"),
+            session_id=weekend_info["SessionID"],
             session_num=self.irsdk.get_value("SessionNum"),
             session_time=self.irsdk.get_value("SessionTime"),
         ):

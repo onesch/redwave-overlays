@@ -13,25 +13,12 @@ def test_current_session_returns_the_session_by_current_session_num():
 
 
 @pytest.mark.parametrize(
-    "session_info",
-    [
-        {},
-        {"Sessions": [], "CurrentSessionNum": 0},
-        {"Sessions": [{}], "CurrentSessionNum": 2},
-    ],
-)
-def test_current_session_is_empty_when_not_in_sessions(session_info):
-    assert SessionComponent.current_session(session_info) == {}
-
-
-@pytest.mark.parametrize(
     "session,lap_time,expected",
     [
         ({"SessionLaps": 10, "SessionType": "Race"}, 80.0, 800.0),
         ({"SessionLaps": "unlimited", "SessionType": "Race"}, 80.0, None),
         ({"SessionLaps": 10, "SessionType": "Practice"}, 80.0, None),
         ({"SessionLaps": 10, "SessionType": "Race"}, None, None),
-        ({}, 80.0, None),
     ],
 )
 def test_race_time_by_laps(session, lap_time, expected):
@@ -62,10 +49,8 @@ def test_total_time_falls_back_to_session_time_total(session):
         ({"SessionType": "Race", "SessionLaps": 10}, 80.0, 1200.0, (10, False)),
         # Limited by time: 1200 s / 80 s.
         ({"SessionType": "Race", "SessionLaps": "unlimited"}, 80.0, 1200.0, (15.0, True)),
-        # Nothing to estimate from.
+        # No lap time to estimate from.
         ({"SessionType": "Race", "SessionLaps": "unlimited"}, None, 1200.0, (None, False)),
-        ({"SessionType": "Race", "SessionLaps": "unlimited"}, 80.0, None, (None, False)),
-        ({}, 80.0, 1200.0, (None, False)),
     ],
 )
 def test_total_laps(session, lap_time, session_time_total, expected):
@@ -89,9 +74,6 @@ def test_format_laps(laps, approximate, expected):
 @pytest.mark.parametrize(
     "seconds,show_seconds,expected",
     [
-        (None, True, None),
-        (-5, True, None),
-        (None, False, None),
         # Under a minute the current time ends with "s".
         (0, True, "00:00s"),
         (1, True, "00:01s"),
@@ -112,11 +94,6 @@ def test_format_session_time_marks_an_estimate():
     assert (
         SessionComponent.format_session_time(800, show_seconds=False, approximate=True)
         == "~00:13m"
-    )
-    # Nothing to mark without a time.
-    assert (
-        SessionComponent.format_session_time(None, show_seconds=False, approximate=True)
-        is None
     )
 
 
@@ -164,26 +141,3 @@ def test_is_changed_compares_the_time_of_the_new_session_only():
     session.is_changed(0, 1, 0.1)    # race -> qualify
 
     assert session.is_changed(0, 1, 1.2) is False
-
-
-@pytest.mark.parametrize(
-    "session_id,session_num",
-    [(None, 2), (0, None), (None, None)],
-)
-def test_is_changed_ignores_an_unknown_session(session_id, session_num):
-    session = SessionComponent()
-    assert session.is_changed(session_id, session_num, 10.0) is False
-
-    session.is_changed(0, 2, 10.0)
-    assert session.is_changed(session_id, session_num, 11.0) is False
-    # The known session is still remembered.
-    assert session.is_changed(0, 2, 12.0) is False
-
-
-def test_is_changed_without_session_time_checks_the_session_only():
-    session = SessionComponent()
-    session.is_changed(0, 2, 100.0)
-
-    assert session.is_changed(0, 2, None) is False
-    # The last known time is kept for the next check.
-    assert session.is_changed(0, 2, 50.0) is True

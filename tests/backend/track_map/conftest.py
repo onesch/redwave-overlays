@@ -95,6 +95,8 @@ def mock_values_dict() -> dict:
     """
     return {
         "PlayerCarIdx": 0,
+        "SessionNum": 0,
+        "SessionTime": 100.0,
         "CarIdxOnPitRoad": [False, False],
         "CarIdxLapDistPct": [0.3, 0.2],
         "CarIdxPosition": [1, 2],
@@ -117,7 +119,6 @@ def mock_values_dict() -> dict:
         },
         "WeekendInfo": {
             "SessionID": 1234567890,
-            "SessionNum": 0,
             "TrackID": 123,
         }
     }

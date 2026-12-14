@@ -126,16 +126,19 @@ def test_speed_metrics_are_none_before_any_braking(mock_service, mock_ctx):
 
 def test_speed_metrics_reset_on_session_change(irsdk_mock_factory):
     service = TelemetryService(
-        irsdk_mock_factory({"WeekendInfo": {"SessionID": 1}, "SessionNum": 0})
+        irsdk_mock_factory(
+            {"WeekendInfo": {"SessionID": 1}, "SessionNum": 0, "SessionTime": 100.0}
+        )
     )
     service._build_snapshot(_ctx(280.0, throttle=1.0))
     service._build_snapshot(_ctx(250.0, brake=0.9))
     service._build_snapshot(_ctx(260.0, throttle=0.5))
+
     assert service.top_speed_ms == pytest.approx(280.0)
     assert service.exit_speed_ms == pytest.approx(260.0)
 
     service.irsdk = irsdk_mock_factory(
-        {"WeekendInfo": {"SessionID": 1}, "SessionNum": 1}
+        {"WeekendInfo": {"SessionID": 1}, "SessionNum": 1, "SessionTime": 0.1}
     )
     snapshot = service._build_snapshot(_ctx(100.0, throttle=1.0))
 
