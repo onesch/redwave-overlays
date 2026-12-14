@@ -29,7 +29,7 @@ class TelemetryService(BaseService):
         super().__init__(irsdk_service, builder=None)
         self._reset_speed_metrics()
 
-    def _build_context(self) -> TelemetryContext | None:
+    def _build_context(self) -> TelemetryContext:
         """
         Returns TelemetryContext with up-to-date telemetry data.
         Overridden method from BaseService.
@@ -41,8 +41,8 @@ class TelemetryService(BaseService):
         is_brake_abs: bool = self.irsdk.get_value("BrakeABSactive")
 
         return TelemetryContext(
-            throttle=self._normalize_pedal(throttle),
-            brake=self._normalize_pedal(brake),
+            throttle=throttle,
+            brake=brake,
             gear=gear,
             speed_ms=speed_ms,
             is_brake_abs=is_brake_abs,
@@ -69,21 +69,12 @@ class TelemetryService(BaseService):
             "status": "ok",
             "throttle": ctx.throttle,
             "brake": ctx.brake,
-            "throttle_pct": round(ctx.throttle * 100, 1),
-            "brake_pct": round(ctx.brake * 100, 1),
             "gear": ctx.gear,
             "speed_ms": ctx.speed_ms,
             "top_speed_ms": self.top_speed_ms,
             "exit_speed_ms": self.exit_speed_ms,
             "is_brake_abs": ctx.is_brake_abs,
         }
-
-    @staticmethod
-    def _normalize_pedal(value: Any) -> float:
-        """Return normalized pedal value in range [0.0, 1.0]."""
-        if not isinstance(value, (int, float)):
-            return 0.0
-        return max(0.0, min(1.0, float(value)))
 
     def _reset_speed_metrics(self):
         """Clear Top Speed and Exit Speed tracking state."""

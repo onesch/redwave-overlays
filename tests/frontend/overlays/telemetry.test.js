@@ -51,9 +51,7 @@ function createTelemetryDocument() {
 // The backend DTO always reports speeds in m/s.
 const telemetryDto = (speeds = {}) => ({
   throttle: 0.75,
-  throttle_pct: 75,
   brake: 0.25,
-  brake_pct: 25,
   is_brake_abs: true,
   gear: 3,
   speed_ms: 34.4,
@@ -286,12 +284,12 @@ test('TelemetryRenderer normalizes pedal values and fills the pedal zones', asyn
   const document = createTelemetryDocument();
   const renderer = new TelemetryRenderer(document, new FakeWindow());
 
-  renderer.renderPedal('throttle', 1, 100);
+  renderer.renderPedal('throttle', 1);
   assert.equal(document.getElementById('throttle-pct-header').textContent, 'FL');
   assert.equal(document.getElementById('throttle-fill-peak').style.height, '100%');
 
   // Out-of-range values are clamped into the pedal zones.
-  renderer.renderPedal('brake', -10, undefined);
+  renderer.renderPedal('brake', -10);
   assert.equal(document.getElementById('brake-pct-header').textContent, '0');
   assert.equal(document.getElementById('brake-fill-dead').style.height, '0%');
 });

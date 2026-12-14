@@ -14,12 +14,12 @@ class RadarContext:
             (see DriverComponent.race_drivers).
         is_pitroad (list[bool]):
             Whether each car is on pit road (CarIdxOnPitRoad).
-        dist_ahead (float | None):
-            Distance to the car ahead in meters.
-            None if not available or suppressed.
-        dist_behind (float | None):
-            Distance to the car behind in meters.
-            None if not available or suppressed.
+        dist_ahead (float):
+            Distance to the car ahead in meters (CarDistAhead), a very
+            large value (500000) without a car ahead.
+        dist_behind (float):
+            Distance to the car behind in meters (CarDistBehind), a very
+            large value (500000) without a car behind.
         car_left_right (int):
             Indicator of cars on the left or right sides.
             Used to determine side alerts
@@ -35,8 +35,8 @@ class RadarContext:
     player_idx: int
     drivers: dict[int, dict]
     is_pitroad: list[bool]
-    dist_ahead: float | None
-    dist_behind: float | None
+    dist_ahead: float
+    dist_behind: float
     car_left_right: int
     lap_dist_pct: list[float]
     track_length_m: float

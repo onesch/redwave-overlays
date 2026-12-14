@@ -81,8 +81,8 @@ export class TelemetryRenderer extends BaseRenderer {
     this.brkAbsHistory.shift();
 
     // update UI elements
-    this.renderPedal('throttle', data.throttle, data.throttle_pct);
-    this.renderPedal('brake', data.brake, data.brake_pct);
+    this.renderPedal('throttle', data.throttle);
+    this.renderPedal('brake', data.brake);
     this.renderGear(data.gear);
     this.renderSpeeds(data);
 
@@ -158,7 +158,7 @@ export class TelemetryRenderer extends BaseRenderer {
     if (el) el.textContent = Number.isFinite(speed) ? Math.round(speed) : '--';
   }
 
-  renderPedal(type, rawValue, pctValue) {
+  renderPedal(type, rawValue) {
     const value = this.document.getElementById(`${type}-pct-header`);
     const fillPeak = this.document.getElementById(`${type}-fill-peak`);
     const fillMid = this.document.getElementById(`${type}-fill-mid`);
@@ -188,8 +188,7 @@ export class TelemetryRenderer extends BaseRenderer {
     fillPeak.style.height = `${peakPct}%`;
 
     // display percentage (FL = full)
-    const percent = Number.isFinite(pctValue) ? pctValue : pct;
-    const rounded = Math.round(percent);
+    const rounded = Math.round(pct);
     value.textContent = (rounded === 100) ? 'FL' : `${rounded}`;
   }
 

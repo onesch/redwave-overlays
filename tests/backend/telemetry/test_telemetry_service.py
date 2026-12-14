@@ -15,30 +15,9 @@ def test_snapshot_expected_structure(mock_service, mock_ctx):
     assert snapshot["status"] == "ok"
     assert snapshot["throttle"] == pytest.approx(0.73)
     assert snapshot["brake"] == pytest.approx(0.11)
-    assert snapshot["throttle_pct"] == pytest.approx(73.0)
-    assert snapshot["brake_pct"] == pytest.approx(11.0)
     assert snapshot["gear"] == 4
     assert snapshot["speed_ms"] == pytest.approx(246.8)
     assert snapshot["is_brake_abs"] is True
-
-
-# --- _normalize_pedal tests ---
-
-
-@pytest.mark.parametrize(
-    "raw,expected",
-    [
-        (0.0, 0.0),
-        (0.5, 0.5),
-        (1.0, 1.0),
-        (-2.0, 0.0),
-        (5.0, 1.0),
-        (None, 0.0),
-        ("0.4", 0.0),
-    ],
-)
-def test_normalize_pedal(raw, expected):
-    assert TelemetryService._normalize_pedal(raw) == pytest.approx(expected)
 
 
 # --- Top Speed and Exit Speed ---

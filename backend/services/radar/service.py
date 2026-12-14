@@ -21,15 +21,11 @@ class RadarService(BaseService):
     def __init__(self, irsdk_service):
         super().__init__(irsdk_service, builder=None)
 
-    def _build_context(self) -> RadarContext | None:
+    def _build_context(self) -> RadarContext:
         """
         Returns RadarContext with up-to-date radar telemetry.
         Overridden method from BaseService.
         """
-        car_left_right = self.irsdk.get_value("CarLeftRight")
-        if car_left_right is None:
-            return None
-
         weekend_info = self.irsdk.get_value("WeekendInfo") or {}
         driver_info = self.irsdk.get_value("DriverInfo") or {}
 
@@ -39,7 +35,7 @@ class RadarService(BaseService):
             is_pitroad=self.irsdk.get_value("CarIdxOnPitRoad") or [],
             dist_ahead=self.irsdk.get_value("CarDistAhead"),
             dist_behind=self.irsdk.get_value("CarDistBehind"),
-            car_left_right=car_left_right,
+            car_left_right=self.irsdk.get_value("CarLeftRight"),
             lap_dist_pct=self.irsdk.get_value("CarIdxLapDistPct") or [],
             track_length_m=LapDistanceComponent.track_length_m(
                 weekend_info["TrackLength"]
