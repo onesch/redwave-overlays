@@ -1,24 +1,12 @@
-from dataclasses import dataclass
 from typing import Any
 
 from backend.components.session import SessionComponent
 from backend.services.base import BaseService
+from backend.services.telemetry.context import TelemetryContext
 
 # Pedal values above these thresholds count as braking / throttle application.
 BRAKE_THRESHOLD = 0.05
 THROTTLE_THRESHOLD = 0.05
-
-@dataclass
-class TelemetryContext:
-    """
-    Context container for telemetry related data.
-    """
-
-    throttle: float
-    brake: float
-    gear: int
-    speed_ms: float
-    is_brake_abs: bool
 
 
 class TelemetryService(BaseService):

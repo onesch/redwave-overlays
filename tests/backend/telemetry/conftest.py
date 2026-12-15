@@ -1,9 +1,7 @@
 import pytest
 
-from backend.services.telemetry.service import (
-    TelemetryContext,
-    TelemetryService,
-)
+from backend.services.telemetry.context import TelemetryContext
+from backend.services.telemetry.service import TelemetryService
 
 
 @pytest.fixture

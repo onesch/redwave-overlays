@@ -4,7 +4,7 @@ from dataclasses import dataclass
 @dataclass
 class RadarContext:
     """
-    Immutable container with radar-related telemetry data.
+    Container with radar-related telemetry data.
 
     Attributes:
         player_idx (int):

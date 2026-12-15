@@ -1,9 +1,7 @@
 import pytest
 
-from backend.services.telemetry.service import (
-    TelemetryContext,
-    TelemetryService,
-)
+from backend.services.telemetry.context import TelemetryContext
+from backend.services.telemetry.service import TelemetryService
 
 
 # --- _build_snapshot tests ---
@@ -99,7 +97,7 @@ def test_exit_speed_ignores_throttle_without_prior_braking(
 def test_speed_metrics_are_none_before_any_braking(mock_service, mock_ctx):
     snapshot = _sample(mock_service, mock_ctx, 200.0, throttle=1.0)
 
-    assert snapshot["exit_speed_ms"] is None
+    assert snapshot["top_speed_ms"] is None
     assert snapshot["exit_speed_ms"] is None
 
 

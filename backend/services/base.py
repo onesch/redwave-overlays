@@ -5,7 +5,7 @@ from typing import Any
 @dataclass
 class SessionStateContext:
     """
-    Immutable container with session-related session data.
+    Container with session-related telemetry data.
 
     Attributes:
         drivers (dict[int, dict]):
