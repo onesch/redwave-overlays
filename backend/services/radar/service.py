@@ -80,8 +80,28 @@ class RadarService(BaseService):
         self, ctx: RadarContext,
     ) -> tuple[dict | None, dict | None]:
         """
-        Returns data for left and right side indicators
-        based on radar context.
+        Return the data of the left and right side indicators.
+
+        CarLeftRight tells on which sides of the player there are cars, the
+        offset tells how far ahead or behind the closest of them is (see
+        _compute_side_offset).
+
+        Examples:
+            ```
+            The closest car is 4 m ahead:
+
+            CarLeftRight = CLR_LEFT   >>> ({"offset_ratio": 0.5}, None)
+            CarLeftRight = CLR_RIGHT  >>> (None, {"offset_ratio": 0.5})
+            CarLeftRight = CLR_BOTH   >>> ({"offset_ratio": 0.5}, {"offset_ratio": 0.5})
+
+            No car beside the player  >>> (None, None)
+            ```
+        Args:
+            ctx: Radar telemetry of the current snapshot.
+
+        Returns:
+            The left and the right indicator data, None for a side without
+                a car.
         """
         left_present = ctx.car_left_right in (
             CLR_LEFT,
@@ -105,28 +125,29 @@ class RadarService(BaseService):
 
     def _compute_side_offset(self, ctx: RadarContext) -> dict | None:
         """
-        Computes the normalized longitudinal offset of the closest side car.
+        Return how far ahead or behind the player the closest car is, as
+        a part of SIDE_WINDOW_M.
 
-        The lap distance percentage is first converted to a physical
-        distance in meters using the current track length. The distance
-        is then clamped to SIDE_WINDOW_M and normalized to the [-1, 1]
-        range for frontend positioning.
+        The distance gap to the closest car is converted from laps to meters
+        by the track length, limited to SIDE_WINDOW_M in both directions and
+        divided by it. The frontend moves the side indicator by this ratio.
 
-        Example:
+        Examples:
+            ```
+            Track length 4000 m, SIDE_WINDOW_M = 8 m, player at 0.450:
 
-            Track length = 4000 m
-            Player = 0.45
-            Other car = 0.452
+            car at 0.451  >>> {"offset_ratio": 0.5}   # 0.001 * 4000 = 4 m, 4 / 8
+            car at 0.449  >>> {"offset_ratio": -0.5}  # 4 m behind
+            car at 0.455  >>> {"offset_ratio": 1.0}   # 20 m, limited to 8 m
+            no other cars >>> None
+            ```
+        Args:
+            ctx: Radar telemetry of the current snapshot.
 
-            delta_pct = 0.002
-            offset_m = 0.002 * 4000 = 8 m
-
-            clamped = 8 m
-            offset_ratio = 8 / 8 = 1.0
-
-        Result:
-
-            {"offset_ratio": 1.0}
+        Returns:
+            The offset_ratio from -1.0 to 1.0, positive when the car is ahead,
+                negative when it is behind. None without a car on the
+                player's side of the pit wall.
         """
         # The cars on the other side of the pit wall are never beside the
         # player, even with a close lap distance.
