@@ -257,17 +257,3 @@ def test_failed_fetch_returns_no_track_and_is_not_cached(
     # After a restart the track is requested again, not taken from the cache.
     TrackMapService(mock_values).get_snapshot()
     assert fake_fetch.calls == [123, 123]
-
-
-def test_missing_track_id_skips_fetch(mock_values, mock_values_dict, fake_fetch):
-    mock_values_dict["WeekendInfo"]["TrackID"] = None
-    service = TrackMapService(mock_values)
-
-    snapshot = service.get_snapshot()
-
-    assert snapshot["track"] is None
-    assert fake_fetch.calls == []
-
-    # The real track id arriving later is still loaded.
-    mock_values_dict["WeekendInfo"]["TrackID"] = 123
-    assert service.get_snapshot()["track"]["id"] == 123

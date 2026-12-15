@@ -121,10 +121,10 @@ class TrackMapService(BaseService):
             "is_session_changed": is_session_changed,
             "multiclass": ctx.multiclass,
             "cars": cars,
-            "track": self._get_track(weekend_info.get("TrackID")),
+            "track": self._get_track(weekend_info["TrackID"]),
         }
 
-    def _get_track(self, track_id: int | None) -> dict | None:
+    def _get_track(self, track_id: int) -> dict | None:
         """
         Return the geometry of the current track.
 
@@ -138,7 +138,6 @@ class TrackMapService(BaseService):
             _get_track(252)  >>> {"id": 252, "points": [...], "start_finish": {...}}
             _get_track(252)  >>> the same geometry, without the cache and the API
             _get_track(341)  >>> None    # another track, the API request failed
-            _get_track(None) >>> None
             ```
         Args:
             track_id: Track of the session (WeekendInfo.TrackID).
@@ -148,9 +147,6 @@ class TrackMapService(BaseService):
                 track (see TrackGeometry), None when the geometry is
                 unavailable.
         """
-        if track_id is None:
-            return None
-
         if track_id == self._current_track_id:
             return self._current_track
 
