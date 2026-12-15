@@ -93,21 +93,15 @@ class RadarService(BaseService):
             CLR_TWO_RIGHT,
             CLR_BOTH,
         )
-        left_data = None
-        right_data = None
+        if not (left_present or right_present):
+            return None, None
 
-        # Note: When both sides are present,
-        # _compute_side_offset is called twice.
-        # This is intentional because offset is
-        # ignored on the frontend when bothSides is true.
+        offset = self._compute_side_offset(ctx)
 
-        if left_present:
-            left_data = self._compute_side_offset(ctx)
-
-        if right_present:
-            right_data = self._compute_side_offset(ctx)
-
-        return left_data, right_data
+        return (
+            offset if left_present else None,
+            offset if right_present else None,
+        )
 
     def _compute_side_offset(self, ctx: RadarContext) -> dict | None:
         """
