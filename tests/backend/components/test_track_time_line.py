@@ -80,6 +80,31 @@ def test_time_at_does_not_bridge_wide_holes():
     assert time_line.time_at(segment_center(502)) is None
 
 
+@pytest.mark.parametrize(
+    "dist,expected",
+    [(0.9995, 99.95), (0.9998, 99.98), (0.0, 0.0), (0.0002, 0.02), (0.0005, 0.05)],
+)
+def test_time_at_interpolates_across_the_start_finish_line(dist, expected):
+    assert filled_time_line().time_at(dist) == pytest.approx(expected)
+
+
+def test_time_at_bridges_empty_segments_across_the_start_finish_line():
+    time_line = make_time_line()
+    time_line.record(car(segment_center(998), 99.85))
+    time_line.record(car(segment_center(1), 0.15))
+
+    assert time_line.time_at(segment_center(999)) == pytest.approx(99.95)
+    assert time_line.time_at(segment_center(0)) == pytest.approx(0.05)
+
+
+def test_time_at_does_not_bridge_wide_holes_across_the_start_finish_line():
+    time_line = make_time_line()
+    time_line.record(car(segment_center(997), 99.75))
+    time_line.record(car(segment_center(3), 0.35))
+
+    assert time_line.time_at(segment_center(0)) is None
+
+
 @pytest.mark.parametrize("dist", [-1, 1.0])
 def test_time_at_invalid_distance_returns_none(dist):
     assert filled_time_line().time_at(dist) is None
@@ -144,6 +169,10 @@ def test_record_without_time_line_lap_time_is_ignored(est_lap_time):
         # Across the start/finish line.
         (0.98, 0.02, 4.0),
         (0.02, 0.98, -4.0),
+        # A car right on the line.
+        (0.9998, 0.02, 2.02),
+        (0.0002, 0.98, -2.02),
+        (0.9998, 0.0002, 0.04),
     ],
 )
 def test_time_between_reads_the_time_line(reference_dist, target_dist, expected):

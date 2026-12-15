@@ -41,9 +41,10 @@ class TrackTimeLineComponent:
        either: the cars of the time line's class cover the whole track.
 
     4. A point between segment centers is interpolated from the nearest
-       filled segments on both sides (MAX_INTERPOLATION_SPAN). Where the
-       time line has no data yet (the first lap) it returns None and the
-       caller uses a fallback.
+       filled segments on both sides (MAX_INTERPOLATION_SPAN). The lap is
+       a ring: across the S/F line the last segment is next to the first
+       one. Where the time line has no data yet (the first lap) it returns
+       None and the caller uses a fallback.
 
     The time line only grows with the lap distance, so the time gaps it
     gives are always ordered like the cars on the track, for cars of any
@@ -178,7 +179,7 @@ class TrackTimeLineComponent:
 
         A segment's value belongs to its center. The point is interpolated
         linearly between the nearest filled segments on both sides, at most
-        MAX_INTERPOLATION_SPAN segments apart.
+        MAX_INTERPOLATION_SPAN segments apart, also across the S/F line.
 
         Example:
 
@@ -191,6 +192,12 @@ class TrackTimeLineComponent:
 
             Segments 498 and 499 filled, nothing after them:
             time_at(0.5015) -> None     # data on one side only
+
+            Across the S/F line, time line lap 100.0 s:
+            Segment 999 (center 0.9995) = 99.95 s
+            Segment 0   (center 0.0005) = 0.05 s, one lap later 100.05 s
+
+            time_at(0.9998) -> 99.98    # between 99.95 and 100.05
 
         Args:
             lap_dist_pct: Point of the track (CarIdxLapDistPct).
@@ -273,18 +280,25 @@ class TrackTimeLineComponent:
         """
         Return the nearest filled segment from `start` in the `step`
         direction (-1 back, +1 forward), within MAX_INTERPOLATION_SPAN.
+
+        The search goes on across the S/F line and the number is not wrapped:
+        with 1000 segments, -1 is segment 999 of the previous lap and 1000 is
+        segment 0 of the next lap.
         """
         for i in range(MAX_INTERPOLATION_SPAN + 1):
             segment = start + i * step
 
-            if not 0 <= segment < self._segments:
-                return None
-
-            if self._sample_counts[segment]:
+            if self._sample_counts[segment % self._segments]:
                 return segment
 
         return None
 
     def _segment_time(self, segment: int) -> float:
-        """Return the average rescaled time of a filled segment."""
-        return self._time_sums[segment] / self._sample_counts[segment]
+        """
+        Return the average rescaled time of a filled segment, shifted by a lap
+        for a segment across the S/F line (see _nearest_filled).
+        """
+        lap, index = divmod(segment, self._segments)
+        average = self._time_sums[index] / self._sample_counts[index]
+
+        return average + lap * self._est_lap_time
