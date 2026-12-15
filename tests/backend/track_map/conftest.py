@@ -3,10 +3,10 @@ from types import SimpleNamespace
 
 from backend.components.driver import DriverComponent
 from backend.services.track_map import service as track_map_service
+from backend.services.track_map.context import TrackMapContext
 from backend.services.track_map.service import (
     TrackMapCarBuilder,
     TrackMapService,
-    TrackMapContext,
 )
 
 

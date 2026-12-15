@@ -1,5 +1,4 @@
 from typing import Any
-from dataclasses import dataclass, field
 
 from backend.components.car_class import CarClassComponent
 from backend.components.driver import DriverComponent
@@ -8,31 +7,14 @@ from backend.components.session import SessionComponent
 from backend.services.base import (
     BaseService,
     BaseCarBuilder,
-    SessionStateContext,
 )
+from backend.services.track_map.context import TrackMapContext
 from backend.services.track_map.track_api import fetch_track_geometry
 from backend.services.track_map.track_cache import (
     TRACK_CACHE_FILENAME,
     TrackGeometryCache,
 )
 from backend.utils.paths import get_user_data_path
-
-
-@dataclass
-class TrackMapContext(SessionStateContext):
-    """
-    Context container for track-map related data.
-
-    Attributes:
-        player_idx (int):
-            Car index of the player.
-        lap_deltas (dict[int, int]):
-            Whole laps each car is ahead (positive) or behind (negative) of
-            the player, keyed by car index (see LapRelationComponent).
-    """
-
-    player_idx: int
-    lap_deltas: dict[int, int] = field(default_factory=dict)
 
 
 class TrackMapCarBuilder(BaseCarBuilder):
@@ -72,34 +54,6 @@ class TrackMapService(BaseService):
         )
 
         super().__init__(irsdk_service, TrackMapCarBuilder())
-
-    def _get_track(self, track_id: int | None) -> dict | None:
-        """
-        Returns the geometry of the current track. On a track change it
-        is taken from the persistent cache, or fetched from the API
-        (and cached) on a cache miss.
-        """
-        if track_id is None:
-            return None
-
-        if track_id == self._current_track_id:
-            return self._current_track
-
-        self._current_track_id = track_id
-
-        geometry = self._track_cache.get(track_id)
-        if geometry is None:
-            geometry = fetch_track_geometry(track_id)
-
-            if geometry is not None:
-                self._track_cache.put(track_id, geometry)
-
-        if geometry is None:
-            self._current_track = None
-        else:
-            self._current_track = {"id": track_id, **geometry}
-
-        return self._current_track
 
     def _build_context(self) -> TrackMapContext | None:
         """
@@ -169,3 +123,49 @@ class TrackMapService(BaseService):
             "cars": cars,
             "track": self._get_track(weekend_info.get("TrackID")),
         }
+
+    def _get_track(self, track_id: int | None) -> dict | None:
+        """
+        Return the geometry of the current track.
+
+        The geometry is looked up once per track: in the persistent cache
+        first, then in the Track Map API, whose answer is saved to the cache.
+        The result is kept until the track changes, also when the API has no
+        geometry, so a failed request is not repeated on every snapshot.
+
+        Examples:
+            ```
+            _get_track(252)  >>> {"id": 252, "points": [...], "start_finish": {...}}
+            _get_track(252)  >>> the same geometry, without the cache and the API
+            _get_track(341)  >>> None    # another track, the API request failed
+            _get_track(None) >>> None
+            ```
+        Args:
+            track_id: Track of the session (WeekendInfo.TrackID).
+
+        Returns:
+            The track id with the points and the start/finish line of the
+                track (see TrackGeometry), None when the geometry is
+                unavailable.
+        """
+        if track_id is None:
+            return None
+
+        if track_id == self._current_track_id:
+            return self._current_track
+
+        self._current_track_id = track_id
+
+        geometry = self._track_cache.get(track_id)
+        if geometry is None:
+            geometry = fetch_track_geometry(track_id)
+
+            if geometry is not None:
+                self._track_cache.put(track_id, geometry)
+
+        if geometry is None:
+            self._current_track = None
+        else:
+            self._current_track = {"id": track_id, **geometry}
+
+        return self._current_track
