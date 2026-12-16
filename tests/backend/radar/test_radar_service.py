@@ -1,13 +1,7 @@
 import pytest
+from irsdk import CarLeftRight
 
 from backend.services.radar.service import RadarService
-from backend.services.radar.constants import (
-    CLR_LEFT,
-    CLR_RIGHT,
-    CLR_BOTH,
-    CLR_TWO_LEFT,
-    CLR_TWO_RIGHT,
-)
 
 
 # --- Snapshot tests ---
@@ -28,9 +22,9 @@ def test_snapshot_default(mock_service, mock_ctx):
 @pytest.mark.parametrize(
     "clr",
     [
-        CLR_LEFT,
-        CLR_BOTH,
-        CLR_TWO_LEFT,
+        CarLeftRight.car_left,
+        CarLeftRight.car_left_right,
+        CarLeftRight.two_cars_left,
     ],
 )
 def test_snapshot_contains_left_alert(
@@ -49,9 +43,9 @@ def test_snapshot_contains_left_alert(
 @pytest.mark.parametrize(
     "clr",
     [
-        CLR_RIGHT,
-        CLR_BOTH,
-        CLR_TWO_RIGHT,
+        CarLeftRight.car_right,
+        CarLeftRight.car_left_right,
+        CarLeftRight.two_cars_right,
     ],
 )
 def test_snapshot_contains_right_alert(
@@ -70,11 +64,11 @@ def test_snapshot_contains_right_alert(
 @pytest.mark.parametrize(
     "clr",
     [
-        CLR_LEFT,
-        CLR_RIGHT,
-        CLR_BOTH,
-        CLR_TWO_LEFT,
-        CLR_TWO_RIGHT,
+        CarLeftRight.car_left,
+        CarLeftRight.car_right,
+        CarLeftRight.car_left_right,
+        CarLeftRight.two_cars_left,
+        CarLeftRight.two_cars_right,
     ],
 )
 def test_snapshot_suppresses_front_and_back_when_side_car_present(

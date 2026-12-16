@@ -5,14 +5,9 @@ from backend.components.lap_distance import LapDistanceComponent
 from backend.components.proximity import ProximityComponent
 from backend.services.base import BaseService
 from backend.services.radar.context import RadarContext
-from backend.services.radar.constants import (
-    SIDE_WINDOW_M,
-    CLR_LEFT,
-    CLR_TWO_LEFT,
-    CLR_BOTH,
-    CLR_RIGHT,
-    CLR_TWO_RIGHT,
-)
+
+# Maximum longitudinal side offset represented by the radar indicator.
+SIDE_WINDOW_M = 8.0
 
 
 class RadarService(BaseService):
@@ -90,11 +85,10 @@ class RadarService(BaseService):
             ```
             The closest car is 4 m ahead:
 
-            CarLeftRight = CLR_LEFT   >>> ({"offset_ratio": 0.5}, None)
-            CarLeftRight = CLR_RIGHT  >>> (None, {"offset_ratio": 0.5})
-            CarLeftRight = CLR_BOTH   >>> ({"offset_ratio": 0.5}, {"offset_ratio": 0.5})
-
-            No car beside the player  >>> (None, None)
+            CarLeftRight.car_left       >>> ({"offset_ratio": 0.5}, None)
+            CarLeftRight.car_right      >>> (None, {"offset_ratio": 0.5})
+            CarLeftRight.car_left_right >>> ({"offset_ratio": 0.5}, {"offset_ratio": 0.5})
+            CarLeftRight.clear          >>> (None, None)    # no car beside
             ```
         Args:
             ctx: Radar telemetry of the current snapshot.
@@ -103,16 +97,9 @@ class RadarService(BaseService):
             The left and the right indicator data, None for a side without
                 a car.
         """
-        left_present = ctx.car_left_right in (
-            CLR_LEFT,
-            CLR_TWO_LEFT,
-            CLR_BOTH,
-        )
-        right_present = ctx.car_left_right in (
-            CLR_RIGHT,
-            CLR_TWO_RIGHT,
-            CLR_BOTH,
-        )
+        left_present = ProximityComponent.is_car_left(ctx.car_left_right)
+        right_present = ProximityComponent.is_car_right(ctx.car_left_right)
+
         if not (left_present or right_present):
             return None, None
 

@@ -21,9 +21,8 @@ class RadarContext:
             Distance to the car behind in meters (CarDistBehind), a very
             large value (500000) without a car behind.
         car_left_right (int):
-            Indicator of cars on the left or right sides.
-            Used to determine side alerts
-            (e.g., CLR_LEFT, CLR_RIGHT, CLR_BOTH).
+            Sides of the player with cars (CarLeftRight), one of the
+            irsdk.CarLeftRight values.
         lap_dist_pct (list[float]):
             List of lap distance percentages for all cars in the session.
         track_length_m (float):

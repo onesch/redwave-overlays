@@ -1,3 +1,5 @@
+from irsdk import CarLeftRight
+
 # Distance in meters at which a car ahead or behind is a danger or warning.
 DANGER_M = 4.5
 WARNING_M = 6.5
@@ -7,10 +9,12 @@ MAX_SHOW_DIST = 15.0
 
 class ProximityComponent:
     """
-    Proximity of a car ahead or behind: whether it is close enough to show
-    and how dangerous it is.
+    Proximity of the cars around the player: whether a car ahead or behind
+    is close enough to show and how dangerous it is, and whether there is
+    a car on the left or on the right.
 
-    Takes the distances iRacing sends in CarDistAhead and CarDistBehind.
+    Takes the distances iRacing sends in CarDistAhead and CarDistBehind and
+    the sides it sends in CarLeftRight.
     """
 
     @staticmethod
@@ -62,3 +66,53 @@ class ProximityComponent:
             return "warning"
 
         return "clear"
+
+    @staticmethod
+    def is_car_left(car_left_right: int) -> bool:
+        """
+        Return True when there is a car on the left of the player.
+
+        Examples:
+            ```
+            is_car_left(CarLeftRight.car_left)       >>> True
+            is_car_left(CarLeftRight.two_cars_left)  >>> True
+            is_car_left(CarLeftRight.car_left_right) >>> True     # on both sides
+            is_car_left(CarLeftRight.car_right)      >>> False
+            is_car_left(CarLeftRight.clear)          >>> False    # no cars around
+            ```
+        Args:
+            car_left_right: Sides of the player with cars (CarLeftRight).
+
+        Returns:
+            True for one or two cars on the left, also with cars on both sides.
+        """
+        return car_left_right in (
+            CarLeftRight.car_left,
+            CarLeftRight.two_cars_left,
+            CarLeftRight.car_left_right,
+        )
+
+    @staticmethod
+    def is_car_right(car_left_right: int) -> bool:
+        """
+        Return True when there is a car on the right of the player.
+
+        Examples:
+            ```
+            is_car_right(CarLeftRight.car_right)      >>> True
+            is_car_right(CarLeftRight.two_cars_right) >>> True
+            is_car_right(CarLeftRight.car_left_right) >>> True     # on both sides
+            is_car_right(CarLeftRight.car_left)       >>> False
+            is_car_right(CarLeftRight.clear)          >>> False    # no cars around
+            ```
+        Args:
+            car_left_right: Sides of the player with cars (CarLeftRight).
+
+        Returns:
+            True for one or two cars on the right, also with cars on both sides.
+        """
+        return car_left_right in (
+            CarLeftRight.car_right,
+            CarLeftRight.two_cars_right,
+            CarLeftRight.car_left_right,
+        )
