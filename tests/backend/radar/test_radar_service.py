@@ -2,6 +2,7 @@ import pytest
 from irsdk import CarLeftRight
 
 from backend.services.radar.service import RadarService
+from car_factory import make_car, make_cars, make_driver, make_pace_car
 
 
 # --- Snapshot tests ---
@@ -119,9 +120,10 @@ def test_build_context(mock_service):
     assert ctx.dist_ahead == pytest.approx(5.0)
     assert ctx.dist_behind == pytest.approx(6.0)
     assert ctx.car_left_right == 0
-    assert ctx.drivers == {0: {"CarIdx": 0, "CarIsPaceCar": 0}, 1: {"CarIdx": 1, "CarIsPaceCar": 0}}
-    assert ctx.lap_dist_pct == [0.50, 0.51]
-    assert ctx.is_pitroad == [False, False]
+    assert ctx.cars == make_cars(
+        make_car(0, lap_dist_pct=0.50, est_time=50.0),
+        make_car(1, lap_dist_pct=0.51, est_time=51.0),
+    )
     assert ctx.player_idx == 0
     assert ctx.track_length_m == pytest.approx(3992.7)
 
@@ -133,21 +135,27 @@ def test_build_context_leaves_out_the_pace_car(irsdk_mock_factory):
                 "WeekendInfo": {"TrackLength": "3.9927 km"},
                 "CarLeftRight": 0,
                 "DriverInfo": {
-                    "Drivers": [
-                        {"CarIdx": 0, "CarIsPaceCar": 0},
-                        {"CarIdx": 1, "CarIsPaceCar": 0},
-                        {"CarIdx": 2, "UserName": "Pace Car", "CarIsPaceCar": 1},
-                    ],
+                    "Drivers": [make_driver(0), make_driver(1), make_pace_car(2)],
                 },
+                "CarIdxLapDistPct": [0.50, 0.51, 0.10],
+                "CarIdxEstTime": [50.0, 51.0, 10.0],
+                "CarIdxOnPitRoad": [False, False, True],
                 "PlayerCarIdx": 0,
             }
         )
     )
 
-    assert list(service._build_context().drivers) == [0, 1]
+    assert list(service._build_context().cars) == [0, 1]
 
 
 # --- _compute_side_offset tests ---
+
+
+def cars_at(*dists):
+    """Cars on the track at the given lap distances, car 0 first."""
+    return make_cars(
+        *(make_car(idx, lap_dist_pct=dist) for idx, dist in enumerate(dists))
+    )
 
 
 def test_compute_side_offset_ahead(mock_service, mock_ctx):
@@ -155,7 +163,7 @@ def test_compute_side_offset_ahead(mock_service, mock_ctx):
     # 0.02 * 4000 = 80 m, which is clamped to SIDE_WINDOW_M (8 m).
     # 8 / 8 = 1.0.
     ctx = mock_ctx(
-        lap_dist_pct=[0.50, 0.52],
+        cars=cars_at(0.50, 0.52),
         player_idx=0,
         track_length_m=4000.0,
     )
@@ -171,7 +179,7 @@ def test_compute_side_offset_behind(mock_service, mock_ctx):
     # -0.02 * 4000 = -80 m, which is clamped to -SIDE_WINDOW_M (-8 m).
     # -8 / 8 = -1.0.
     ctx = mock_ctx(
-        lap_dist_pct=[0.50, 0.48],
+        cars=cars_at(0.50, 0.48),
         player_idx=0,
         track_length_m=4000.0,
     )
@@ -187,7 +195,7 @@ def test_compute_side_offset_within_window(mock_service, mock_ctx):
     # 0.001 * 4000 = 4 m.
     # 4 / 8 = 0.5.
     ctx = mock_ctx(
-        lap_dist_pct=[0.50, 0.501],
+        cars=cars_at(0.50, 0.501),
         player_idx=0,
         track_length_m=4000.0,
     )
@@ -207,12 +215,12 @@ def test_compute_side_offset_depends_on_track_length(
     # 0.001 * 4000 = 4 m -> 4 / 8 = 0.5
     # 0.001 * 6000 = 6 m -> 6 / 8 = 0.75
     ctx_short = mock_ctx(
-        lap_dist_pct=[0.50, 0.501],
+        cars=cars_at(0.50, 0.501),
         player_idx=0,
         track_length_m=4000.0,
     )
     ctx_long = mock_ctx(
-        lap_dist_pct=[0.50, 0.501],
+        cars=cars_at(0.50, 0.501),
         player_idx=0,
         track_length_m=6000.0,
     )
@@ -236,12 +244,12 @@ def test_compute_side_offset_clamps_to_window(
     # 0.02 * 4000 = 80 m -> 8 / 8 = 1.0
     # 0.02 * 6000 = 120 m -> 8 / 8 = 1.0
     ctx_short = mock_ctx(
-        lap_dist_pct=[0.50, 0.52],
+        cars=cars_at(0.50, 0.52),
         player_idx=0,
         track_length_m=4000.0,
     )
     ctx_long = mock_ctx(
-        lap_dist_pct=[0.50, 0.52],
+        cars=cars_at(0.50, 0.52),
         player_idx=0,
         track_length_m=6000.0,
     )
@@ -256,12 +264,14 @@ def test_compute_side_offset_clamps_to_window(
 
 
 def test_compute_side_offset_reads_the_cars_by_car_index(mock_service, mock_ctx):
-    # Car index 1 at 0.5005 is closer, but has no driver (the pace car, a car
-    # that has left): car 2 at 0.501 is the side car.
+    # Car index 1 has no driver (the pace car, a car that has left): car 2 is
+    # the side car.
     # 0.001 * 4000 = 4 m -> 4 / 8 = 0.5
     ctx = mock_ctx(
-        drivers=[{"CarIdx": 0, "CarIsPaceCar": 0}, {"CarIdx": 2, "CarIsPaceCar": 0}],
-        lap_dist_pct=[0.50, 0.5005, 0.501],
+        cars=make_cars(
+            make_car(0, lap_dist_pct=0.50),
+            make_car(2, lap_dist_pct=0.501),
+        ),
         player_idx=0,
         track_length_m=4000.0,
     )
@@ -286,8 +296,11 @@ def test_compute_side_offset_skips_cars_behind_the_pit_wall(
     # Car 1 at 0.5005 is closer, but on the other side of the pit wall.
     # Car 2 at 0.501: 0.001 * 4000 = 4 m -> 4 / 8 = 0.5
     ctx = mock_ctx(
-        lap_dist_pct=[0.50, 0.5005, 0.501],
-        is_pitroad=is_pitroad,
+        cars=make_cars(
+            make_car(0, lap_dist_pct=0.50, is_in_pitroad=is_pitroad[0]),
+            make_car(1, lap_dist_pct=0.5005, is_in_pitroad=is_pitroad[1]),
+            make_car(2, lap_dist_pct=0.501, is_in_pitroad=is_pitroad[2]),
+        ),
         player_idx=0,
         track_length_m=4000.0,
     )
@@ -298,10 +311,8 @@ def test_compute_side_offset_skips_cars_behind_the_pit_wall(
 
 
 def test_compute_side_offset_without_a_side_car(mock_service, mock_ctx):
-    # Car index 1 has no driver.
     ctx = mock_ctx(
-        drivers=[{"CarIdx": 0, "CarIsPaceCar": 0}],
-        lap_dist_pct=[0.50, 0.501],
+        cars=cars_at(0.50),
         player_idx=0,
         track_length_m=4000.0,
     )

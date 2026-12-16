@@ -1,14 +1,12 @@
 import pytest
 from typing import Callable
 
-from backend.components.driver import DriverComponent
+from backend.components.car import CarComponent
 from backend.components.position import PositionComponent
 from backend.services.leaderboard.neighbors import NeighborsService
 from backend.services.leaderboard.context import LeaderboardContext
-from backend.services.leaderboard.service import (
-    CarDataBuilder,
-    LeaderboardService,
-)
+from backend.services.leaderboard.service import LeaderboardService
+from car_factory import make_driver
 
 
 @pytest.fixture
@@ -21,21 +19,12 @@ def mock_service(mock_values: Callable) -> LeaderboardService:
 
 
 @pytest.fixture
-def mock_builder() -> CarDataBuilder:
+def mock_neighbors() -> NeighborsService:
     """
-    Returns the CarDataBuilder.
-    """
-
-    return CarDataBuilder()
-
-
-@pytest.fixture
-def mock_neighbors(mock_builder: CarDataBuilder) -> NeighborsService:
-    """
-    Returns the NeighborsService initialized with mock_builder.
+    Returns the NeighborsService.
     """
 
-    return NeighborsService(mock_builder)
+    return NeighborsService()
 
 
 @pytest.fixture
@@ -47,7 +36,12 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
     values = mock_values()
 
     defaults = {
-        "drivers": values.get_value("DriverInfo")["Drivers"],
+        "cars": CarComponent.race_cars(
+            drivers=values.get_value("DriverInfo")["Drivers"],
+            lap_dist_pct=values.get_value("CarIdxLapDistPct"),
+            est_times=values.get_value("CarIdxEstTime"),
+            is_pitroad=values.get_value("CarIdxOnPitRoad"),
+        ),
         "positions": values.get_value("CarIdxPosition"),
         "class_positions": values.get_value(
             "CarIdxClassPosition"
@@ -64,7 +58,6 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
         "lap_dist_pct": values.get_value("CarIdxLapDistPct"),
         "is_pitroad": values.get_value("CarIdxOnPitRoad"),
         "multiclass": False,
-        "est_times": values.get_value("CarIdxEstTime"),
         "irating_deltas": {},
         "starting_positions": {0: 2, 1: 3, 2: 1},
         "starting_class_positions": {0: 2, 1: 3, 2: 1},
@@ -74,8 +67,6 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
 
     def _make_ctx(**overrides):
         data = {**defaults, **overrides}
-        # Keyed by car index like LeaderboardService._build_context() does.
-        data["drivers"] = DriverComponent.race_drivers(data["drivers"])
         starting_positions = data.pop("starting_positions")
         starting_class_positions = data.pop("starting_class_positions")
         # Chosen like LeaderboardService._build_context() does.
@@ -86,16 +77,6 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
         else:
             places = PositionComponent.places(data["positions"], starting_positions)
         data.setdefault("places", places)
-        # Built from the context arrays like
-        # LeaderboardService._build_context() does.
-        data.setdefault(
-            "car_track_data",
-            LeaderboardService._build_car_track_data(
-                drivers=data["drivers"],
-                lap_dist_pct=data["lap_dist_pct"],
-                est_times=data["est_times"],
-            ),
-        )
         return LeaderboardContext(**data)
 
     return _make_ctx
@@ -110,42 +91,30 @@ def mock_values(irsdk_mock_factory):
 
     def _factory(is_multiclass: bool = False) -> dict:
         drivers = [
-            {
-                "CarIdx": 0,
-                "CarIsPaceCar": 0,
-                "UserID": 101,
-                "UserName": "Driver1",
-                "IRating": 2000,
-                "LicString": "A 4.99",
-                "CarNumber": "12",
-                "CarClassColor": 16711680,
-                "CarClassID": 1,
-                "CarClassEstLapTime": 80.0,
-            },
-            {
-                "CarIdx": 1,
-                "CarIsPaceCar": 0,
-                "UserID": 102,
-                "UserName": "Driver2",
-                "IRating": 1800,
-                "LicString": "B 3.12",
-                "CarNumber": "8",
-                "CarClassColor": 16711680,
-                "CarClassID": 1,
-                "CarClassEstLapTime": 80.0,
-            },
-            {
-                "CarIdx": 2,
-                "CarIsPaceCar": 0,
-                "UserID": 103,
-                "UserName": "Driver3",
-                "IRating": 1700,
-                "LicString": "C 2.50",
-                "CarNumber": "99",
-                "CarClassColor": 16711680,
-                "CarClassID": 1,
-                "CarClassEstLapTime": 80.0,
-            },
+            make_driver(
+                0,
+                UserName="Driver1",
+                IRating=2000,
+                LicString="A 4.99",
+                CarNumber="12",
+                CarClassEstLapTime=80.0,
+            ),
+            make_driver(
+                1,
+                UserName="Driver2",
+                IRating=1800,
+                LicString="B 3.12",
+                CarNumber="8",
+                CarClassEstLapTime=80.0,
+            ),
+            make_driver(
+                2,
+                UserName="Driver3",
+                IRating=1700,
+                LicString="C 2.50",
+                CarNumber="99",
+                CarClassEstLapTime=80.0,
+            ),
         ]
 
         values = {

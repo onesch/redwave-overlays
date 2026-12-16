@@ -2,6 +2,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any
 
+from backend.components.car import CarContext
+
 
 @dataclass
 class SessionStateContext:
@@ -9,51 +11,17 @@ class SessionStateContext:
     Container with session-related telemetry data.
 
     Attributes:
-        drivers (dict[int, dict]):
-            Race drivers keyed by car index, without the pace car
-            (see DriverComponent.race_drivers).
-        positions (list[int]):
-            Overall race positions by car index.
-        class_positions (list[int]):
-            Class positions by car index.
-        lap_dist_pct (list[float]):
-            Lap distance percentage for each car.
-        is_pitroad (list[bool]):
-            Whether the car is currently on pit road.
+        cars (dict[int, CarContext]):
+            Race cars keyed by car index, without the pace car
+            (see CarComponent.race_cars).
         multiclass (bool):
             Whether the session contains multiple car classes.
 
     Used by BaseService implementations to pass pre-fetched,
-    consistent data into snapshot builders.
+    consistent data into the snapshot.
     """
-    drivers: dict[int, dict]
-    positions: list[int]
-    class_positions: list[int]
-    lap_dist_pct: list[float]
-    is_pitroad: list[bool]
+    cars: dict[int, CarContext]
     multiclass: bool
-
-
-class BaseCarBuilder:
-    """
-    Base builder responsible for constructing per-car data
-    from a SessionStateContext.
-
-    Intended to be subclassed by services that require
-    additional car-specific fields.
-    """
-    def build(self, idx: int, ctx: SessionStateContext) -> dict:
-        """
-        Build a base representation of a car.
-        """
-        driver = ctx.drivers[idx]
-
-        return {
-            "car_idx": idx,
-            "car_number": driver["CarNumber"],
-            "lap_dist_pct": ctx.lap_dist_pct[idx],
-            "is_in_pitroad": ctx.is_pitroad[idx],
-        }
 
 
 class BaseService(ABC):
@@ -68,9 +36,8 @@ class BaseService(ABC):
     A service must implement _build_context and _build_snapshot, otherwise
     it cannot be created.
     """
-    def __init__(self, irsdk_service, builder: BaseCarBuilder | None):
+    def __init__(self, irsdk_service):
         self.irsdk = irsdk_service
-        self.builder = builder
 
     def get_snapshot(self) -> dict[str, Any]:
         """

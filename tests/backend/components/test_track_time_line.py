@@ -1,11 +1,12 @@
 import pytest
 
-from backend.components.car_track import CarTrackContext
+from backend.components.car import CarContext
 from backend.components.track_time_line import (
     MAX_INTERPOLATION_SPAN,
     SEGMENTS_PER_LAP,
     TrackTimeLineComponent,
 )
+from car_factory import make_car
 
 LAP_TIME = 100.0
 
@@ -14,12 +15,11 @@ def segment_center(segment: int) -> float:
     return (segment + 0.5) / SEGMENTS_PER_LAP
 
 
-def car(lap_dist_pct, est_time, est_lap_time=LAP_TIME) -> CarTrackContext:
-    return CarTrackContext(
+def car(lap_dist_pct, est_time, est_lap_time=LAP_TIME) -> CarContext:
+    return make_car(
         lap_dist_pct=lap_dist_pct,
         est_time=est_time,
         est_lap_time=est_lap_time,
-        class_id=1,
     )
 
 

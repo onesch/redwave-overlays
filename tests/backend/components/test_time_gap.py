@@ -1,7 +1,8 @@
 import pytest
 
-from backend.components.car_track import CarTrackContext
+from backend.components.car import CarContext
 from backend.components.time_gap import TimeGapComponent
+from car_factory import make_car
 
 
 @pytest.fixture
@@ -9,7 +10,7 @@ def time_gap() -> TimeGapComponent:
     return TimeGapComponent()
 
 
-def make_cars(**overrides) -> tuple[CarTrackContext, CarTrackContext]:
+def make_pair(**overrides) -> tuple[CarContext, CarContext]:
     """The reference and the target car; by default of one class and model."""
     values = {
         "reference_dist": 0.2,
@@ -23,13 +24,15 @@ def make_cars(**overrides) -> tuple[CarTrackContext, CarTrackContext]:
     }
     values.update(overrides)
 
-    reference = CarTrackContext(
+    reference = make_car(
+        idx=0,
         lap_dist_pct=values["reference_dist"],
         est_time=values["reference_est_time"],
         est_lap_time=values["reference_est_lap_time"],
         class_id=values["reference_class"],
     )
-    target = CarTrackContext(
+    target = make_car(
+        idx=1,
         lap_dist_pct=values["target_dist"],
         est_time=values["target_est_time"],
         est_lap_time=values["target_est_lap_time"],
@@ -55,7 +58,7 @@ class FixedTimeLine:
 
 @pytest.mark.parametrize("target_class", [1, 2])
 def test_time_gap_prefers_the_time_line_for_every_car(time_gap, target_class):
-    reference, target = make_cars(target_class=target_class)
+    reference, target = make_pair(target_class=target_class)
     time_line = FixedTimeLine(0.25)
 
     assert time_gap.time_gap(reference, target, time_line) == pytest.approx(0.25)
@@ -80,7 +83,7 @@ def test_time_gap_falls_back_without_time_line_data(
     expected,
 ):
     # Same class: 40.0 - 16.0 = 24.0; another class: 0.3 lap * 80.0 = 24.0.
-    reference, target = make_cars(target_class=target_class)
+    reference, target = make_pair(target_class=target_class)
 
     assert time_gap.time_gap(reference, target, time_line) == pytest.approx(expected)
 
@@ -89,13 +92,13 @@ def test_time_gap_falls_back_without_time_line_data(
 
 
 def test_time_gap_same_class_uses_estimated_time(time_gap):
-    assert time_gap.time_gap(*make_cars()) == pytest.approx(24.0)
+    assert time_gap.time_gap(*make_pair()) == pytest.approx(24.0)
 
 
 def test_time_gap_same_class_rescales_another_car_model(time_gap):
     # GT3 at Le Mans: a car model with a 1% slower reference lap level with
     # the player. Its CarIdxEstTime is 1% larger; rescaled, the gap is 0.
-    reference, target = make_cars(
+    reference, target = make_pair(
         reference_est_time=115.0,
         target_est_time=116.15,
         reference_est_lap_time=230.0,
@@ -106,7 +109,7 @@ def test_time_gap_same_class_rescales_another_car_model(time_gap):
 
 
 def test_time_gap_same_class_without_target_lap_time_is_not_rescaled(time_gap):
-    reference, target = make_cars(target_est_lap_time=0)
+    reference, target = make_pair(target_est_lap_time=0)
 
     assert time_gap.time_gap(reference, target) == pytest.approx(24.0)
 
@@ -124,7 +127,7 @@ def test_time_gap_same_class_corrects_start_finish_wraparound(
     target_dist,
     expected,
 ):
-    reference, target = make_cars(
+    reference, target = make_pair(
         reference_dist=reference_dist,
         target_dist=target_dist,
         reference_est_time=reference_dist * 100,
@@ -138,7 +141,7 @@ def test_time_gap_same_class_corrects_start_finish_wraparound(
 
 def test_time_gap_same_class_without_lap_times_is_not_wrapped(time_gap):
     # The gap is still known, but cannot be rescaled or wrapped.
-    reference, target = make_cars(
+    reference, target = make_pair(
         reference_est_time=2.0,
         target_est_time=98.0,
         reference_est_lap_time=0.0,
@@ -162,7 +165,7 @@ def test_time_gap_same_class_without_estimated_time_returns_none(
     field,
     value,
 ):
-    assert time_gap.time_gap(*make_cars(**{field: value})) is None
+    assert time_gap.time_gap(*make_pair(**{field: value})) is None
 
 
 # --- time_gap: another class without the time line ---
@@ -181,7 +184,7 @@ def test_time_gap_other_class_uses_distance_at_reference_pace(
     target_dist,
     expected,
 ):
-    reference, target = make_cars(
+    reference, target = make_pair(
         reference_dist=0.5,
         target_dist=target_dist,
         reference_est_lap_time=115.25,
@@ -196,7 +199,7 @@ def test_time_gap_other_class_uses_distance_at_reference_pace(
 def test_time_gap_other_class_ignores_estimated_time(time_gap):
     # Formation lap snapshot: a car of another class level with the player
     # had a rescaled CarIdxEstTime gap of 0.32 s.
-    reference, target = make_cars(
+    reference, target = make_pair(
         reference_dist=0.06,
         target_dist=0.06,
         reference_est_time=6.9,
@@ -218,6 +221,6 @@ def test_time_gap_other_class_ignores_estimated_time(time_gap):
     ],
 )
 def test_time_gap_other_class_without_data_returns_none(time_gap, field, value):
-    reference, target = make_cars(**{field: value}, target_class=2)
+    reference, target = make_pair(**{field: value}, target_class=2)
 
     assert time_gap.time_gap(reference, target) is None

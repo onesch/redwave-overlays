@@ -1,6 +1,6 @@
 from typing import Any
 
-from backend.components.driver import DriverComponent
+from backend.components.car import CarComponent
 from backend.components.lap_distance import LapDistanceComponent
 from backend.components.proximity import ProximityComponent
 from backend.services.base import BaseService
@@ -13,9 +13,6 @@ SIDE_WINDOW_M = 8.0
 class RadarService(BaseService):
     """Business logic service working with radar data."""
 
-    def __init__(self, irsdk_service):
-        super().__init__(irsdk_service, builder=None)
-
     def _build_context(self) -> RadarContext:
         """
         Returns RadarContext with up-to-date radar telemetry.
@@ -26,12 +23,15 @@ class RadarService(BaseService):
 
         return RadarContext(
             player_idx=self.irsdk.get_value("PlayerCarIdx"),
-            drivers=DriverComponent.race_drivers(driver_info.get("Drivers", [])),
-            is_pitroad=self.irsdk.get_value("CarIdxOnPitRoad") or [],
+            cars=CarComponent.race_cars(
+                drivers=driver_info.get("Drivers", []),
+                lap_dist_pct=self.irsdk.get_value("CarIdxLapDistPct") or [],
+                est_times=self.irsdk.get_value("CarIdxEstTime") or [],
+                is_pitroad=self.irsdk.get_value("CarIdxOnPitRoad") or [],
+            ),
             dist_ahead=self.irsdk.get_value("CarDistAhead"),
             dist_behind=self.irsdk.get_value("CarDistBehind"),
             car_left_right=self.irsdk.get_value("CarLeftRight"),
-            lap_dist_pct=self.irsdk.get_value("CarIdxLapDistPct") or [],
             track_length_m=LapDistanceComponent.track_length_m(
                 weekend_info["TrackLength"]
             ),
@@ -138,16 +138,16 @@ class RadarService(BaseService):
         """
         # The cars on the other side of the pit wall are never beside the
         # player, even with a close lap distance.
-        player_on_pitroad = ctx.is_pitroad[ctx.player_idx]
+        player = ctx.cars[ctx.player_idx]
         side_dists = [
-            ctx.lap_dist_pct[idx]
-            for idx in ctx.drivers
-            if idx != ctx.player_idx
-            and ctx.is_pitroad[idx] == player_on_pitroad
+            car.lap_dist_pct
+            for car in ctx.cars.values()
+            if car.idx != player.idx
+            and car.is_in_pitroad == player.is_in_pitroad
         ]
 
         delta_pct = LapDistanceComponent.closest_gap(
-            ctx.lap_dist_pct[ctx.player_idx],
+            player.lap_dist_pct,
             side_dists,
         )
         if delta_pct is None:

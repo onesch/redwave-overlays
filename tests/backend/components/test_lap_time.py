@@ -1,6 +1,7 @@
 import pytest
 
 from backend.components.lap_time import LapTimeComponent
+from car_factory import make_car, make_cars
 
 
 @pytest.mark.parametrize(
@@ -28,16 +29,16 @@ def test_fastest_lap_returns_none_without_valid_values():
 
 def test_class_fastest_lap_takes_best_laps_of_the_class():
     best_lap_times = [82.0, 79.5, 90.0, 0]
-    drivers = {
-        0: {"CarClassID": 1},
-        1: {"CarClassID": 1},
-        2: {"CarClassID": 2},
-        3: {"CarClassID": 2},
-    }
+    cars = make_cars(
+        make_car(0, class_id=1),
+        make_car(1, class_id=1),
+        make_car(2, class_id=2),
+        make_car(3, class_id=2),
+    )
 
-    assert LapTimeComponent.class_fastest_lap(best_lap_times, drivers, 1) == pytest.approx(79.5)
-    assert LapTimeComponent.class_fastest_lap(best_lap_times, drivers, 2) == pytest.approx(90.0)
-    assert LapTimeComponent.class_fastest_lap(best_lap_times, drivers, 3) is None
+    assert LapTimeComponent.class_fastest_lap(best_lap_times, cars, 1) == pytest.approx(79.5)
+    assert LapTimeComponent.class_fastest_lap(best_lap_times, cars, 2) == pytest.approx(90.0)
+    assert LapTimeComponent.class_fastest_lap(best_lap_times, cars, 3) is None
 
 
 @pytest.mark.parametrize(

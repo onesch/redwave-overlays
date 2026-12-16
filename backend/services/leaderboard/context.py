@@ -1,6 +1,5 @@
 from dataclasses import dataclass, field
 
-from backend.components.car_track import CarTrackContext
 from backend.components.track_time_line import TrackTimeLineComponent
 from backend.services.base import SessionStateContext
 
@@ -13,22 +12,29 @@ class LeaderboardContext(SessionStateContext):
     Attributes:
         player_idx (int):
             Car index of the player, read once per snapshot.
+        positions (list[int]):
+            Overall race positions by car index.
+        class_positions (list[int]):
+            Class positions by car index.
+        lap_dist_pct (list[float]):
+            Lap distance by car index (CarIdxLapDistPct), for the lap
+            relations of all cars.
+        is_pitroad (list[bool]):
+            Pit road state by car index (CarIdxOnPitRoad), for the pit stops
+            of all cars.
         last_lap_times (list[float]):
             Last lap time of each driver in seconds.
         best_lap_times (list[float]):
             Best lap time of each driver in seconds.
         laps_started (list[int]):
             Number of laps started by each driver.
-        est_times (list[float]):
-            Estimated time in seconds from the S/F line to the cars current
-            position.
         radio_transmit_car_idx (int):
             Car index of the currently transmitting driver, or -1 when the
             radio is idle.
         session_fastest_lap (float | None):
             Cached fastest valid best lap across the whole session, None if
             no valid laps exist.
-        class_fastest_laps (dict[int | None, float | None]):
+        class_fastest_laps (dict[int, float | None]):
             Cached fastest valid best lap, keyed by CarClassID.
         irating_deltas (dict[int, int]):
             iRating change of each car if the race ended now, keyed by car
@@ -41,10 +47,6 @@ class LeaderboardContext(SessionStateContext):
             class place in a multiclass session, otherwise the overall
             place; the starting place until the car is classified, None
             for a car without a place (see PositionComponent.places).
-        car_track_data (dict[int, CarTrackContext]):
-            Track data of each car (lap distance, estimated time, reference
-            lap and class), keyed by car index. Cars missing from the
-            telemetry arrays are not included.
         lap_deltas (dict[int, int]):
             Whole laps each car is ahead (positive) or behind (negative) of
             the player, keyed by car index (see LapRelationComponent).
@@ -56,24 +58,26 @@ class LeaderboardContext(SessionStateContext):
             Pit label of each car with a pit stop ("IN L5", "OUT L6", "L6"),
             keyed by car index (see PitStopComponent).
 
-    Used by NeighborsService, CarDataBuilder and LeaderboardService to
-    construct and sort leaderboard telemetry data.
+    Used by NeighborsService to choose the cars around the player and by
+    LeaderboardService to build the leaderboard rows.
     """
 
     # Telemetry, read from irsdk when the context is created.
     player_idx: int
+    positions: list[int]
+    class_positions: list[int]
+    lap_dist_pct: list[float]
+    is_pitroad: list[bool]
     last_lap_times: list[float]
     best_lap_times: list[float]
     laps_started: list[int]
-    est_times: list[float]
     radio_transmit_car_idx: int
     # Set in LeaderboardService._build_context() after the context is created.
     session_fastest_lap: float | None = None
-    class_fastest_laps: dict[int | None, float | None] = field(default_factory=dict) 
+    class_fastest_laps: dict[int, float | None] = field(default_factory=dict)
     irating_deltas: dict[int, int] = field(default_factory=dict)
     sof: int = 0
     places: list[int | None] = field(default_factory=list)
-    car_track_data: dict[int, CarTrackContext] = field(default_factory=dict)
     lap_deltas: dict[int, int] = field(default_factory=dict)
     track_time_line: TrackTimeLineComponent = field(
         default_factory=TrackTimeLineComponent

@@ -1,10 +1,9 @@
 import pytest
 
-from backend.components.car_class import CarClassComponent
-from backend.components.car_track import CarTrackContext
 from backend.components.irating import CarIRatingContext
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import LeaderboardService
+from car_factory import make_car, make_cars, make_driver, make_pace_car
 
 
 def test_build_session_progress_formats_the_session_counters(mock_values, mock_ctx):
@@ -80,26 +79,6 @@ def test_leaderboard_no_drivers_returns_error(irsdk_mock_factory):
     assert result == {"status": "waiting"}
 
 
-def test_is_multiclass_returns_false_for_single_class(mock_ctx):
-    ctx = mock_ctx(
-        drivers=[
-            {"CarIdx": 0, "CarIsPaceCar": 0, "CarClassID": 1, "CarClassEstLapTime": 80.0},
-            {"CarIdx": 1, "CarIsPaceCar": 0, "CarClassID": 1, "CarClassEstLapTime": 80.0},
-        ]
-    )
-    assert CarClassComponent.is_multiclass(ctx.drivers) is False
-
-
-def test_is_multiclass_returns_true_for_multiple_classes(mock_ctx):
-    ctx = mock_ctx(
-        drivers=[
-            {"CarIdx": 0, "CarIsPaceCar": 0, "CarClassID": 1, "CarClassEstLapTime": 80.0},
-            {"CarIdx": 1, "CarIsPaceCar": 0, "CarClassID": 2, "CarClassEstLapTime": 90.0},
-        ]
-    )
-    assert CarClassComponent.is_multiclass(ctx.drivers) is True
-
-
 def _leaderboard_with_a_pit_stop(mock_values, **changes):
     """
     A leaderboard that has seen the mocked session and a pit stop of car 0
@@ -159,7 +138,7 @@ def test_build_context_success(mock_service):
 
     assert isinstance(ctx, LeaderboardContext)
 
-    assert len(ctx.drivers) == 3
+    assert list(ctx.cars) == [0, 1, 2]
     assert ctx.positions == [1, 2, 3]
     assert ctx.class_positions == [0, 1, 2]
     assert ctx.last_lap_times == [80.0, 81.5, 82.2]
@@ -215,67 +194,18 @@ def test_build_context_calculates_lap_deltas_from_player(mock_service):
     assert ctx.lap_deltas == {1: 0, 2: -1}
 
 
-def test_build_context_collects_car_track_data_once_per_snapshot(mock_service):
-    ctx = mock_service._build_context()
-
-    assert ctx.car_track_data == LeaderboardService._build_car_track_data(
-        drivers=ctx.drivers,
-        lap_dist_pct=ctx.lap_dist_pct,
-        est_times=ctx.est_times,
-    )
-    assert set(ctx.car_track_data) == set(ctx.drivers)
-
-
-def test_build_car_track_data_takes_values_by_car_index():
-    # Car index 1 has no driver: the telemetry of car 2 stays with car 2.
-    positions = LeaderboardService._build_car_track_data(
-        drivers={
-            0: {"CarClassID": 4074, "CarClassEstLapTime": 230.72},
-            2: {"CarClassID": 2523, "CarClassEstLapTime": 211.4},
-        },
-        lap_dist_pct=[0.5, -1, 0.62],
-        est_times=[115.36, 0, 130.79],
-    )
-
-    assert positions == {
-        0: CarTrackContext(0.5, 115.36, 230.72, 4074),
-        2: CarTrackContext(0.62, 130.79, 211.4, 2523),
-    }
-
-
-def test_build_context_matches_drivers_and_telemetry_by_car_index(
+def test_build_context_matches_cars_and_telemetry_by_car_index(
     irsdk_mock_factory,
 ):
     # Car index 1 has left and has no driver entry; the player has CarIdx 2,
-    # past the end of the two race drivers. The pace car is left out.
+    # past the end of the two race cars. The pace car is left out.
     irsdk = irsdk_mock_factory(
         {
             "DriverInfo": {
                 "Drivers": [
-                    {
-                        "CarIdx": 0,
-                        "CarIsPaceCar": 0,
-                        "UserName": "Driver1",
-                        "IRating": 2000,
-                        "CarClassID": 1,
-                        "CarClassEstLapTime": 80.0,
-                    },
-                    {
-                        "CarIdx": 2,
-                        "CarIsPaceCar": 0,
-                        "UserName": "Driver3",
-                        "IRating": 1700,
-                        "CarClassID": 2,
-                        "CarClassEstLapTime": 90.0,
-                    },
-                    {
-                        "CarIdx": 3,
-                        "UserName": "Pace Car",
-                        "CarIsPaceCar": 1,
-                        "IRating": 0,
-                        "CarClassID": 11,
-                        "CarClassEstLapTime": 70.0,
-                    },
+                    make_driver(0, IRating=2000, CarClassID=1),
+                    make_driver(2, IRating=1700, CarClassID=2),
+                    make_pace_car(3),
                 ],
             },
             "PlayerCarIdx": 2,
@@ -296,9 +226,9 @@ def test_build_context_matches_drivers_and_telemetry_by_car_index(
 
     ctx = LeaderboardService(irsdk)._build_context()
 
-    assert list(ctx.drivers) == [0, 2]
+    assert list(ctx.cars) == [0, 2]
     assert ctx.multiclass is True
-    assert ctx.car_track_data[2] == CarTrackContext(0.3, 27.0, 90.0, 2)
+    assert ctx.cars[2].lap_dist_pct == 0.3
     assert ctx.class_fastest_laps == {1: 79.5, 2: 89.0}
     # The player's class 2 has only the player.
     assert ctx.sof == 1700
@@ -321,9 +251,10 @@ def test_build_snapshot_uses_player_idx_from_context(mock_service, mock_ctx):
 
     snapshot = mock_service._build_snapshot(ctx)
 
-    assert snapshot["player"]["car_idx"] == 1
+    # Car 1 has the number 8.
+    assert snapshot["player"]["car_number"] == "8"
     neighbors = snapshot["neighbors"]["ahead"] + snapshot["neighbors"]["behind"]
-    assert 1 not in [car["car_idx"] for car in neighbors]
+    assert sorted(car["car_number"] for car in neighbors) == ["12", "99"]
 
 
 def test_get_snapshot_reads_player_car_idx_once(mock_values):
@@ -341,11 +272,11 @@ def test_get_snapshot_reads_player_car_idx_once(mock_values):
 
 def test_build_irating_cars_skip_drivers_without_irating():
     cars = LeaderboardService._build_irating_cars(
-        drivers={
+        cars=make_cars(
             # An AI driver: iRacing sends 0 for a driver without an iRating.
-            1: {"UserName": "AI", "IRating": 0, "CarClassID": 1},
-            2: {"UserName": "Driver", "IRating": 1800, "CarClassID": 1},
-        },
+            make_car(1, irating=0),
+            make_car(2, irating=1800),
+        ),
         places=[None, 1, 2],
     )
 
@@ -354,7 +285,7 @@ def test_build_irating_cars_skip_drivers_without_irating():
 
 def test_build_irating_cars_keep_cars_without_a_place():
     cars = LeaderboardService._build_irating_cars(
-        drivers={0: {"IRating": 2000, "CarClassID": 1}},
+        cars=make_cars(make_car(0, irating=2000)),
         places=[None],
     )
 
@@ -384,6 +315,132 @@ def test_calculate_sof_is_zero_without_cars(mock_ctx):
     assert LeaderboardService._calculate_sof([], mock_ctx()) == 0
 
 
+# --- _build_car_data ---
+
+
+def test_build_car_data_returns_the_leaderboard_row(mock_service, mock_ctx):
+    # A single-class session: no class color is shown.
+    assert mock_service._build_car_data(0, mock_ctx()) == {
+        "car_number": "12",
+        "is_in_pitroad": False,
+        "pos": 1,
+        "name": "Driver1",
+        "irating": 2000,
+        "irating_delta": None,
+        "license": "A 4.99",
+        "is_radio_transmitting": False,
+        "class_color": None,
+        "pit_label": None,
+        "last_lap_seconds": 80.0,
+        "best_lap_seconds": 11.1,
+        "session_fastest_lap_seconds": 11.1,
+        "class_fastest_lap_seconds": 11.1,
+    }
+
+
+def test_build_car_data_takes_the_place_from_context(mock_service, mock_ctx):
+    ctx = mock_ctx(places=[7, None, 1])
+
+    assert mock_service._build_car_data(0, ctx)["pos"] == 7
+    assert mock_service._build_car_data(1, ctx)["pos"] is None
+
+
+def test_build_car_data_sends_the_irating_delta_of_the_car(mock_service, mock_ctx):
+    # Keyed by car index: car 2 has no delta.
+    ctx = mock_ctx(irating_deltas={0: 60, 1: 2})
+
+    assert mock_service._build_car_data(0, ctx)["irating_delta"] == 60
+    assert mock_service._build_car_data(2, ctx)["irating_delta"] is None
+
+
+def test_build_car_data_sends_the_class_color_in_multiclass_sessions(
+    mock_service, mock_ctx
+):
+    ctx = mock_ctx(multiclass=True)
+
+    assert mock_service._build_car_data(0, ctx)["class_color"] == "#ff0000"
+
+
+def test_build_car_data_uses_the_fastest_laps_of_the_context(mock_service, mock_ctx):
+    ctx = mock_ctx(
+        cars=make_cars(make_car(0, class_id=2)),
+        session_fastest_lap=10.5,
+        class_fastest_laps={1: 10.5, 2: 12.5},
+    )
+
+    car = mock_service._build_car_data(0, ctx)
+
+    assert car["session_fastest_lap_seconds"] == 10.5
+    assert car["class_fastest_lap_seconds"] == 12.5
+
+
+def test_build_car_data_takes_pit_label_from_context(mock_service, mock_ctx):
+    ctx = mock_ctx(pit_labels={0: "OUT L6"})
+
+    assert mock_service._build_car_data(0, ctx)["pit_label"] == "OUT L6"
+    assert mock_service._build_car_data(1, ctx)["pit_label"] is None
+
+
+def test_build_car_data_matches_radio_by_car_idx(mock_service, mock_ctx):
+    ctx = mock_ctx(radio_transmit_car_idx=1)
+
+    assert mock_service._build_car_data(1, ctx)["is_radio_transmitting"] is True
+    assert mock_service._build_car_data(0, ctx)["is_radio_transmitting"] is False
+
+
+# --- _build_neighbors ---
+
+
+def test_build_neighbors_adds_absolute_rounded_time_gaps(mock_service, mock_ctx):
+    neighbors = [
+        {"idx": 1, "gap_pct": 0.12345, "gap_sec": 12.3456},
+        {"idx": 2, "gap_pct": -0.98765, "gap_sec": -98.765},
+        {"idx": 1, "gap_pct": 0.1, "gap_sec": None},
+    ]
+
+    rows = mock_service._build_neighbors(neighbors, mock_ctx())
+
+    assert [car["name"] for car in rows] == ["Driver2", "Driver3", "Driver2"]
+    assert [car["gap_sec"] for car in rows] == [12.35, 98.77, None]
+
+
+@pytest.mark.parametrize(
+    "lap_deltas,expected",
+    [({1: 1}, "ahead"), ({1: 0}, None), ({1: -1}, "behind"), ({}, None)],
+)
+def test_build_neighbors_takes_lap_relation_from_context(
+    mock_service, mock_ctx, lap_deltas, expected
+):
+    neighbors = [{"idx": 1, "gap_pct": 0.1, "gap_sec": 8.0}]
+
+    rows = mock_service._build_neighbors(neighbors, mock_ctx(lap_deltas=lap_deltas))
+
+    assert rows[0]["lap_relation"] == expected
+
+
+def test_build_snapshot_builds_only_the_shown_cars(mock_service, mock_ctx):
+    # 16 cars spread around the player.
+    count = 17
+    ctx = mock_ctx(
+        cars=make_cars(
+            *(make_car(idx, lap_dist_pct=0.1 + 0.05 * idx) for idx in range(count))
+        ),
+        player_idx=8,
+        places=[None] * count,
+        last_lap_times=[80.0] * count,
+        best_lap_times=[80.0] * count,
+        laps_started=[5] * count,
+    )
+    built = []
+    build = mock_service._build_car_data
+    mock_service._build_car_data = lambda idx, ctx: built.append(idx) or build(idx, ctx)
+
+    mock_service._build_snapshot(ctx)
+
+    # The player and three cars on each side.
+    assert sorted(built) == [5, 6, 7, 8, 9, 10, 11]
+
+
 # --- track time line ---
 
 
@@ -407,16 +464,13 @@ def test_track_time_line_records_player_class_cars_off_pit_road(
 ):
     mock_service.track_time_line = RecordingTimeLine()
     ctx = mock_ctx(
-        drivers=[
-            {"CarIdx": 0, "CarIsPaceCar": 0, "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"CarIdx": 1, "CarIsPaceCar": 0, "CarClassID": 2, "CarClassEstLapTime": 90.0},
+        cars=make_cars(
+            make_car(0, lap_dist_pct=0.1, est_time=10.0),
+            make_car(1, lap_dist_pct=0.2, est_time=20.0, class_id=2),
             # Another car model of the player's class.
-            {"CarIdx": 2, "CarIsPaceCar": 0, "CarClassID": 1, "CarClassEstLapTime": 102.0},
-            {"CarIdx": 3, "CarIsPaceCar": 0, "CarClassID": 1, "CarClassEstLapTime": 100.0},
-        ],
-        lap_dist_pct=[0.1, 0.2, 0.3, 0.4],
-        est_times=[10.0, 20.0, 30.0, 40.0],
-        is_pitroad=[False, False, False, True],
+            make_car(2, lap_dist_pct=0.3, est_time=30.0, est_lap_time=102.0),
+            make_car(3, lap_dist_pct=0.4, est_time=40.0, is_in_pitroad=True),
+        ),
         player_idx=0,
     )
 
@@ -439,10 +493,7 @@ def test_track_time_line_is_bound_to_track_class_and_player_lap_time(
         {"TrackID": 123} if key == "WeekendInfo" else None
     )
     ctx = mock_ctx(
-        drivers=[{"CarIdx": 0, "CarIsPaceCar": 0, "CarClassID": 1, "CarClassEstLapTime": 100.0}],
-        lap_dist_pct=[0.1],
-        est_times=[10.0],
-        is_pitroad=[False],
+        cars=make_cars(make_car(0, class_id=1, est_lap_time=100.0)),
         player_idx=0,
     )
 

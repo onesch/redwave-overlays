@@ -1,24 +1,29 @@
 import pytest
 
 from backend.components.car_class import NO_CLASS_COLOR, CarClassComponent
+from car_factory import make_car, make_cars
 
 
 # --- is_multiclass ---
 
 
 @pytest.mark.parametrize(
-    "drivers,expected",
+    "class_ids,expected",
     [
-        ({0: {"CarClassID": 1}, 1: {"CarClassID": 1}}, False),
-        ({0: {"CarClassID": 1}, 1: {"CarClassID": 2}}, True),
+        ([1, 1], False),
+        ([1, 2], True),
         # Class 0 (an AI session without classes) counts as a class too.
-        ({0: {"CarClassID": 0}, 1: {"CarClassID": 0}}, False),
-        ({0: {"CarClassID": 0}, 1: {"CarClassID": 1}}, True),
-        ({}, False),
+        ([0, 0], False),
+        ([0, 1], True),
+        ([], False),
     ],
 )
-def test_is_multiclass(drivers, expected):
-    assert CarClassComponent.is_multiclass(drivers) is expected
+def test_is_multiclass(class_ids, expected):
+    cars = make_cars(
+        *(make_car(idx, class_id=class_id) for idx, class_id in enumerate(class_ids))
+    )
+
+    assert CarClassComponent.is_multiclass(cars) is expected
 
 
 # --- is_same_class ---

@@ -2,14 +2,11 @@ import httpx
 import pytest
 from types import SimpleNamespace
 
-from backend.components.driver import DriverComponent
 from backend.services.track_map import service as track_map_service
 from backend.services.track_map import track_api
 from backend.services.track_map.context import TrackMapContext
-from backend.services.track_map.service import (
-    TrackMapCarBuilder,
-    TrackMapService,
-)
+from backend.services.track_map.service import TrackMapService
+from car_factory import make_car, make_cars, make_driver
 
 
 @pytest.fixture
@@ -21,35 +18,21 @@ def mock_service(mock_values: dict) -> TrackMapService:
 
 
 @pytest.fixture
-def mock_builder() -> TrackMapCarBuilder:
+def mock_ctx() -> TrackMapContext:
     """
-    Returns an initialized TrackMapCarBuilder object.
-    """
-    return TrackMapCarBuilder()
-
-
-@pytest.fixture
-def mock_ctx(mock_values: dict) -> TrackMapContext:
-    """
-    Returns the TrackMapContext with mocked data from mock_values fixture.
+    Returns a factory of the TrackMapContext of a session with two cars.
     """
     defaults = {
-        "drivers": mock_values.get_value("DriverInfo")["Drivers"],
-        "lap_dist_pct": mock_values.get_value("CarIdxLapDistPct"),
-        "is_pitroad": mock_values.get_value("CarIdxOnPitRoad"),
-        "positions": mock_values.get_value("CarIdxPosition"),
-        "class_positions": mock_values.get_value(
-            "CarIdxClassPosition"
+        "cars": make_cars(
+            make_car(0, number="12", lap_dist_pct=0.3),
+            make_car(1, number="8", lap_dist_pct=0.2),
         ),
         "multiclass": False,
-        "player_idx": mock_values.get_value("PlayerCarIdx"),
+        "player_idx": 0,
     }
 
     def _make_ctx(**overrides):
-        data = {**defaults, **overrides}
-        # Keyed by car index like TrackMapService._build_context() does.
-        data["drivers"] = DriverComponent.race_drivers(data["drivers"])
-        return TrackMapContext(**data)
+        return TrackMapContext(**{**defaults, **overrides})
 
     return _make_ctx
 
@@ -118,24 +101,11 @@ def mock_values_dict() -> dict:
         "SessionTime": 100.0,
         "CarIdxOnPitRoad": [False, False],
         "CarIdxLapDistPct": [0.3, 0.2],
-        "CarIdxPosition": [1, 2],
-        "CarIdxClassPosition": [0, 1],
+        "CarIdxEstTime": [30.0, 20.0],
         "DriverInfo": {
             "Drivers": [
-                {
-                    "CarIdx": 0,
-                    "CarIsPaceCar": 0,
-                    "CarNumber": "12",
-                    "CarClassColor": 16711680,
-                    "CarClassID": 1,
-                },
-                {
-                    "CarIdx": 1,
-                    "CarIsPaceCar": 0,
-                    "CarNumber": "8",
-                    "CarClassColor": 16711680,
-                    "CarClassID": 1,
-                }
+                make_driver(0, CarNumber="12"),
+                make_driver(1, CarNumber="8"),
             ]
         },
         "WeekendInfo": {

@@ -1,28 +1,30 @@
 import pytest
 
-from backend.components.car_track import CarTrackContext
 from backend.components.track_time_line import (
     SEGMENTS_PER_LAP,
     TrackTimeLineComponent,
 )
+from car_factory import make_car, make_cars
 
 
-CLASS_COLORS = {1: 0xFF0000, 2: 0x0000FF}
+def car_at(idx, lap_dist_pct, **overrides):
+    """A car at a constant pace of 100 s per lap, unless overridden."""
+    return make_car(
+        idx,
+        **{
+            "lap_dist_pct": lap_dist_pct,
+            "est_time": lap_dist_pct * 100,
+            **overrides,
+        },
+    )
 
 
-def driver(idx, name, class_id=1, est_lap_time=100.0) -> dict:
-    """A DriverInfo.Drivers entry with the fields the leaderboard reads."""
-    return {
-        "CarIdx": idx,
-        "CarIsPaceCar": 0,
-        "CarNumber": str(idx),
-        "UserName": name,
-        "IRating": 2000,
-        "LicString": "A 4.99",
-        "CarClassID": class_id,
-        "CarClassColor": CLASS_COLORS[class_id],
-        "CarClassEstLapTime": est_lap_time,
-    }
+def idxs(neighbors) -> list[int]:
+    return [neighbor["idx"] for neighbor in neighbors]
+
+
+def gaps(neighbors) -> dict[int, float]:
+    return {neighbor["idx"]: neighbor["gap_sec"] for neighbor in neighbors}
 
 
 # --- collect_candidates ---
@@ -33,47 +35,25 @@ def test_collect_candidates_orders_ahead_and_behind_by_distance_gap(
     mock_ctx,
 ):
     ctx = mock_ctx(
-        drivers=[
-            driver(0, "me"),
-            driver(1, "ahead_far"),
-            driver(2, "ahead_close"),
-            driver(3, "behind_far"),
-            driver(4, "behind_close"),
-        ],
-        positions=[1, 2, 3, 4, 5],
-        class_positions=[1, 2, 3, 4, 5],
-        lap_dist_pct=[0.5, 0.8, 0.6, 0.2, 0.4],
-        laps_started=[5, 5, 5, 5, 5],
-        est_times=[50.0, 80.0, 60.0, 20.0, 40.0],
-        last_lap_times=[80.0] * 5,
-        best_lap_times=[80.0] * 5,
-        is_pitroad=[False] * 5,
+        cars=make_cars(
+            car_at(0, 0.5),
+            car_at(1, 0.8),
+            car_at(2, 0.6),
+            car_at(3, 0.2),
+            car_at(4, 0.4),
+        )
     )
 
     ahead, behind = mock_neighbors._collect_candidates(0, ctx)
     ahead, behind = mock_neighbors._sort_candidates(ahead, behind)
 
-    # ahead_close (2), ahead_far (1); behind_close (4), behind_far (3).
-    assert [candidate["idx"] for candidate in ahead] == [2, 1]
-    assert [candidate["idx"] for candidate in behind] == [4, 3]
+    assert idxs(ahead) == [2, 1]
+    assert idxs(behind) == [4, 3]
 
 
 def test_collect_candidates_wraparound_neighbor_detection(mock_neighbors, mock_ctx):
-    ctx = mock_ctx(
-        drivers=[
-            driver(0, "me"),
-            driver(1, "ahead_across_line"),
-            driver(2, "behind_across_line"),
-        ],
-        lap_dist_pct=[0.98, 0.02, 0.95],
-        laps_started=[5, 6, 5],
-        est_times=[98.0, 2.0, 95.0],
-        positions=[1, 2, 3],
-        class_positions=[1, 2, 3],
-        last_lap_times=[80.0] * 3,
-        best_lap_times=[80.0] * 3,
-        is_pitroad=[False] * 3,
-    )
+    # Car 1 is ahead across the start/finish line.
+    ctx = mock_ctx(cars=make_cars(car_at(0, 0.98), car_at(1, 0.02), car_at(2, 0.95)))
 
     ahead, behind = mock_neighbors._collect_candidates(0, ctx)
 
@@ -85,118 +65,14 @@ def test_collect_candidates_wraparound_neighbor_detection(mock_neighbors, mock_c
     assert behind[0]["gap_sec"] == pytest.approx(-3.0)
 
 
-
-def test_other_class_cars_are_kept_in_neighbors_by_lap_distance(
-    mock_neighbors,
-    mock_ctx,
-):
-    ctx = mock_ctx(
-        drivers=[
-            driver(0, "me"),
-            driver(1, "same_class"),
-            driver(2, "traffic_ahead", class_id=2, est_lap_time=80.0),
-            driver(3, "traffic_behind", class_id=2, est_lap_time=80.0),
-        ],
-        lap_dist_pct=[0.5, 0.6, 0.7, 0.4],
-        laps_started=[5, 5, 5, 5],
-        est_times=[50.0, 60.0, 56.0, 32.0],
-        positions=[1, 2, 3, 4],
-        class_positions=[1, 2, 1, 2],
-        last_lap_times=[80.0] * 4,
-        best_lap_times=[80.0] * 4,
-        is_pitroad=[False] * 4,
-        multiclass=True,
-    )
-
-    neighbors = mock_neighbors.get_neighbors(0, ctx)
-
-    assert [car["name"] for car in neighbors["ahead"]] == [
-        "same_class",
-        "traffic_ahead",
-    ]
-    assert [car["name"] for car in neighbors["behind"]] == ["traffic_behind"]
-    assert neighbors["ahead"][1]["gap_sec"] == pytest.approx(20.0)
-
-
-def make_traffic_ctx(mock_ctx, **overrides):
-    """The player, a GT3 car of another model and a car of another class."""
-    values = dict(
-        drivers=[
-            driver(0, "me"),
-            # Same class, another car model: a 2% slower reference lap.
-            driver(1, "same_class", est_lap_time=102.0),
-            driver(2, "traffic_ahead", class_id=2, est_lap_time=80.0),
-        ],
-        lap_dist_pct=[0.5, 0.6, 0.7],
-        laps_started=[5, 5, 5],
-        est_times=[50.0, 61.2, 56.0],
-        positions=[1, 2, 3],
-        class_positions=[1, 2, 1],
-        last_lap_times=[80.0] * 3,
-        best_lap_times=[80.0] * 3,
-        is_pitroad=[False] * 3,
-        multiclass=True,
-    )
-    values.update(overrides)
-    return mock_ctx(**values)
-
-
-def test_time_gaps_to_every_car_come_from_the_time_line(mock_neighbors, mock_ctx):
-    # The player's car is slow between 0.5 and 0.7: 0.2 lap takes 30 s,
-    # not the 20 s of the average pace (100 s lap).
-    time_line = TrackTimeLineComponent()
-    time_line.bind("track", 1, 100.0)
-    for segment in range(SEGMENTS_PER_LAP):
-        pct = (segment + 0.5) / SEGMENTS_PER_LAP
-        time_line.record(
-            CarTrackContext(
-                lap_dist_pct=pct,
-                est_time=pct * 100 + min(max(pct - 0.5, 0), 0.2) * 50,
-                est_lap_time=100.0,
-                class_id=1,
-            )
-        )
-
-    neighbors = mock_neighbors.get_neighbors(
-        0, make_traffic_ctx(mock_ctx, track_time_line=time_line)
-    )
-    gaps = {car["name"]: car["gap_sec"] for car in neighbors["ahead"]}
-
-    # 0.1 lap into the slow part takes 15 s, 0.2 lap takes 30 s.
-    assert gaps["same_class"] == pytest.approx(15.0, abs=0.05)
-    assert gaps["traffic_ahead"] == pytest.approx(30.0, abs=0.05)
-
-
-def test_time_gaps_fall_back_until_the_time_line_has_data(mock_neighbors, mock_ctx):
-    neighbors = mock_neighbors.get_neighbors(0, make_traffic_ctx(mock_ctx))
-    gaps = {car["name"]: car["gap_sec"] for car in neighbors["ahead"]}
-
-    # Same class: CarIdxEstTime rescaled from the 102 s car model,
-    # 61.2 * 100 / 102 - 50 = 10 s. Another class: 0.2 lap * 100 s.
-    assert gaps["same_class"] == pytest.approx(10.0)
-    assert gaps["traffic_ahead"] == pytest.approx(20.0)
-
-
 def test_collect_candidates_skips_cars_off_the_track(mock_neighbors, mock_ctx):
     ctx = mock_ctx(
-        drivers=[
-            driver(0, "me"),
-            driver(1, "valid"),
-            driver(2, "off_track"),
-        ],
-        lap_dist_pct=[0.5, 0.6, -1],
-        laps_started=[5, 5, 5],
-        est_times=[50.0, 60.0, -1],
-        positions=[1, 2, 3],
-        class_positions=[1, 2, 3],
-        last_lap_times=[80.0] * 3,
-        best_lap_times=[80.0] * 3,
-        is_pitroad=[False] * 3,
+        cars=make_cars(car_at(0, 0.5), car_at(1, 0.6), car_at(2, -1, est_time=0))
     )
 
     ahead, behind = mock_neighbors._collect_candidates(0, ctx)
 
-    assert [candidate["idx"] for candidate in ahead] == [1]
+    assert idxs(ahead) == [1]
     assert behind == []
 
 
@@ -204,7 +80,9 @@ def test_collect_candidates_returns_empty_for_invalid_player_telemetry(
     mock_neighbors,
     mock_ctx,
 ):
-    ctx = mock_ctx(lap_dist_pct=[-1, 0.6, 0.9])
+    ctx = mock_ctx(
+        cars=make_cars(car_at(0, -1, est_time=0), car_at(1, 0.6), car_at(2, 0.9))
+    )
 
     assert mock_neighbors._collect_candidates(0, ctx) == ([], [])
 
@@ -222,124 +100,96 @@ def test_sort_candidates(mock_neighbors):
     assert [c["gap_pct"] for c in sorted_behind] == [-0.1, -0.2, -0.3]
 
 
-# --- build_neighbors ---
-
-
-def test_build_neighbors_adds_absolute_rounded_time_gaps(mock_neighbors, mock_ctx):
-    ctx = mock_ctx()
-    candidates = [
-        {"idx": 1, "gap_pct": 0.12345, "gap_sec": 12.3456},
-        {"idx": 2, "gap_pct": -0.98765, "gap_sec": -98.765},
-        {"idx": 1, "gap_pct": 0.1, "gap_sec": None},
-    ]
-
-    neighbors = mock_neighbors._build_neighbors(candidates, ctx)
-
-    assert [car["name"] for car in neighbors] == ["Driver2", "Driver3", "Driver2"]
-    assert neighbors[0]["gap_sec"] == pytest.approx(12.35)
-    assert neighbors[1]["gap_sec"] == pytest.approx(98.77)
-    assert neighbors[2]["gap_sec"] is None
-
-
 # --- get_neighbors ---
 
 
-def test_get_neighbors_returns_expected_keys(mock_neighbors, mock_ctx):
-    neighbors = mock_neighbors.get_neighbors(player_idx=0, ctx=mock_ctx())
-    assert set(neighbors) == {"ahead", "behind"}
-    assert all("name" in c for c in neighbors["ahead"] + neighbors["behind"])
-
-
-def make_field_ctx(mock_ctx, cars_ahead, cars_behind, **overrides):
-    """The player at 0.5 with cars spread 0.01 lap apart on both sides."""
-    dists = (
-        [0.5]
-        + [0.5 + 0.01 * (i + 1) for i in range(cars_ahead)]
-        + [0.5 - 0.01 * (i + 1) for i in range(cars_behind)]
+def test_get_neighbors_chooses_three_closest_cars_on_each_side(
+    mock_neighbors, mock_ctx
+):
+    # Cars 1-8 ahead of the player and 9-16 behind, 0.01 lap apart.
+    ctx = mock_ctx(
+        cars=make_cars(
+            car_at(0, 0.5),
+            *(car_at(idx, 0.5 + 0.01 * idx) for idx in range(1, 9)),
+            *(car_at(idx, 0.5 - 0.01 * (idx - 8)) for idx in range(9, 17)),
+        )
     )
-    names = (
-        ["me"]
-        + [f"ahead_{i + 1}" for i in range(cars_ahead)]
-        + [f"behind_{i + 1}" for i in range(cars_behind)]
-    )
-    count = len(dists)
-    values = dict(
-        drivers=[
-            driver(idx, name)
-            for idx, name in enumerate(names)
-        ],
-        lap_dist_pct=dists,
-        laps_started=[5] * count,
-        est_times=[dist * 100 for dist in dists],
-        positions=list(range(1, count + 1)),
-        class_positions=list(range(1, count + 1)),
-        last_lap_times=[80.0] * count,
-        best_lap_times=[80.0] * count,
-        is_pitroad=[False] * count,
-    )
-    values.update(overrides)
-    return mock_ctx(**values)
 
+    ahead, behind = mock_neighbors.get_neighbors(0, ctx)
 
-def test_get_neighbors_builds_only_the_shown_cars(mock_neighbors, mock_ctx):
-    ctx = make_field_ctx(mock_ctx, cars_ahead=8, cars_behind=8)
-    built = []
-    build = mock_neighbors.builder.build
-    mock_neighbors.builder.build = lambda idx, ctx: built.append(idx) or build(idx, ctx)
-
-    neighbors = mock_neighbors.get_neighbors(0, ctx)
-
-    assert [car["name"] for car in neighbors["ahead"]] == ["ahead_1", "ahead_2", "ahead_3"]
-    assert [car["name"] for car in neighbors["behind"]] == ["behind_1", "behind_2", "behind_3"]
-    # 16 cars around the player, the car data is built for the 6 shown.
-    assert len(built) == 6
+    assert idxs(ahead) == [1, 2, 3]
+    assert idxs(behind) == [9, 10, 11]
 
 
 def test_car_index_without_a_driver_does_not_take_a_neighbor_row(
     mock_neighbors, mock_ctx
 ):
-    ctx = make_field_ctx(mock_ctx, cars_ahead=4, cars_behind=0)
     # The closest car ahead has left: car index 1 has no driver anymore.
-    del ctx.drivers[1]
+    ctx = mock_ctx(
+        cars=make_cars(
+            car_at(0, 0.5), car_at(2, 0.52), car_at(3, 0.53), car_at(4, 0.54)
+        )
+    )
 
-    neighbors = mock_neighbors.get_neighbors(0, ctx)
+    ahead, _ = mock_neighbors.get_neighbors(0, ctx)
 
-    assert [car["name"] for car in neighbors["ahead"]] == ["ahead_2", "ahead_3", "ahead_4"]
-
-
-# --- lap relation ---
+    assert idxs(ahead) == [2, 3, 4]
 
 
-def test_neighbors_take_lap_relation_from_context_lap_deltas(
+def test_other_class_cars_are_kept_in_neighbors_by_lap_distance(
     mock_neighbors,
     mock_ctx,
 ):
+    other_class = {"class_id": 2, "est_lap_time": 80.0}
     ctx = mock_ctx(
-        drivers=[
-            driver(0, "me"),
-            driver(1, "lap_ahead"),
-            driver(2, "same_lap"),
-            driver(3, "lap_behind"),
-        ],
-        lap_dist_pct=[0.5, 0.6, 0.7, 0.4],
-        laps_started=[5, 6, 5, 4],
-        est_times=[50.0, 60.0, 70.0, 40.0],
-        positions=[1, 2, 3, 4],
-        class_positions=[1, 2, 3, 4],
-        last_lap_times=[80.0] * 4,
-        best_lap_times=[80.0] * 4,
-        is_pitroad=[False] * 4,
-        lap_deltas={1: 1, 2: 0, 3: -1},
+        cars=make_cars(
+            car_at(0, 0.5),
+            car_at(1, 0.6),
+            car_at(2, 0.7, est_time=56.0, **other_class),
+            car_at(3, 0.4, est_time=32.0, **other_class),
+        ),
+        multiclass=True,
     )
 
-    neighbors = mock_neighbors.get_neighbors(0, ctx)
-    lap_relations = {
-        car["name"]: car["lap_relation"]
-        for car in neighbors["ahead"] + neighbors["behind"]
-    }
+    ahead, behind = mock_neighbors.get_neighbors(0, ctx)
 
-    assert lap_relations == {
-        "lap_ahead": "ahead",
-        "same_lap": None,
-        "lap_behind": "behind",
-    }
+    assert idxs(ahead) == [1, 2]
+    assert idxs(behind) == [3]
+    assert gaps(ahead)[2] == pytest.approx(20.0)
+
+
+# The player, a GT3 car of another model with a 2% slower reference lap and
+# a car of another class.
+TRAFFIC = make_cars(
+    car_at(0, 0.5),
+    car_at(1, 0.6, est_time=61.2, est_lap_time=102.0),
+    car_at(2, 0.7, est_time=56.0, est_lap_time=80.0, class_id=2),
+)
+
+
+def test_time_gaps_to_every_car_come_from_the_time_line(mock_neighbors, mock_ctx):
+    # The player's car is slow between 0.5 and 0.7: 0.2 lap takes 30 s,
+    # not the 20 s of the average pace (100 s lap).
+    time_line = TrackTimeLineComponent()
+    time_line.bind("track", 1, 100.0)
+    for segment in range(SEGMENTS_PER_LAP):
+        pct = (segment + 0.5) / SEGMENTS_PER_LAP
+        est_time = pct * 100 + min(max(pct - 0.5, 0), 0.2) * 50
+        time_line.record(car_at(0, pct, est_time=est_time))
+
+    ahead, _ = mock_neighbors.get_neighbors(
+        0, mock_ctx(cars=TRAFFIC, multiclass=True, track_time_line=time_line)
+    )
+
+    # 0.1 lap into the slow part takes 15 s, 0.2 lap takes 30 s.
+    assert gaps(ahead) == pytest.approx({1: 15.0, 2: 30.0}, abs=0.05)
+
+
+def test_time_gaps_fall_back_until_the_time_line_has_data(mock_neighbors, mock_ctx):
+    ahead, _ = mock_neighbors.get_neighbors(
+        0, mock_ctx(cars=TRAFFIC, multiclass=True)
+    )
+
+    # Same class: CarIdxEstTime rescaled from the 102 s car model,
+    # 61.2 * 100 / 102 - 50 = 10 s. Another class: 0.2 lap * 100 s.
+    assert gaps(ahead) == pytest.approx({1: 10.0, 2: 20.0})

@@ -1,4 +1,7 @@
+import pytest
+
 from backend.services.track_map.service import TrackMapService
+from car_factory import make_driver, make_pace_car
 
 
 # --- Positive tests ---
@@ -16,110 +19,79 @@ def test_get_snapshot_returns_expected_structure(mock_service):
 
 
 def test_is_session_changed_returns_true_on_session_update(
-    irsdk_mock_factory,
+    irsdk_mock_factory, mock_values_dict
 ):
-    values = {
-        "PlayerCarIdx": 0,
-        "SessionNum": 0,
-        "SessionTime": 100.0,
-        "CarIdxOnPitRoad": [False, False],
-        "CarIdxLapDistPct": [0.3, 0.2],
-        "CarIdxPosition": [1, 2],
-        "CarIdxClassPosition": [0, 1],
-        "DriverInfo": {
-            "Drivers": [
-                {
-                    "CarIdx": 0,
-                    "CarIsPaceCar": 0,
-                    "CarNumber": "12",
-                    "CarClassColor": 16711680,
-                    "CarClassID": 1,
-                },
-                {
-                    "CarIdx": 1,
-                    "CarIsPaceCar": 0,
-                    "CarNumber": "8",
-                    "CarClassColor": 16711680,
-                    "CarClassID": 1,
-                },
-            ]
-        },
-        "WeekendInfo": {
-            "SessionID": 1234567890,
-            "TrackID": 123,
-            "TrackName": "Test Track",
-            "TrackDisplayShortName": "test_track",
-        },
-    }
+    service = TrackMapService(irsdk_mock_factory(mock_values_dict))
+    service.get_snapshot()
+    assert service.get_snapshot()["is_session_changed"] is False
 
-    service1 = TrackMapService(irsdk_mock_factory(values))
-    service1.get_snapshot()
+    mock_values_dict["WeekendInfo"]["SessionID"] = 999999999
 
-    values["WeekendInfo"]["SessionID"] = 999999999
-
-    service2 = TrackMapService(irsdk_mock_factory(values))
-
-    snapshot = service2.get_snapshot()
-
-    assert snapshot["is_session_changed"] is True
+    assert service.get_snapshot()["is_session_changed"] is True
 
 
-def test_build_context_multiclass_flag(irsdk_mock_factory):
-    values = {
-        "DriverInfo": {
-            "Drivers": [
-                {"CarIdx": 0, "CarIsPaceCar": 0, "CarClassID": 1},
-                {"CarIdx": 1, "CarIsPaceCar": 0, "CarClassID": 2},
-            ]
-        },
-        "PlayerCarIdx": 0,
-        "CarIdxLap": [5, 5],
-        "CarIdxLapDistPct": [0.3, 0.2],
-    }
-    service = TrackMapService(irsdk_mock_factory(values))
-    ctx = service._build_context()
-    assert ctx is not None
+def test_build_context_multiclass_flag(irsdk_mock_factory, mock_values_dict):
+    drivers = [make_driver(0, CarClassID=1), make_driver(1, CarClassID=2)]
+    values = {**mock_values_dict, "DriverInfo": {"Drivers": drivers}}
+
+    ctx = TrackMapService(irsdk_mock_factory(values))._build_context()
+
     assert ctx.multiclass is True
 
 
-def test_build_context_ignores_pace_car_class(irsdk_mock_factory):
+def test_build_context_ignores_pace_car_class(irsdk_mock_factory, mock_values_dict):
     values = {
+        **mock_values_dict,
         "DriverInfo": {
-            "Drivers": [
-                {"CarIdx": 0, "CarIsPaceCar": 0, "UserName": "Driver1", "CarClassID": 5},
-                {"CarIdx": 1, "CarIsPaceCar": 0, "UserName": "Driver2", "CarClassID": 5},
-                {
-                    "CarIdx": 2,
-                    "UserName": "Pace Car",
-                    "CarClassID": 11,
-                    "CarIsPaceCar": 1,
-                },
-            ]
+            "Drivers": [make_driver(0), make_driver(1), make_pace_car(2)]
         },
-        "PlayerCarIdx": 0,
-        "CarIdxLap": [5, 5, 0],
         "CarIdxLapDistPct": [0.3, 0.2, -1],
+        "CarIdxEstTime": [30.0, 20.0, 0.0],
+        "CarIdxOnPitRoad": [False, False, False],
     }
-    service = TrackMapService(irsdk_mock_factory(values))
-    ctx = service._build_context()
+
+    ctx = TrackMapService(irsdk_mock_factory(values))._build_context()
+
     assert ctx.multiclass is False
-    assert list(ctx.drivers) == [0, 1]
+    assert list(ctx.cars) == [0, 1]
 
 
-def test_snapshot_cars_contain_class_data(mock_service):
-    car = mock_service.get_snapshot()["cars"][0]
+# --- _build_car_data ---
 
-    assert car["class_id"] == 1
-    # Both cars are in class 1: no class color is shown.
-    assert car["class_color"] is None
+
+def test_build_car_data_returns_the_marker_data(mock_service, mock_ctx):
+    # A single-class session: no class color is shown.
+    assert mock_service._build_car_data(0, mock_ctx()) == {
+        "player_id": 0,
+        "car_number": "12",
+        "lap_dist_pct": 0.3,
+        "class_id": 1,
+        "class_color": None,
+        "lap_relation": None,
+    }
+
+
+@pytest.mark.parametrize(
+    "lap_deltas,expected",
+    [({1: 1}, "ahead"), ({1: -2}, "behind"), ({1: 0}, None), ({}, None)],
+)
+def test_build_car_data_adds_lap_relation_from_context(
+    mock_service, mock_ctx, lap_deltas, expected
+):
+    car = mock_service._build_car_data(1, mock_ctx(lap_deltas=lap_deltas))
+
+    assert car["lap_relation"] == expected
+
+
+# --- snapshot cars ---
 
 
 def test_snapshot_cars_contain_class_colors_in_multiclass_sessions(
     irsdk_mock_factory, mock_values_dict
 ):
     drivers = [
-        {"CarIdx": 0, "CarIsPaceCar": 0, "CarNumber": "12", "CarClassColor": 0xFF0000, "CarClassID": 1},
-        {"CarIdx": 1, "CarIsPaceCar": 0, "CarNumber": "8", "CarClassColor": 0x0000FF, "CarClassID": 2},
+        make_driver(0, CarClassColor=0xFF0000, CarClassID=1),
+        make_driver(1, CarClassColor=0x0000FF, CarClassID=2),
     ]
     values = {**mock_values_dict, "DriverInfo": {"Drivers": drivers}}
 
@@ -165,15 +137,13 @@ def test_snapshot_cars_are_identified_by_car_index(
 ):
     # Car index 1 has no driver; the player has CarIdx 2, past the end of
     # the two drivers.
-    drivers = [
-        {"CarIdx": 0, "CarIsPaceCar": 0, "CarNumber": "12", "CarClassColor": 0xFF0000, "CarClassID": 1},
-        {"CarIdx": 2, "CarIsPaceCar": 0, "CarNumber": "99", "CarClassColor": 0xFF0000, "CarClassID": 1},
-    ]
+    drivers = [make_driver(0, CarNumber="12"), make_driver(2, CarNumber="99")]
     values = {
         **mock_values_dict,
         "DriverInfo": {"Drivers": drivers},
         "PlayerCarIdx": 2,
         "CarIdxLapDistPct": [0.3, -1, 0.7],
+        "CarIdxEstTime": [30.0, 0.0, 70.0],
         "CarIdxOnPitRoad": [False, False, False],
     }
 
@@ -216,9 +186,8 @@ def test_build_context_returns_none_when_no_drivers(irsdk_mock_factory):
     values = {
         "DriverInfo": {"Drivers": []},
         "CarIdxLapDistPct": [],
+        "CarIdxEstTime": [],
         "CarIdxOnPitRoad": [],
-        "CarIdxPosition": [],
-        "CarIdxClassPosition": [],
     }
     service = TrackMapService(irsdk_mock_factory(values))
     ctx = service._build_context()

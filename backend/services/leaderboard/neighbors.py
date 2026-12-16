@@ -1,5 +1,4 @@
 from backend.components.lap_distance import LapDistanceComponent
-from backend.components.lap_relation import LapRelationComponent
 from backend.components.time_gap import TimeGapComponent
 from backend.services.leaderboard.context import LeaderboardContext
 
@@ -12,20 +11,22 @@ class NeighborsService:
     """
     Cars around the player on the track, shown above and below the player.
 
-    Cars of every class are chosen by the distance on the track, only the
-    chosen ones are built by CarDataBuilder.
+    Only chooses the cars, of every class, by the distance on the track. The
+    rows of the chosen cars are built by LeaderboardService.
     """
 
-    def __init__(self, builder):
-        self.builder = builder
+    def __init__(self):
         self.time_gap = TimeGapComponent()
 
-    def get_neighbors(self, player_idx, ctx) -> dict:
+    def get_neighbors(
+        self,
+        player_idx: int,
+        ctx: LeaderboardContext,
+    ) -> tuple[list[dict], list[dict]]:
         """
         Return the closest cars ahead of and behind the player.
 
-        Only NEIGHBORS_PER_SIDE cars on each side are built, the others are
-        only compared by their distance gap.
+        At most NEIGHBORS_PER_SIDE cars are chosen on each side.
 
         Examples:
             ```
@@ -33,23 +34,20 @@ class NeighborsService:
 
             collect  >>> 19 candidates {idx, gap_pct, gap_sec}
             sort     >>> 11 ahead, 8 behind, the closest first
-            build    >>> 3 ahead + 3 behind, the other 13 cars are not built
+            choose   >>> 3 ahead, 3 behind
             ```
         Args:
             player_idx: Car index of the player.
             ctx: Leaderboard context of the current snapshot.
 
         Returns:
-            {"ahead": [...], "behind": [...]}, the car data of the neighbors,
-                the closest first.
+            Neighbors ahead and behind as {idx, gap_pct, gap_sec}, the closest
+                first.
         """
         ahead, behind = self._collect_candidates(player_idx, ctx)
         ahead, behind = self._sort_candidates(ahead, behind)
 
-        return {
-            "ahead": self._build_neighbors(ahead[:NEIGHBORS_PER_SIDE], ctx),
-            "behind": self._build_neighbors(behind[:NEIGHBORS_PER_SIDE], ctx),
-        }
+        return ahead[:NEIGHBORS_PER_SIDE], behind[:NEIGHBORS_PER_SIDE]
 
     def _collect_candidates(
         self,
@@ -59,7 +57,7 @@ class NeighborsService:
         """
         Split the cars on the track into the cars ahead and behind the player.
 
-        Only the race drivers are compared, the pace car is not among them,
+        Only the race cars are compared, the pace car is not among them,
         so it never takes the row of a race car.
 
         Examples:
@@ -77,16 +75,14 @@ class NeighborsService:
         Returns:
             Candidates ahead and behind the player.
         """
-        player = ctx.car_track_data[player_idx]
+        player = ctx.cars[player_idx]
 
         ahead = []
         behind = []
 
-        for idx in ctx.drivers:
+        for idx, car in ctx.cars.items():
             if idx == player_idx:
                 continue
-
-            car = ctx.car_track_data[idx]
 
             # Skip cars off the track or level with the player.
             gap_pct = LapDistanceComponent.distance_gap(
@@ -131,46 +127,3 @@ class NeighborsService:
         behind.sort(key=lambda x: x["gap_pct"], reverse=True)
 
         return ahead, behind
-
-    def _build_neighbors(
-        self,
-        candidates: list[dict],
-        ctx: LeaderboardContext,
-    ) -> list[dict]:
-        """
-        Build the car data of the chosen neighbors.
-
-        The car data is extended with the lap relation and the time gap to
-        the player. The distance gap only chooses the neighbors, it is not sent.
-
-        Examples:
-            ```
-            {"idx": 4, "gap_pct": -0.12345, "gap_sec": -12.3456}
-
-            >>> {**car data of car 4, "lap_relation": None, "gap_sec": 12.35}
-            ```
-        Args:
-            candidates: Chosen candidates, the closest first.
-            ctx: Leaderboard context of the current snapshot.
-
-        Returns:
-            Car data of the neighbors in the order of the candidates.
-        """
-        neighbors = []
-
-        for candidate in candidates:
-            idx = candidate["idx"]
-            car_data = self.builder.build(idx, ctx)
-            gap_sec = candidate["gap_sec"]
-
-            # The side already tells the direction, the overlay shows the
-            # absolute gap.
-            neighbors.append({
-                **car_data,
-                "lap_relation": LapRelationComponent.relation(
-                    ctx.lap_deltas.get(idx)
-                ),
-                "gap_sec": round(abs(gap_sec), 2) if gap_sec is not None else None,
-            })
-
-        return neighbors

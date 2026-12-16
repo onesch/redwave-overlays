@@ -1,5 +1,7 @@
 from typing import Iterable
 
+from backend.components.car import CarContext
+
 
 class LapTimeComponent:
     """
@@ -62,13 +64,13 @@ class LapTimeComponent:
     def class_fastest_lap(
         cls,
         best_lap_times: list[float],
-        drivers: dict[int, dict],
-        class_id: int | None,
+        cars: dict[int, CarContext],
+        class_id: int,
     ) -> float | None:
         """
         Return the fastest valid best lap of the cars of one car class.
 
-        The best laps are matched to the drivers by their car index.
+        The best laps are matched to the cars by their car index.
 
         Examples:
             ```
@@ -81,8 +83,7 @@ class LapTimeComponent:
             ```
         Args:
             best_lap_times: Best lap by car index (CarIdxBestLapTime).
-            drivers: Race drivers keyed by car index
-                (see DriverComponent.race_drivers).
+            cars: Race cars keyed by car index (see CarComponent.race_cars).
             class_id: Car class to look for (CarClassID).
 
         Returns:
@@ -90,8 +91,8 @@ class LapTimeComponent:
         """
         return cls.fastest_lap(
             best_lap_times[idx]
-            for idx, driver in drivers.items()
-            if driver["CarClassID"] == class_id
+            for idx, car in cars.items()
+            if car.class_id == class_id
         )
 
     @classmethod

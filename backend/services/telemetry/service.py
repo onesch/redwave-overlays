@@ -14,7 +14,7 @@ class TelemetryService(BaseService):
 
     def __init__(self, irsdk_service):
         self.session = SessionComponent()
-        super().__init__(irsdk_service, builder=None)
+        super().__init__(irsdk_service)
         self._reset_speed_metrics()
 
     def _build_context(self) -> TelemetryContext:

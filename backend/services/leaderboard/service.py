@@ -1,8 +1,8 @@
 import time
 from typing import Any
 
+from backend.components.car import CarComponent, CarContext
 from backend.components.car_class import CarClassComponent
-from backend.components.car_track import CarTrackContext
 from backend.components.driver import DriverComponent
 from backend.components.irating import CarIRatingContext, IRatingComponent
 from backend.components.lap_relation import LapRelationComponent
@@ -12,7 +12,6 @@ from backend.components.position import PositionComponent
 from backend.components.session import SessionComponent
 from backend.components.track_time_line import TrackTimeLineComponent
 from backend.services.base import BaseService
-from backend.services.leaderboard.car_data_builder import CarDataBuilder
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.neighbors import NeighborsService
 
@@ -21,9 +20,8 @@ class LeaderboardService(BaseService):
     """Main service for building leaderboard data."""
 
     def __init__(self, irsdk_service):
-        builder = CarDataBuilder()
-        super().__init__(irsdk_service, builder)
-        self.neighbors = NeighborsService(builder)
+        super().__init__(irsdk_service)
+        self.neighbors = NeighborsService()
         # Stateful components: they remember across snapshots, so they live in
         # the service. Stateless components are called on the class.
         self.track_time_line = TrackTimeLineComponent()
@@ -36,11 +34,15 @@ class LeaderboardService(BaseService):
         Overridden method from BaseService.
         """
         player_idx = ctx.player_idx
+        ahead, behind = self.neighbors.get_neighbors(player_idx, ctx)
 
         return {
             "status": "ok",
-            "player": self.builder.build(player_idx, ctx),
-            "neighbors": self.neighbors.get_neighbors(player_idx, ctx),
+            "player": self._build_car_data(player_idx, ctx),
+            "neighbors": {
+                "ahead": self._build_neighbors(ahead, ctx),
+                "behind": self._build_neighbors(behind, ctx),
+            },
             "session_progress": self._build_session_progress(player_idx, ctx),
             "sof": ctx.sof,
         }
@@ -51,17 +53,22 @@ class LeaderboardService(BaseService):
         Overridden method from BaseService.
         """
         driver_info: dict[str, Any] = self.irsdk.get_value("DriverInfo") or {}
-        drivers: dict[int, dict[str, Any]] = DriverComponent.race_drivers(
-            driver_info.get("Drivers", []) or []
+        lap_dist_pct: list[float] = self.irsdk.get_value("CarIdxLapDistPct") or []
+        is_pitroad: list[bool] = self.irsdk.get_value("CarIdxOnPitRoad") or []
+        cars = CarComponent.race_cars(
+            drivers=driver_info.get("Drivers", []),
+            lap_dist_pct=lap_dist_pct,
+            est_times=self.irsdk.get_value("CarIdxEstTime") or [],
+            is_pitroad=is_pitroad,
         )
-        player_idx: int = self.irsdk.get_value("PlayerCarIdx")
-
-        if not drivers:
+        if not cars:
             return None
+
+        player_idx: int = self.irsdk.get_value("PlayerCarIdx")
 
         # Raw telemetry of the snapshot.
         ctx = LeaderboardContext(
-            drivers=drivers,
+            cars=cars,
             positions=self.irsdk.get_value("CarIdxPosition") or [],
             class_positions=self.irsdk.get_value("CarIdxClassPosition") or [],
             last_lap_times=self.irsdk.get_value("CarIdxLastLapTime") or [],
@@ -69,10 +76,9 @@ class LeaderboardService(BaseService):
             laps_started=LapRelationComponent.normalize_laps(
                 self.irsdk.get_value("CarIdxLap") or []
             ),
-            lap_dist_pct=self.irsdk.get_value("CarIdxLapDistPct") or [],
-            is_pitroad=self.irsdk.get_value("CarIdxOnPitRoad") or [],
-            multiclass=CarClassComponent.is_multiclass(drivers),
-            est_times=self.irsdk.get_value("CarIdxEstTime") or [],
+            lap_dist_pct=lap_dist_pct,
+            is_pitroad=is_pitroad,
+            multiclass=CarClassComponent.is_multiclass(cars),
             radio_transmit_car_idx=self.irsdk.get_value("RadioTransmitCarIdx"),
             player_idx=player_idx,
         )
@@ -83,14 +89,14 @@ class LeaderboardService(BaseService):
         ctx.class_fastest_laps = {
             class_id: LapTimeComponent.class_fastest_lap(
                 best_lap_times=ctx.best_lap_times,
-                drivers=drivers,
+                cars=cars,
                 class_id=class_id,
             )
-            for class_id in {driver["CarClassID"] for driver in drivers.values()}
+            for class_id in {car.class_id for car in cars.values()}
         }
 
         # iRating, calculated from the places.
-        irating_cars = self._build_irating_cars(ctx.drivers, ctx.places)
+        irating_cars = self._build_irating_cars(ctx.cars, ctx.places)
         ctx.irating_deltas = IRatingComponent.deltas(irating_cars)
         ctx.sof = self._calculate_sof(irating_cars, ctx)
 
@@ -100,16 +106,108 @@ class LeaderboardService(BaseService):
             lap_dist_pct=ctx.lap_dist_pct,
             reference_idx=player_idx,
         )
-        ctx.car_track_data = self._build_car_track_data(
-            drivers=ctx.drivers,
-            lap_dist_pct=ctx.lap_dist_pct,
-            est_times=ctx.est_times,
-        )
         self._record_track_time_line(ctx)
         ctx.track_time_line = self.track_time_line
         ctx.pit_labels = self._update_pit_stops(ctx)
 
         return ctx
+
+    @staticmethod
+    def _build_car_data(idx: int, ctx: LeaderboardContext) -> dict[str, Any]:
+        """
+        Return the data of one car for a leaderboard row.
+
+        Everything calculated for the whole field (places, fastest laps,
+        iRating changes, pit labels) is taken from the context.
+
+        Examples:
+            ```
+            _build_car_data(3, ctx) >>> {
+                "car_number": "12", "is_in_pitroad": False,
+                "pos": 1, "name": "Name",
+                "irating": 2000, "irating_delta": 60, "license": "A 4.99",
+                "is_radio_transmitting": False,
+                "class_color": "#ff0000",        # None in a single-class session
+                "pit_label": "OUT L6",           # None without a pit stop
+                "last_lap_seconds": 80.5, "best_lap_seconds": 79.5,
+                "session_fastest_lap_seconds": 78.9,
+                "class_fastest_lap_seconds": 79.5,
+            }
+            ```
+        Args:
+            idx: Car index of the car (CarIdx).
+            ctx: Leaderboard context of the current snapshot.
+
+        Returns:
+            The car data sent to the frontend. The place, the iRating change,
+                the class color, the pit label and the fastest laps are None
+                when the car or the session has none.
+        """
+        car = ctx.cars[idx]
+
+        return {
+            "car_number": car.number,
+            "is_in_pitroad": car.is_in_pitroad,
+            "pos": ctx.places[idx],
+            "name": DriverComponent.first_name(car.user_name),
+            "irating": car.irating,
+            "irating_delta": ctx.irating_deltas.get(idx),
+            "license": car.license,
+            "is_radio_transmitting": DriverComponent.is_radio_transmitting(
+                idx, ctx.radio_transmit_car_idx
+            ),
+            "class_color": CarClassComponent.class_color(
+                car.class_color, ctx.multiclass
+            ),
+            "pit_label": ctx.pit_labels.get(idx),
+            "last_lap_seconds": ctx.last_lap_times[idx],
+            "best_lap_seconds": ctx.best_lap_times[idx],
+            "session_fastest_lap_seconds": ctx.session_fastest_lap,
+            "class_fastest_lap_seconds": ctx.class_fastest_laps[car.class_id],
+        }
+
+    def _build_neighbors(
+        self,
+        neighbors: list[dict],
+        ctx: LeaderboardContext,
+    ) -> list[dict[str, Any]]:
+        """
+        Build the leaderboard rows of the cars around the player.
+
+        The car data is extended with the lap relation and the time gap to
+        the player. The distance gap only chooses the neighbors, it is not sent.
+
+        Examples:
+            ```
+            {"idx": 4, "gap_pct": -0.12345, "gap_sec": -12.3456}
+
+            >>> {**car data of car 4, "lap_relation": None, "gap_sec": 12.35}
+            ```
+        Args:
+            neighbors: Neighbors of one side, the closest first
+                (see NeighborsService.get_neighbors).
+            ctx: Leaderboard context of the current snapshot.
+
+        Returns:
+            Car data of the neighbors in the same order.
+        """
+        rows = []
+
+        for neighbor in neighbors:
+            idx = neighbor["idx"]
+            gap_sec = neighbor["gap_sec"]
+
+            # The side already tells the direction, the overlay shows the
+            # absolute gap.
+            rows.append({
+                **self._build_car_data(idx, ctx),
+                "lap_relation": LapRelationComponent.relation(
+                    ctx.lap_deltas.get(idx)
+                ),
+                "gap_sec": round(abs(gap_sec), 2) if gap_sec is not None else None,
+            })
+
+        return rows
 
     def _build_places(self, ctx: LeaderboardContext) -> list[int | None]:
         """
@@ -135,51 +233,6 @@ class LeaderboardService(BaseService):
             )
         return PositionComponent.places(ctx.positions, starting_positions)
 
-    @staticmethod
-    def _build_car_track_data(
-        drivers: dict[int, dict[str, Any]],
-        lap_dist_pct: list[float],
-        est_times: list[float],
-    ) -> dict[int, CarTrackContext]:
-        """
-        Collect the track data of every car for the track components.
-
-        The neighbors and the time line use the same values. The telemetry
-        is read by the car index of each driver.
-
-        Examples:
-            ```
-            drivers      = {0: {"CarClassID": 4074, "CarClassEstLapTime": 230.72},
-                            2: {"CarClassID": 2523, "CarClassEstLapTime": 211.4}}
-            lap_dist_pct = [0.5, -1, 0.62]
-            est_times    = [115.36, 0, 130.79]
-
-            _build_car_track_data(drivers, lap_dist_pct, est_times) >>> {
-                0: CarTrackContext(0.5, 115.36, 230.72, 4074),
-                2: CarTrackContext(0.62, 130.79, 211.4, 2523),
-            }
-
-            Car index 1 has no driver and is left out.
-            ```
-        Args:
-            drivers: Race drivers keyed by car index
-                (see DriverComponent.race_drivers).
-            lap_dist_pct: Lap distance by car index (CarIdxLapDistPct).
-            est_times: Estimated time by car index (CarIdxEstTime).
-
-        Returns:
-            Track data of every race driver, keyed by car index.
-        """
-        return {
-            idx: CarTrackContext(
-                lap_dist_pct=lap_dist_pct[idx],
-                est_time=est_times[idx],
-                est_lap_time=driver["CarClassEstLapTime"],
-                class_id=driver["CarClassID"],
-            )
-            for idx, driver in drivers.items()
-        }
-
     def _record_track_time_line(self, ctx: LeaderboardContext) -> None:
         """
         Record the cars of the player's class into the player's time line.
@@ -202,25 +255,24 @@ class LeaderboardService(BaseService):
         Returns:
             None.
         """
-        player_driver = ctx.drivers[ctx.player_idx]
-        class_id = player_driver["CarClassID"]
+        player = ctx.cars[ctx.player_idx]
         weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
 
         # Clears the time line when the track, class or reference lap changes.
         self.track_time_line.bind(
             track_id=weekend_info["TrackID"],
-            class_id=class_id,
-            est_lap_time=player_driver["CarClassEstLapTime"],
+            class_id=player.class_id,
+            est_lap_time=player.est_lap_time,
         )
 
         # Only the cars of the player's class on the track.
-        for idx, driver in ctx.drivers.items():
-            if driver["CarClassID"] != class_id:
+        for car in ctx.cars.values():
+            if car.class_id != player.class_id:
                 continue
-            if ctx.is_pitroad[idx]:
+            if car.is_in_pitroad:
                 continue
 
-            self.track_time_line.record(ctx.car_track_data[idx])
+            self.track_time_line.record(car)
 
     def _update_pit_stops(self, ctx: LeaderboardContext) -> dict[int, str]:
         """
@@ -259,7 +311,7 @@ class LeaderboardService(BaseService):
 
     @staticmethod
     def _build_irating_cars(
-        drivers: dict[int, dict[str, Any]],
+        cars: dict[int, CarContext],
         places: list[int | None],
     ) -> list[CarIRatingContext]:
         """
@@ -269,39 +321,37 @@ class LeaderboardService(BaseService):
 
         Examples:
             ```
-            drivers = {0: {"IRating": 2000, "CarClassID": 4074},
-                       1: {"IRating": 0,    "CarClassID": 4074}}    # AI driver
-            places  = [2, 1]
+            cars   = {0: CarContext(irating=2000, class_id=4074, ...),
+                      1: CarContext(irating=0, class_id=4074, ...)}  # AI driver
+            places = [2, 1]
 
             >>> [CarIRatingContext(0, 2000, 4074, 2)]
             ```
         Args:
-            drivers: Race drivers keyed by car index
-                (see DriverComponent.race_drivers).
+            cars: Race cars keyed by car index (see CarComponent.race_cars).
             places: Place of every car (see LeaderboardContext.places).
 
         Returns:
             iRating data of the cars, in the order of the car indexes.
         """
-        cars = []
+        irating_cars = []
 
-        for idx, driver in drivers.items():
+        for idx, car in cars.items():
             # iRacing sends 0 for a driver without an iRating (an AI driver,
             # a spectator).
-            irating = driver["IRating"]
-            if irating <= 0:
+            if car.irating <= 0:
                 continue
 
-            cars.append(
+            irating_cars.append(
                 CarIRatingContext(
                     car_idx=idx,
-                    irating=irating,
-                    class_id=driver["CarClassID"],
+                    irating=car.irating,
+                    class_id=car.class_id,
                     place=places[idx],
                 )
             )
 
-        return cars
+        return irating_cars
 
     @staticmethod
     def _calculate_sof(
@@ -328,7 +378,7 @@ class LeaderboardService(BaseService):
             The SOF, 0 without drivers with an iRating.
         """
         if ctx.multiclass:
-            player_class_id = ctx.drivers[ctx.player_idx]["CarClassID"]
+            player_class_id = ctx.cars[ctx.player_idx].class_id
             cars = [car for car in cars if car.class_id == player_class_id]
 
         return IRatingComponent.sof([car.irating for car in cars])
@@ -369,7 +419,10 @@ class LeaderboardService(BaseService):
         session_info: dict[str, Any] = self.irsdk.get_value("SessionInfo") or {}
 
         session = SessionComponent.current_session(session_info)
-        lap_time = self._player_lap_time(player_idx, ctx)
+        lap_time = LapTimeComponent.reference_lap_time(
+            best_lap=ctx.best_lap_times[player_idx],
+            est_lap_time=ctx.cars[player_idx].est_lap_time,
+        )
         session_time_total = self.irsdk.get_value("SessionTimeTotal")
         session_time_current = self.irsdk.get_value("SessionTime")
 
@@ -393,31 +446,3 @@ class LeaderboardService(BaseService):
                 time_total, show_seconds=False, approximate=time_is_estimate,
             ),
         }
-
-    @staticmethod
-    def _player_lap_time(
-        player_idx: int,
-        ctx: LeaderboardContext,
-    ) -> float | None:
-        """
-        Return the lap time of the player's car for the session estimates.
-
-        The choice is made by LapTimeComponent.reference_lap_time.
-
-        Examples:
-            ```
-            best_lap_times[player_idx]                = 0     # no lap yet
-            drivers[player_idx]["CarClassEstLapTime"] = 82.0  >>> 82.0
-            ```
-        Args:
-            player_idx: Car index of the player.
-            ctx: Leaderboard context of the current snapshot.
-
-        Returns:
-            The player's best lap, else the reference lap of the car model,
-                else None.
-        """
-        return LapTimeComponent.reference_lap_time(
-            best_lap=ctx.best_lap_times[player_idx],
-            est_lap_time=ctx.drivers[player_idx]["CarClassEstLapTime"],
-        )

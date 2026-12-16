@@ -1,0 +1,82 @@
+import pytest
+
+from backend.components.car import CarComponent, CarContext
+from car_factory import make_driver, make_pace_car
+
+
+# --- race_cars ---
+
+
+def test_race_cars_take_the_driver_and_the_telemetry_of_the_car():
+    driver = {
+        "CarIdx": 0,
+        "CarIsPaceCar": 0,
+        "CarNumber": "07",
+        "UserName": "Name Lastname",
+        "IRating": 2000,
+        "LicString": "A 4.99",
+        "CarClassID": 4074,
+        "CarClassColor": 0xFF0000,
+        "CarClassEstLapTime": 230.72,
+    }
+
+    cars = CarComponent.race_cars(
+        drivers=[driver],
+        lap_dist_pct=[0.5],
+        est_times=[115.36],
+        is_pitroad=[True],
+    )
+
+    assert cars == {
+        0: CarContext(
+            idx=0,
+            number="07",
+            user_name="Name Lastname",
+            irating=2000,
+            license="A 4.99",
+            class_id=4074,
+            class_color=0xFF0000,
+            est_lap_time=230.72,
+            lap_dist_pct=0.5,
+            est_time=115.36,
+            is_in_pitroad=True,
+        )
+    }
+
+
+def test_race_cars_are_matched_by_car_index_without_the_pace_car():
+    # Car index 1 has no driver: the list position is not the car index.
+    cars = CarComponent.race_cars(
+        drivers=[make_driver(0), make_driver(2), make_pace_car(3)],
+        lap_dist_pct=[0.5, -1, 0.62, 0.1],
+        est_times=[50.0, 0, 62.0, 7.0],
+        is_pitroad=[False, False, True, True],
+    )
+
+    assert {
+        idx: (car.idx, car.lap_dist_pct, car.est_time, car.is_in_pitroad)
+        for idx, car in cars.items()
+    } == {
+        0: (0, 0.5, 50.0, False),
+        2: (2, 0.62, 62.0, True),
+    }
+
+
+def test_race_cars_of_an_empty_session():
+    assert CarComponent.race_cars(
+        drivers=[], lap_dist_pct=[], est_times=[], is_pitroad=[]
+    ) == {}
+
+
+# --- is_pace_car ---
+
+
+@pytest.mark.parametrize(
+    "driver,expected",
+    [
+        ({"UserName": "Pace Car", "CarIsPaceCar": 1}, True),
+        ({"UserName": "Driver1", "CarIsPaceCar": 0}, False),
+    ],
+)
+def test_is_pace_car(driver, expected):
+    assert CarComponent.is_pace_car(driver) is expected

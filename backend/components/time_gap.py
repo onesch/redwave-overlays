@@ -1,5 +1,5 @@
 from backend.components.car_class import CarClassComponent
-from backend.components.car_track import CarTrackContext
+from backend.components.car import CarContext
 from backend.components.lap_distance import LapDistanceComponent
 from backend.components.lap_time import LapTimeComponent
 from backend.components.track_time_line import TrackTimeLineComponent
@@ -31,8 +31,8 @@ class TimeGapComponent:
 
     def time_gap(
         self,
-        reference: CarTrackContext,
-        target: CarTrackContext,
+        reference: CarContext,
+        target: CarContext,
         time_line: TrackTimeLineComponent | None = None,
     ) -> float | None:
         """
@@ -86,8 +86,8 @@ class TimeGapComponent:
 
     @staticmethod
     def _est_time_gap(
-        reference: CarTrackContext,
-        target: CarTrackContext,
+        reference: CarContext,
+        target: CarContext,
     ) -> float | None:
         """
         Return the time gap from CarIdxEstTime of two cars of the same class.
@@ -139,8 +139,8 @@ class TimeGapComponent:
 
     @staticmethod
     def _distance_time_gap(
-        reference: CarTrackContext,
-        target: CarTrackContext,
+        reference: CarContext,
+        target: CarContext,
     ) -> float | None:
         """
         Return the time gap from the distance gap at the reference car's

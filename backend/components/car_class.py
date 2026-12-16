@@ -1,3 +1,5 @@
+from backend.components.car import CarContext
+
 # CarClassColor of a class without its own color, e.g. in single-class
 # sessions.
 NO_CLASS_COLOR = 0xFFFFFF
@@ -10,29 +12,28 @@ class CarClassComponent:
     """
 
     @staticmethod
-    def is_multiclass(drivers: dict[int, dict]) -> bool:
+    def is_multiclass(cars: dict[int, CarContext]) -> bool:
         """
         Return True when the session has more than one car class.
 
-        Only the race drivers are counted, without the pace car. Class 0
+        Only the race cars are counted, without the pace car. Class 0
         counts as a class too: every car of an AI session without classes has it.
 
         Examples:
             ```
-            CarClassID of the race drivers:
+            CarClassID of the race cars:
 
             [4074, 4074, 4074]    >>> False    # GT3 only
             [4074, 4074, 2523]    >>> True     # GT3 and LMP2
             [0, 0]                >>> False    # AI session
             ```
         Args:
-            drivers: Race drivers keyed by car index
-                (see DriverComponent.race_drivers).
+            cars: Race cars keyed by car index (see CarComponent.race_cars).
 
         Returns:
             True if more than one CarClassID is present.
         """
-        class_ids = {driver["CarClassID"] for driver in drivers.values()}
+        class_ids = {car.class_id for car in cars.values()}
         return len(class_ids) > 1
 
     @staticmethod
@@ -79,7 +80,7 @@ class CarClassComponent:
             class_color(0xFFFFFF, multiclass=True)  >>> None       # no color
             ```
         Args:
-            rgb: CarClassColor of a driver entry (0xRRGGBB integer).
+            rgb: Color of the car class as 0xRRGGBB (CarClassColor).
             multiclass: Whether the session has more than one car class
                 (see is_multiclass).
 

@@ -1,6 +1,6 @@
 import math
 
-from backend.components.car_track import CarTrackContext
+from backend.components.car import CarContext
 from backend.components.lap_distance import LapDistanceComponent
 from backend.components.lap_time import LapTimeComponent
 
@@ -123,7 +123,7 @@ class TrackTimeLineComponent:
             self._track_id, self._class_id, self._est_lap_time = binding
             self.clear()
 
-    def record(self, car: CarTrackContext) -> None:
+    def record(self, car: CarContext) -> None:
         """
         Record one sample of a car of the time line's class.
 

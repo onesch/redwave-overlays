@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from backend.components.car import CarContext
+
 
 @dataclass(frozen=True)
 class RadarContext:
@@ -8,12 +10,10 @@ class RadarContext:
 
     Attributes:
         player_idx (int):
-            Index of the player's car in the lap_dist_pct list.
-        drivers (dict[int, dict]):
-            Race drivers keyed by car index, without the pace car
-            (see DriverComponent.race_drivers).
-        is_pitroad (list[bool]):
-            Whether each car is on pit road (CarIdxOnPitRoad).
+            Car index of the player.
+        cars (dict[int, CarContext]):
+            Race cars keyed by car index, without the pace car
+            (see CarComponent.race_cars).
         dist_ahead (float):
             Distance to the car ahead in meters (CarDistAhead), a very
             large value (500000) without a car ahead.
@@ -23,19 +23,15 @@ class RadarContext:
         car_left_right (int):
             Sides of the player with cars (CarLeftRight), one of the
             irsdk.CarLeftRight values.
-        lap_dist_pct (list[float]):
-            List of lap distance percentages for all cars in the session.
         track_length_m (float):
             Track length in meters.
             
     Used by RadarService to pass pre-fetched, consistent telemetry data
-    into snapshot builders.
+    into the snapshot.
     """
     player_idx: int
-    drivers: dict[int, dict]
-    is_pitroad: list[bool]
+    cars: dict[int, CarContext]
     dist_ahead: float
     dist_behind: float
     car_left_right: int
-    lap_dist_pct: list[float]
     track_length_m: float
