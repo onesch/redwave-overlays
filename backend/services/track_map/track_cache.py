@@ -24,7 +24,7 @@ def _validate_entry(entry: Any) -> dict[str, Any]:
     """
     Validate a cached entry and normalize it.
 
-    The entry has the same shape as the result of fetch_track_geometry,
+    The entry has the same shape as the geometry from the Track Map API,
     and is checked by the same TrackGeometry model as an API response.
 
     :raises TypeError: if the entry is not an object.
@@ -71,7 +71,7 @@ class TrackGeometryCache:
         Cache the geometry of a track in memory and save the cache file.
 
         :param track_id: iRacing track ID.
-        :param geometry: validated geometry from fetch_track_geometry.
+        :param geometry: validated geometry from the Track Map API.
         """
         # Serialize writers so two saves never overwrite each other.
         with self._lock:

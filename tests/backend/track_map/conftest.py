@@ -1,8 +1,10 @@
+import httpx
 import pytest
 from types import SimpleNamespace
 
 from backend.components.driver import DriverComponent
 from backend.services.track_map import service as track_map_service
+from backend.services.track_map import track_api
 from backend.services.track_map.context import TrackMapContext
 from backend.services.track_map.service import (
     TrackMapCarBuilder,
@@ -70,6 +72,7 @@ def fake_fetch(monkeypatch) -> SimpleNamespace:
     Replaces the Track Map API request so tests never hit the network.
     Records requested track ids in `calls`; set `geometry` to change
     the returned value (None simulates a failed request).
+    The fake_get fixture of test_track_api.py replaces it.
     """
     fake = SimpleNamespace(
         calls=[],
@@ -79,12 +82,28 @@ def fake_fetch(monkeypatch) -> SimpleNamespace:
         },
     )
 
-    def _fetch(track_id):
-        fake.calls.append(track_id)
-        return fake.geometry
+    def _get(url, timeout):
+        fake.calls.append(int(url.rsplit("/", 1)[-1]))
+        return httpx.Response(
+            200 if fake.geometry else 500,
+            request=httpx.Request("GET", url),
+            json=fake.geometry or {"error": "Internal error"},
+        )
 
-    monkeypatch.setattr(track_map_service, "fetch_track_geometry", _fetch)
+    monkeypatch.setattr(track_api.httpx, "get", _get)
     return fake
+
+
+@pytest.fixture
+def fake_clock(monkeypatch) -> SimpleNamespace:
+    """
+    Replaces the clock of the track geometry loader; set `now` to move the time.
+    """
+    clock = SimpleNamespace(now=1000.0)
+    monkeypatch.setattr(
+        track_api, "time", SimpleNamespace(monotonic=lambda: clock.now)
+    )
+    return clock
 
 
 @pytest.fixture

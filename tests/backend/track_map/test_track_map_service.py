@@ -193,27 +193,6 @@ def test_snapshot_contains_multiclass_and_track(mock_service):
     assert len(snapshot["track"]["points"]) == 3
 
 
-def test_track_is_fetched_once_for_the_same_track(mock_service, fake_fetch):
-    first = mock_service.get_snapshot()
-    second = mock_service.get_snapshot()
-
-    assert fake_fetch.calls == [123]
-    assert first["track"] == second["track"]
-
-
-def test_track_is_fetched_again_after_track_change(
-    mock_values, mock_values_dict, fake_fetch
-):
-    service = TrackMapService(mock_values)
-
-    service.get_snapshot()
-    mock_values_dict["WeekendInfo"]["TrackID"] = 456
-    snapshot = service.get_snapshot()
-
-    assert fake_fetch.calls == [123, 456]
-    assert snapshot["track"]["id"] == 456
-
-
 def test_track_is_loaded_from_disk_cache_after_restart(
     mock_values, fake_fetch, user_data_dir
 ):
@@ -242,18 +221,3 @@ def test_build_context_returns_none_when_no_drivers(irsdk_mock_factory):
     service = TrackMapService(irsdk_mock_factory(values))
     ctx = service._build_context()
     assert ctx is None
-
-
-def test_failed_fetch_returns_no_track_and_is_not_cached(
-    mock_values, fake_fetch, user_data_dir
-):
-    fake_fetch.geometry = None
-
-    snapshot = TrackMapService(mock_values).get_snapshot()
-
-    assert snapshot["track"] is None
-    assert not (user_data_dir / "track_geometry_cache.json.gz").exists()
-
-    # After a restart the track is requested again, not taken from the cache.
-    TrackMapService(mock_values).get_snapshot()
-    assert fake_fetch.calls == [123, 123]

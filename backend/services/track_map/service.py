@@ -9,7 +9,7 @@ from backend.services.base import (
     BaseCarBuilder,
 )
 from backend.services.track_map.context import TrackMapContext
-from backend.services.track_map.track_api import fetch_track_geometry
+from backend.services.track_map.track_api import TrackGeometryLoader
 from backend.services.track_map.track_cache import (
     TRACK_CACHE_FILENAME,
     TrackGeometryCache,
@@ -45,12 +45,9 @@ class TrackMapService(BaseService):
     def __init__(self, irsdk_service):
         self.session = SessionComponent()
 
-        self._current_track_id: int | None = None
-        self._current_track: dict | None = None
-
         # Persistent geometry cache: survives app restarts.
-        self._track_cache = TrackGeometryCache(
-            get_user_data_path() / TRACK_CACHE_FILENAME
+        self._track_loader = TrackGeometryLoader(
+            TrackGeometryCache(get_user_data_path() / TRACK_CACHE_FILENAME)
         )
 
         super().__init__(irsdk_service, TrackMapCarBuilder())
@@ -121,47 +118,5 @@ class TrackMapService(BaseService):
             "is_session_changed": is_session_changed,
             "multiclass": ctx.multiclass,
             "cars": cars,
-            "track": self._get_track(weekend_info["TrackID"]),
+            "track": self._track_loader.get(weekend_info["TrackID"]),
         }
-
-    def _get_track(self, track_id: int) -> dict | None:
-        """
-        Return the geometry of the current track.
-
-        The geometry is looked up once per track: in the persistent cache
-        first, then in the Track Map API, whose answer is saved to the cache.
-        The result is kept until the track changes, also when the API has no
-        geometry, so a failed request is not repeated on every snapshot.
-
-        Examples:
-            ```
-            _get_track(252)  >>> {"id": 252, "points": [...], "start_finish": {...}}
-            _get_track(252)  >>> the same geometry, without the cache and the API
-            _get_track(341)  >>> None    # another track, the API request failed
-            ```
-        Args:
-            track_id: Track of the session (WeekendInfo.TrackID).
-
-        Returns:
-            The track id with the points and the start/finish line of the
-                track (see TrackGeometry), None when the geometry is
-                unavailable.
-        """
-        if track_id == self._current_track_id:
-            return self._current_track
-
-        self._current_track_id = track_id
-
-        geometry = self._track_cache.get(track_id)
-        if geometry is None:
-            geometry = fetch_track_geometry(track_id)
-
-            if geometry is not None:
-                self._track_cache.put(track_id, geometry)
-
-        if geometry is None:
-            self._current_track = None
-        else:
-            self._current_track = {"id": track_id, **geometry}
-
-        return self._current_track
