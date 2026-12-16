@@ -1,5 +1,7 @@
 import pytest
 
+from backend.services.base import BaseService
+
 
 # --- Positive tests ---
 
@@ -48,12 +50,19 @@ def test_get_snapshot_returns_empty_when_context_is_none(mock_service):
     assert result == {"status": "waiting"}
 
 
-def test_build_context_not_implemented(mock_service):
-    with pytest.raises(NotImplementedError):
-        mock_service._build_context()
+@pytest.mark.parametrize(
+    "implemented,missing",
+    [
+        ("_build_context", "_build_snapshot"),
+        ("_build_snapshot", "_build_context"),
+    ],
+)
+def test_service_without_a_required_method_cannot_be_created(
+    implemented, missing
+):
+    service_class = type(
+        "IncompleteService", (BaseService,), {implemented: lambda self: None}
+    )
 
-
-def test_build_snapshot_not_implemented(mock_service, mock_ctx):
-    ctx = mock_ctx()
-    with pytest.raises(NotImplementedError):
-        mock_service._build_snapshot(ctx)
+    with pytest.raises(TypeError, match=missing):
+        service_class(irsdk_service=None, builder=None)

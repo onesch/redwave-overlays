@@ -1,3 +1,4 @@
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any
 
@@ -55,7 +56,7 @@ class BaseCarBuilder:
         }
 
 
-class BaseService:
+class BaseService(ABC):
     """
     Base service implementing the snapshot lifecycle.
 
@@ -63,6 +64,9 @@ class BaseService:
         - build context
         - build snapshot
         - return empty snapshot if context is unavailable
+
+    A service must implement _build_context and _build_snapshot, otherwise
+    it cannot be created.
     """
     def __init__(self, irsdk_service, builder: BaseCarBuilder | None):
         self.irsdk = irsdk_service
@@ -84,17 +88,17 @@ class BaseService:
         snapshot["location"] = self.irsdk.get_car_location()
         return snapshot
 
-    def _build_context(self):
+    @abstractmethod
+    def _build_context(self) -> Any | None:
         """
-        Collect and validate session data.
+        Collect the session data, None when it is unavailable.
         """
-        raise NotImplementedError
 
-    def _build_snapshot(self, ctx) -> dict:
+    @abstractmethod
+    def _build_snapshot(self, ctx: Any) -> dict[str, Any]:
         """
         Build the snapshot using prepared context.
         """
-        raise NotImplementedError
 
     def _empty_snapshot(self) -> dict:
         """

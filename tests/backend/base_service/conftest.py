@@ -8,13 +8,26 @@ from backend.services.base import (
 )
 
 
+class StubService(BaseService):
+    """
+    The smallest service: BaseService is abstract and cannot be created.
+    The tests replace its methods when they need other data.
+    """
+
+    def _build_context(self):
+        return None
+
+    def _build_snapshot(self, ctx):
+        return {"status": "ok"}
+
+
 @pytest.fixture
 def mock_service(mock_builder, mock_irsdk_service) -> BaseService:
     """
-    Returns an initialized BaseService object
+    Returns an initialized StubService object
     with real builder and mocked irsdk.
     """
-    return BaseService(
+    return StubService(
         irsdk_service=mock_irsdk_service,
         builder=mock_builder,
     )
