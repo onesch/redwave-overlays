@@ -29,9 +29,9 @@ class TrackMapCarBuilder(BaseCarBuilder):
         car = super().build(idx, ctx)
         # Specific fields
         driver = ctx.drivers[idx]
-        car["class_id"] = driver.get("CarClassID")
+        car["class_id"] = driver["CarClassID"]
         car["class_color"] = CarClassComponent.class_color(
-            driver.get("CarClassColor"), ctx.multiclass
+            driver["CarClassColor"], ctx.multiclass
         )
         car["lap_relation"] = LapRelationComponent.relation(
             ctx.lap_deltas.get(idx)

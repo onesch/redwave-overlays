@@ -83,8 +83,8 @@ def test_leaderboard_no_drivers_returns_error(irsdk_mock_factory):
 def test_is_multiclass_returns_false_for_single_class(mock_ctx):
     ctx = mock_ctx(
         drivers=[
-            {"CarIdx": 0, "CarClassID": 1, "CarClassEstLapTime": 80.0},
-            {"CarIdx": 1, "CarClassID": 1, "CarClassEstLapTime": 80.0},
+            {"CarIdx": 0, "CarIsPaceCar": 0, "CarClassID": 1, "CarClassEstLapTime": 80.0},
+            {"CarIdx": 1, "CarIsPaceCar": 0, "CarClassID": 1, "CarClassEstLapTime": 80.0},
         ]
     )
     assert CarClassComponent.is_multiclass(ctx.drivers) is False
@@ -93,8 +93,8 @@ def test_is_multiclass_returns_false_for_single_class(mock_ctx):
 def test_is_multiclass_returns_true_for_multiple_classes(mock_ctx):
     ctx = mock_ctx(
         drivers=[
-            {"CarIdx": 0, "CarClassID": 1, "CarClassEstLapTime": 80.0},
-            {"CarIdx": 1, "CarClassID": 2, "CarClassEstLapTime": 90.0},
+            {"CarIdx": 0, "CarIsPaceCar": 0, "CarClassID": 1, "CarClassEstLapTime": 80.0},
+            {"CarIdx": 1, "CarIsPaceCar": 0, "CarClassID": 2, "CarClassEstLapTime": 90.0},
         ]
     )
     assert CarClassComponent.is_multiclass(ctx.drivers) is True
@@ -254,6 +254,7 @@ def test_build_context_matches_drivers_and_telemetry_by_car_index(
                 "Drivers": [
                     {
                         "CarIdx": 0,
+                        "CarIsPaceCar": 0,
                         "UserName": "Driver1",
                         "IRating": 2000,
                         "CarClassID": 1,
@@ -261,6 +262,7 @@ def test_build_context_matches_drivers_and_telemetry_by_car_index(
                     },
                     {
                         "CarIdx": 2,
+                        "CarIsPaceCar": 0,
                         "UserName": "Driver3",
                         "IRating": 1700,
                         "CarClassID": 2,
@@ -406,11 +408,11 @@ def test_track_time_line_records_player_class_cars_off_pit_road(
     mock_service.track_time_line = RecordingTimeLine()
     ctx = mock_ctx(
         drivers=[
-            {"CarIdx": 0, "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"CarIdx": 1, "CarClassID": 2, "CarClassEstLapTime": 90.0},
+            {"CarIdx": 0, "CarIsPaceCar": 0, "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 1, "CarIsPaceCar": 0, "CarClassID": 2, "CarClassEstLapTime": 90.0},
             # Another car model of the player's class.
-            {"CarIdx": 2, "CarClassID": 1, "CarClassEstLapTime": 102.0},
-            {"CarIdx": 3, "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            {"CarIdx": 2, "CarIsPaceCar": 0, "CarClassID": 1, "CarClassEstLapTime": 102.0},
+            {"CarIdx": 3, "CarIsPaceCar": 0, "CarClassID": 1, "CarClassEstLapTime": 100.0},
         ],
         lap_dist_pct=[0.1, 0.2, 0.3, 0.4],
         est_times=[10.0, 20.0, 30.0, 40.0],
@@ -437,7 +439,7 @@ def test_track_time_line_is_bound_to_track_class_and_player_lap_time(
         {"TrackID": 123} if key == "WeekendInfo" else None
     )
     ctx = mock_ctx(
-        drivers=[{"CarIdx": 0, "CarClassID": 1, "CarClassEstLapTime": 100.0}],
+        drivers=[{"CarIdx": 0, "CarIsPaceCar": 0, "CarClassID": 1, "CarClassEstLapTime": 100.0}],
         lap_dist_pct=[0.1],
         est_times=[10.0],
         is_pitroad=[False],

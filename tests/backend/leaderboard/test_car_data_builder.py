@@ -70,10 +70,8 @@ def test_build_takes_pit_label_from_context(mock_builder, mock_ctx):
     assert mock_builder.build(1, ctx)["pit_label"] is None
 
 
-def test_build_matches_radio_by_driver_car_idx(mock_builder, mock_ctx):
-    ctx = mock_ctx(radio_transmit_car_idx=42)
-    ctx.drivers[1]["CarIdx"] = 42
+def test_build_matches_radio_by_car_idx(mock_builder, mock_ctx):
+    ctx = mock_ctx(radio_transmit_car_idx=1)
 
-    result = mock_builder.build(1, ctx)
-
-    assert result["is_radio_transmitting"] is True
+    assert mock_builder.build(1, ctx)["is_radio_transmitting"] is True
+    assert mock_builder.build(0, ctx)["is_radio_transmitting"] is False

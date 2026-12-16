@@ -86,7 +86,7 @@ class LeaderboardService(BaseService):
                 drivers=drivers,
                 class_id=class_id,
             )
-            for class_id in {driver.get("CarClassID") for driver in drivers.values()}
+            for class_id in {driver["CarClassID"] for driver in drivers.values()}
         }
 
         # iRating, calculated from the places.
@@ -288,7 +288,7 @@ class LeaderboardService(BaseService):
         for idx, driver in drivers.items():
             # iRacing sends 0 for a driver without an iRating (an AI driver,
             # a spectator).
-            irating = driver.get("IRating")
+            irating = driver["IRating"]
             if irating <= 0:
                 continue
 
@@ -296,7 +296,7 @@ class LeaderboardService(BaseService):
                 CarIRatingContext(
                     car_idx=idx,
                     irating=irating,
-                    class_id=driver.get("CarClassID"),
+                    class_id=driver["CarClassID"],
                     place=places[idx],
                 )
             )
@@ -328,7 +328,7 @@ class LeaderboardService(BaseService):
             The SOF, 0 without drivers with an iRating.
         """
         if ctx.multiclass:
-            player_class_id = ctx.drivers[ctx.player_idx].get("CarClassID")
+            player_class_id = ctx.drivers[ctx.player_idx]["CarClassID"]
             cars = [car for car in cars if car.class_id == player_class_id]
 
         return IRatingComponent.sof([car.irating for car in cars])

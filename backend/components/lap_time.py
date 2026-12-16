@@ -91,7 +91,7 @@ class LapTimeComponent:
         return cls.fastest_lap(
             best_lap_times[idx]
             for idx, driver in drivers.items()
-            if driver.get("CarClassID") == class_id
+            if driver["CarClassID"] == class_id
         )
 
     @classmethod

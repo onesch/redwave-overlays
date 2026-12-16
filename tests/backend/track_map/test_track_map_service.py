@@ -30,12 +30,14 @@ def test_is_session_changed_returns_true_on_session_update(
             "Drivers": [
                 {
                     "CarIdx": 0,
+                    "CarIsPaceCar": 0,
                     "CarNumber": "12",
                     "CarClassColor": 16711680,
                     "CarClassID": 1,
                 },
                 {
                     "CarIdx": 1,
+                    "CarIsPaceCar": 0,
                     "CarNumber": "8",
                     "CarClassColor": 16711680,
                     "CarClassID": 1,
@@ -66,8 +68,8 @@ def test_build_context_multiclass_flag(irsdk_mock_factory):
     values = {
         "DriverInfo": {
             "Drivers": [
-                {"CarIdx": 0, "CarClassID": 1},
-                {"CarIdx": 1, "CarClassID": 2},
+                {"CarIdx": 0, "CarIsPaceCar": 0, "CarClassID": 1},
+                {"CarIdx": 1, "CarIsPaceCar": 0, "CarClassID": 2},
             ]
         },
         "PlayerCarIdx": 0,
@@ -84,8 +86,8 @@ def test_build_context_ignores_pace_car_class(irsdk_mock_factory):
     values = {
         "DriverInfo": {
             "Drivers": [
-                {"CarIdx": 0, "UserName": "Driver1", "CarClassID": 5},
-                {"CarIdx": 1, "UserName": "Driver2", "CarClassID": 5},
+                {"CarIdx": 0, "CarIsPaceCar": 0, "UserName": "Driver1", "CarClassID": 5},
+                {"CarIdx": 1, "CarIsPaceCar": 0, "UserName": "Driver2", "CarClassID": 5},
                 {
                     "CarIdx": 2,
                     "UserName": "Pace Car",
@@ -116,8 +118,8 @@ def test_snapshot_cars_contain_class_colors_in_multiclass_sessions(
     irsdk_mock_factory, mock_values_dict
 ):
     drivers = [
-        {"CarIdx": 0, "CarNumber": "12", "CarClassColor": 0xFF0000, "CarClassID": 1},
-        {"CarIdx": 1, "CarNumber": "8", "CarClassColor": 0x0000FF, "CarClassID": 2},
+        {"CarIdx": 0, "CarIsPaceCar": 0, "CarNumber": "12", "CarClassColor": 0xFF0000, "CarClassID": 1},
+        {"CarIdx": 1, "CarIsPaceCar": 0, "CarNumber": "8", "CarClassColor": 0x0000FF, "CarClassID": 2},
     ]
     values = {**mock_values_dict, "DriverInfo": {"Drivers": drivers}}
 
@@ -164,8 +166,8 @@ def test_snapshot_cars_are_identified_by_car_index(
     # Car index 1 has no driver; the player has CarIdx 2, past the end of
     # the two drivers.
     drivers = [
-        {"CarIdx": 0, "CarNumber": "12", "CarClassColor": 0xFF0000, "CarClassID": 1},
-        {"CarIdx": 2, "CarNumber": "99", "CarClassColor": 0xFF0000, "CarClassID": 1},
+        {"CarIdx": 0, "CarIsPaceCar": 0, "CarNumber": "12", "CarClassColor": 0xFF0000, "CarClassID": 1},
+        {"CarIdx": 2, "CarIsPaceCar": 0, "CarNumber": "99", "CarClassColor": 0xFF0000, "CarClassID": 1},
     ]
     values = {
         **mock_values_dict,

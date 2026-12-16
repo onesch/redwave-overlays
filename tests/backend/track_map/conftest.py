@@ -124,12 +124,14 @@ def mock_values_dict() -> dict:
             "Drivers": [
                 {
                     "CarIdx": 0,
+                    "CarIsPaceCar": 0,
                     "CarNumber": "12",
                     "CarClassColor": 16711680,
                     "CarClassID": 1,
                 },
                 {
                     "CarIdx": 1,
+                    "CarIsPaceCar": 0,
                     "CarNumber": "8",
                     "CarClassColor": 16711680,
                     "CarClassID": 1,

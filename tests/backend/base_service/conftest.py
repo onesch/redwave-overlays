@@ -50,8 +50,8 @@ def mock_ctx():
 
     defaults = {
         "drivers": [
-            {"CarIdx": 0, "UserName": "Driver1", "CarNumber": "12"},
-            {"CarIdx": 1, "UserName": "Driver2", "CarNumber": "8"},
+            {"CarIdx": 0, "CarIsPaceCar": 0, "UserName": "Driver1", "CarNumber": "12"},
+            {"CarIdx": 1, "CarIsPaceCar": 0, "UserName": "Driver2", "CarNumber": "8"},
         ],
         "positions": [1, 2],
         "class_positions": [0, 1],

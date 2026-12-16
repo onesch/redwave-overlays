@@ -7,6 +7,24 @@ from backend.components.track_time_line import (
 )
 
 
+CLASS_COLORS = {1: 0xFF0000, 2: 0x0000FF}
+
+
+def driver(idx, name, class_id=1, est_lap_time=100.0) -> dict:
+    """A DriverInfo.Drivers entry with the fields the leaderboard reads."""
+    return {
+        "CarIdx": idx,
+        "CarIsPaceCar": 0,
+        "CarNumber": str(idx),
+        "UserName": name,
+        "IRating": 2000,
+        "LicString": "A 4.99",
+        "CarClassID": class_id,
+        "CarClassColor": CLASS_COLORS[class_id],
+        "CarClassEstLapTime": est_lap_time,
+    }
+
+
 # --- collect_candidates ---
 
 
@@ -16,11 +34,11 @@ def test_collect_candidates_orders_ahead_and_behind_by_distance_gap(
 ):
     ctx = mock_ctx(
         drivers=[
-            {"CarIdx": 0, "UserName": "me", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"CarIdx": 1, "UserName": "ahead_far", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"CarIdx": 2, "UserName": "ahead_close", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"CarIdx": 3, "UserName": "behind_far", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"CarIdx": 4, "UserName": "behind_close", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            driver(0, "me"),
+            driver(1, "ahead_far"),
+            driver(2, "ahead_close"),
+            driver(3, "behind_far"),
+            driver(4, "behind_close"),
         ],
         positions=[1, 2, 3, 4, 5],
         class_positions=[1, 2, 3, 4, 5],
@@ -43,9 +61,9 @@ def test_collect_candidates_orders_ahead_and_behind_by_distance_gap(
 def test_collect_candidates_wraparound_neighbor_detection(mock_neighbors, mock_ctx):
     ctx = mock_ctx(
         drivers=[
-            {"CarIdx": 0, "UserName": "me", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"CarIdx": 1, "UserName": "ahead_across_line", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"CarIdx": 2, "UserName": "behind_across_line", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            driver(0, "me"),
+            driver(1, "ahead_across_line"),
+            driver(2, "behind_across_line"),
         ],
         lap_dist_pct=[0.98, 0.02, 0.95],
         laps_started=[5, 6, 5],
@@ -74,34 +92,10 @@ def test_other_class_cars_are_kept_in_neighbors_by_lap_distance(
 ):
     ctx = mock_ctx(
         drivers=[
-            {
-                "CarIdx": 0,
-                "UserName": "me",
-                "CarClassID": 1,
-                "CarClassEstLapTime": 100.0,
-                "CarClassColor": 0xFF0000,
-            },
-            {
-                "CarIdx": 1,
-                "UserName": "same_class",
-                "CarClassID": 1,
-                "CarClassEstLapTime": 100.0,
-                "CarClassColor": 0xFF0000,
-            },
-            {
-                "CarIdx": 2,
-                "UserName": "traffic_ahead",
-                "CarClassID": 2,
-                "CarClassEstLapTime": 80.0,
-                "CarClassColor": 0x0000FF,
-            },
-            {
-                "CarIdx": 3,
-                "UserName": "traffic_behind",
-                "CarClassID": 2,
-                "CarClassEstLapTime": 80.0,
-                "CarClassColor": 0x0000FF,
-            },
+            driver(0, "me"),
+            driver(1, "same_class"),
+            driver(2, "traffic_ahead", class_id=2, est_lap_time=80.0),
+            driver(3, "traffic_behind", class_id=2, est_lap_time=80.0),
         ],
         lap_dist_pct=[0.5, 0.6, 0.7, 0.4],
         laps_started=[5, 5, 5, 5],
@@ -128,28 +122,10 @@ def make_traffic_ctx(mock_ctx, **overrides):
     """The player, a GT3 car of another model and a car of another class."""
     values = dict(
         drivers=[
-            {
-                "CarIdx": 0,
-                "UserName": "me",
-                "CarClassID": 1,
-                "CarClassEstLapTime": 100.0,
-                "CarClassColor": 0xFF0000,
-            },
+            driver(0, "me"),
             # Same class, another car model: a 2% slower reference lap.
-            {
-                "CarIdx": 1,
-                "UserName": "same_class",
-                "CarClassID": 1,
-                "CarClassEstLapTime": 102.0,
-                "CarClassColor": 0xFF0000,
-            },
-            {
-                "CarIdx": 2,
-                "UserName": "traffic_ahead",
-                "CarClassID": 2,
-                "CarClassEstLapTime": 80.0,
-                "CarClassColor": 0x0000FF,
-            },
+            driver(1, "same_class", est_lap_time=102.0),
+            driver(2, "traffic_ahead", class_id=2, est_lap_time=80.0),
         ],
         lap_dist_pct=[0.5, 0.6, 0.7],
         laps_started=[5, 5, 5],
@@ -204,9 +180,9 @@ def test_time_gaps_fall_back_until_the_time_line_has_data(mock_neighbors, mock_c
 def test_collect_candidates_skips_cars_off_the_track(mock_neighbors, mock_ctx):
     ctx = mock_ctx(
         drivers=[
-            {"CarIdx": 0, "UserName": "me", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"CarIdx": 1, "UserName": "valid", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"CarIdx": 2, "UserName": "off_track", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            driver(0, "me"),
+            driver(1, "valid"),
+            driver(2, "off_track"),
         ],
         lap_dist_pct=[0.5, 0.6, -1],
         laps_started=[5, 5, 5],
@@ -289,12 +265,7 @@ def make_field_ctx(mock_ctx, cars_ahead, cars_behind, **overrides):
     count = len(dists)
     values = dict(
         drivers=[
-            {
-                "CarIdx": idx,
-                "UserName": name,
-                "CarClassID": 1,
-                "CarClassEstLapTime": 100.0,
-            }
+            driver(idx, name)
             for idx, name in enumerate(names)
         ],
         lap_dist_pct=dists,
@@ -345,10 +316,10 @@ def test_neighbors_take_lap_relation_from_context_lap_deltas(
 ):
     ctx = mock_ctx(
         drivers=[
-            {"CarIdx": 0, "UserName": "me", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"CarIdx": 1, "UserName": "lap_ahead", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"CarIdx": 2, "UserName": "same_lap", "CarClassID": 1, "CarClassEstLapTime": 100.0},
-            {"CarIdx": 3, "UserName": "lap_behind", "CarClassID": 1, "CarClassEstLapTime": 100.0},
+            driver(0, "me"),
+            driver(1, "lap_ahead"),
+            driver(2, "same_lap"),
+            driver(3, "lap_behind"),
         ],
         lap_dist_pct=[0.5, 0.6, 0.7, 0.4],
         laps_started=[5, 6, 5, 4],

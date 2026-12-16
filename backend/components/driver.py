@@ -44,25 +44,22 @@ class DriverComponent:
         """
         Return True when a DriverInfo.Drivers entry is the pace car.
 
-        iRacing flags the pace car with CarIsPaceCar; older sessions only
-        name it "Pace Car". The pace car is not a racing car, so it is left
-        out of the race drivers (see race_drivers).
+        iRacing flags the pace car with CarIsPaceCar, for the other cars it
+        sends 0. The pace car is not a racing car, so it is left out of the
+        race drivers (see race_drivers).
 
         Examples:
             ```
-            is_pace_car({"CarIsPaceCar": 1})                              >>> True
-            is_pace_car({"UserName": "Pace Car"})                         >>> True
+            is_pace_car({"UserName": "Pace Car", "CarIsPaceCar": 1})      >>> True
             is_pace_car({"UserName": "Name Lastname", "CarIsPaceCar": 0}) >>> False
             ```
         Args:
             driver: A DriverInfo.Drivers entry.
 
         Returns:
-            True when flagged by CarIsPaceCar or named "Pace Car".
+            True when flagged by CarIsPaceCar.
         """
-        return bool(driver.get("CarIsPaceCar")) or (
-            driver.get("UserName", "").upper() == "PACE CAR"
-        )
+        return driver["CarIsPaceCar"] == 1
 
     @staticmethod
     def first_name(user_name: str) -> str:

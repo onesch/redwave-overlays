@@ -19,8 +19,8 @@ def test_build_reads_the_telemetry_by_car_index(mock_builder, mock_ctx):
     # Car index 1 has no driver: the driver after it keeps its own CarIdx 2.
     ctx = mock_ctx(
         drivers=[
-            {"CarIdx": 0, "UserName": "Driver1", "CarNumber": "12"},
-            {"CarIdx": 2, "UserName": "Driver3", "CarNumber": "99"},
+            {"CarIdx": 0, "CarIsPaceCar": 0, "UserName": "Driver1", "CarNumber": "12"},
+            {"CarIdx": 2, "CarIsPaceCar": 0, "UserName": "Driver3", "CarNumber": "99"},
         ],
         lap_dist_pct=[0.3, -1, 0.6],
         is_pitroad=[False, False, True],

@@ -35,7 +35,7 @@ def mock_ctx(mock_values: dict) -> RadarContext:
         data = {**defaults, **overrides}
         # Every car is a race car on the track, unless a test sets otherwise.
         cars = range(len(data["lap_dist_pct"]))
-        data.setdefault("drivers", [{"CarIdx": idx} for idx in cars])
+        data.setdefault("drivers", [{"CarIdx": idx, "CarIsPaceCar": 0} for idx in cars])
         data.setdefault("is_pitroad", [False for _ in cars])
         # Keyed by car index like RadarService._build_context() does.
         data["drivers"] = DriverComponent.race_drivers(data["drivers"])
@@ -55,7 +55,7 @@ def mock_values(irsdk_mock_factory) -> dict:
         "CarDistAhead": 5.0,
         "CarDistBehind": 6.0,
         "CarLeftRight": 0,
-        "DriverInfo": {"Drivers": [{"CarIdx": 0}, {"CarIdx": 1}]},
+        "DriverInfo": {"Drivers": [{"CarIdx": 0, "CarIsPaceCar": 0}, {"CarIdx": 1, "CarIsPaceCar": 0}]},
         "CarIdxLapDistPct": [0.50, 0.51],
         "CarIdxOnPitRoad": [False, False],
         "PlayerCarIdx": 0,

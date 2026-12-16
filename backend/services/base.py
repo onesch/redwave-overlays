@@ -50,7 +50,7 @@ class BaseCarBuilder:
 
         return {
             "car_idx": idx,
-            "car_number": driver.get("CarNumber"),
+            "car_number": driver["CarNumber"],
             "lap_dist_pct": ctx.lap_dist_pct[idx],
             "is_in_pitroad": ctx.is_pitroad[idx],
         }

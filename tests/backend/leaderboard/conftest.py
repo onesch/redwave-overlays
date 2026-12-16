@@ -112,6 +112,7 @@ def mock_values(irsdk_mock_factory):
         drivers = [
             {
                 "CarIdx": 0,
+                "CarIsPaceCar": 0,
                 "UserID": 101,
                 "UserName": "Driver1",
                 "IRating": 2000,
@@ -123,6 +124,7 @@ def mock_values(irsdk_mock_factory):
             },
             {
                 "CarIdx": 1,
+                "CarIsPaceCar": 0,
                 "UserID": 102,
                 "UserName": "Driver2",
                 "IRating": 1800,
@@ -134,6 +136,7 @@ def mock_values(irsdk_mock_factory):
             },
             {
                 "CarIdx": 2,
+                "CarIsPaceCar": 0,
                 "UserID": 103,
                 "UserName": "Driver3",
                 "IRating": 1700,
