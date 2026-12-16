@@ -1,15 +1,20 @@
 from dataclasses import dataclass, field
 
+from backend.components.car import CarContext
 from backend.components.track_time_line import TrackTimeLineComponent
-from backend.services.base import SessionStateContext
 
 
 @dataclass
-class LeaderboardContext(SessionStateContext):
+class LeaderboardContext:
     """
     Container for leaderboard telemetry data for a racing session.
 
     Attributes:
+        cars (dict[int, CarContext]):
+            Race cars keyed by car index, without the pace car
+            (see CarComponent.race_cars).
+        multiclass (bool):
+            Whether the session contains multiple car classes.
         player_idx (int):
             Car index of the player, read once per snapshot.
         positions (list[int]):
@@ -58,11 +63,12 @@ class LeaderboardContext(SessionStateContext):
             Pit label of each car with a pit stop ("IN L5", "OUT L6", "L6"),
             keyed by car index (see PitStopComponent).
 
-    Used by NeighborsService to choose the cars around the player and by
-    LeaderboardService to build the leaderboard rows.
+    Used by LeaderboardService to build the leaderboard rows.
     """
 
     # Telemetry, read from irsdk when the context is created.
+    cars: dict[int, CarContext]
+    multiclass: bool
     player_idx: int
     positions: list[int]
     class_positions: list[int]

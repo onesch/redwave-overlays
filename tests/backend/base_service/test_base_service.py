@@ -6,19 +6,14 @@ from backend.services.base import BaseService
 # --- Positive tests ---
 
 
-def test_get_snapshot_calls_build_snapshot_when_context_exists(
-    mock_service, mock_ctx
-):
-    mock_service._build_context = lambda: mock_ctx
-    mock_service._build_snapshot = lambda c: {
-        "status": "ok",
-        "cars": [c.cars[0].number],
-    }
+def test_get_snapshot_calls_build_snapshot_when_context_exists(mock_service):
+    mock_service._build_context = lambda: "context"
+    mock_service._build_snapshot = lambda ctx: {"status": "ok", "built_from": ctx}
 
     result = mock_service.get_snapshot()
 
     assert result["status"] == "ok"
-    assert "12" in result["cars"]
+    assert result["built_from"] == "context"
 
 
 def test_empty_snapshot_returns_correct_structure(mock_service):

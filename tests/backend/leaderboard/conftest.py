@@ -3,7 +3,6 @@ from typing import Callable
 
 from backend.components.car import CarComponent
 from backend.components.position import PositionComponent
-from backend.services.leaderboard.neighbors import NeighborsService
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import LeaderboardService
 from car_factory import make_driver
@@ -16,15 +15,6 @@ def mock_service(mock_values: Callable) -> LeaderboardService:
     """
 
     return LeaderboardService(mock_values())
-
-
-@pytest.fixture
-def mock_neighbors() -> NeighborsService:
-    """
-    Returns the NeighborsService.
-    """
-
-    return NeighborsService()
 
 
 @pytest.fixture

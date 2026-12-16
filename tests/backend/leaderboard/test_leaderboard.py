@@ -1,6 +1,7 @@
 import pytest
 
 from backend.components.irating import CarIRatingContext
+from backend.components.neighbors import NeighborContext
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import LeaderboardService
 from car_factory import make_car, make_cars, make_driver, make_pace_car
@@ -35,20 +36,16 @@ def test_build_session_progress_estimates_the_laps_of_a_time_limited_session(
     assert data["laps_total"] == "~9.0"
 
 
-@pytest.mark.parametrize(
-    "player_idx,best_lap_times,expected",
-    [
-        (0, [79.5, 81.0], 79.5),
-        # No completed lap yet: the reference lap of the car model (80.0).
-        (1, [79.5, 0], 80.0),
-    ],
-)
-def test_player_lap_time_returns_best_or_reference_lap(
-    mock_ctx, player_idx, best_lap_times, expected
+def test_build_session_progress_uses_the_reference_lap_without_a_best_lap(
+    mock_service, mock_ctx
 ):
-    ctx = mock_ctx(best_lap_times=best_lap_times)
+    # Race of 10 laps, car 1 has no completed lap yet: the reference lap of
+    # its car model is 80.0 s, 10 * 80.0 = 800 s.
+    ctx = mock_ctx(best_lap_times=[79.5, 0, 0])
 
-    assert LeaderboardService._player_lap_time(player_idx, ctx) == expected
+    data = mock_service._build_session_progress(player_idx=1, ctx=ctx)
+
+    assert data["time_total"] == "~00:13m"
 
 
 def test_leaderboard_snapshot_structure(mock_service):
@@ -393,9 +390,9 @@ def test_build_car_data_matches_radio_by_car_idx(mock_service, mock_ctx):
 
 def test_build_neighbors_adds_absolute_rounded_time_gaps(mock_service, mock_ctx):
     neighbors = [
-        {"idx": 1, "gap_pct": 0.12345, "gap_sec": 12.3456},
-        {"idx": 2, "gap_pct": -0.98765, "gap_sec": -98.765},
-        {"idx": 1, "gap_pct": 0.1, "gap_sec": None},
+        NeighborContext(idx=1, gap_pct=0.12345, gap_sec=12.3456),
+        NeighborContext(idx=2, gap_pct=-0.98765, gap_sec=-98.765),
+        NeighborContext(idx=1, gap_pct=0.1, gap_sec=None),
     ]
 
     rows = mock_service._build_neighbors(neighbors, mock_ctx())
@@ -411,7 +408,7 @@ def test_build_neighbors_adds_absolute_rounded_time_gaps(mock_service, mock_ctx)
 def test_build_neighbors_takes_lap_relation_from_context(
     mock_service, mock_ctx, lap_deltas, expected
 ):
-    neighbors = [{"idx": 1, "gap_pct": 0.1, "gap_sec": 8.0}]
+    neighbors = [NeighborContext(idx=1, gap_pct=0.1, gap_sec=8.0)]
 
     rows = mock_service._build_neighbors(neighbors, mock_ctx(lap_deltas=lap_deltas))
 

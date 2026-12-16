@@ -7,13 +7,16 @@ from backend.components.driver import DriverComponent
 from backend.components.irating import CarIRatingContext, IRatingComponent
 from backend.components.lap_relation import LapRelationComponent
 from backend.components.lap_time import LapTimeComponent
+from backend.components.neighbors import NeighborContext, NeighborsComponent
 from backend.components.pit_stop import PitStopComponent
 from backend.components.position import PositionComponent
 from backend.components.session import SessionComponent
 from backend.components.track_time_line import TrackTimeLineComponent
 from backend.services.base import BaseService
 from backend.services.leaderboard.context import LeaderboardContext
-from backend.services.leaderboard.neighbors import NeighborsService
+
+# Rows of the leaderboard above and below the player.
+NEIGHBORS_PER_SIDE = 3
 
 
 class LeaderboardService(BaseService):
@@ -21,7 +24,6 @@ class LeaderboardService(BaseService):
 
     def __init__(self, irsdk_service):
         super().__init__(irsdk_service)
-        self.neighbors = NeighborsService()
         # Stateful components: they remember across snapshots, so they live in
         # the service. Stateless components are called on the class.
         self.track_time_line = TrackTimeLineComponent()
@@ -34,7 +36,12 @@ class LeaderboardService(BaseService):
         Overridden method from BaseService.
         """
         player_idx = ctx.player_idx
-        ahead, behind = self.neighbors.get_neighbors(player_idx, ctx)
+        ahead, behind = NeighborsComponent.closest(
+            player=ctx.cars[player_idx],
+            cars=ctx.cars,
+            time_line=ctx.track_time_line,
+            per_side=NEIGHBORS_PER_SIDE,
+        )
 
         return {
             "status": "ok",
@@ -168,7 +175,7 @@ class LeaderboardService(BaseService):
 
     def _build_neighbors(
         self,
-        neighbors: list[dict],
+        neighbors: list[NeighborContext],
         ctx: LeaderboardContext,
     ) -> list[dict[str, Any]]:
         """
@@ -179,13 +186,13 @@ class LeaderboardService(BaseService):
 
         Examples:
             ```
-            {"idx": 4, "gap_pct": -0.12345, "gap_sec": -12.3456}
+            NeighborContext(idx=4, gap_pct=-0.12345, gap_sec=-12.3456)
 
             >>> {**car data of car 4, "lap_relation": None, "gap_sec": 12.35}
             ```
         Args:
             neighbors: Neighbors of one side, the closest first
-                (see NeighborsService.get_neighbors).
+                (see NeighborsComponent.closest).
             ctx: Leaderboard context of the current snapshot.
 
         Returns:
@@ -194,8 +201,8 @@ class LeaderboardService(BaseService):
         rows = []
 
         for neighbor in neighbors:
-            idx = neighbor["idx"]
-            gap_sec = neighbor["gap_sec"]
+            idx = neighbor.idx
+            gap_sec = neighbor.gap_sec
 
             # The side already tells the direction, the overlay shows the
             # absolute gap.

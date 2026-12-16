@@ -1,27 +1,5 @@
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
 from typing import Any
-
-from backend.components.car import CarContext
-
-
-@dataclass
-class SessionStateContext:
-    """
-    Container with session-related telemetry data.
-
-    Attributes:
-        cars (dict[int, CarContext]):
-            Race cars keyed by car index, without the pace car
-            (see CarComponent.race_cars).
-        multiclass (bool):
-            Whether the session contains multiple car classes.
-
-    Used by BaseService implementations to pass pre-fetched,
-    consistent data into the snapshot.
-    """
-    cars: dict[int, CarContext]
-    multiclass: bool
 
 
 class BaseService(ABC):

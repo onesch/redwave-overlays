@@ -29,6 +29,7 @@ def mock_ctx() -> TrackMapContext:
         ),
         "multiclass": False,
         "player_idx": 0,
+        "lap_deltas": {},
     }
 
     def _make_ctx(**overrides):

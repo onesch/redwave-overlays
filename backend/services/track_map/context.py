@@ -1,14 +1,19 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
-from backend.services.base import SessionStateContext
+from backend.components.car import CarContext
 
 
-@dataclass
-class TrackMapContext(SessionStateContext):
+@dataclass(frozen=True)
+class TrackMapContext:
     """
     Container with track map telemetry data.
 
     Attributes:
+        cars (dict[int, CarContext]):
+            Race cars keyed by car index, without the pace car
+            (see CarComponent.race_cars).
+        multiclass (bool):
+            Whether the session contains multiple car classes.
         player_idx (int):
             Car index of the player.
         lap_deltas (dict[int, int]):
@@ -19,5 +24,7 @@ class TrackMapContext(SessionStateContext):
     into the snapshot.
     """
 
+    cars: dict[int, CarContext]
+    multiclass: bool
     player_idx: int
-    lap_deltas: dict[int, int] = field(default_factory=dict)
+    lap_deltas: dict[int, int]
