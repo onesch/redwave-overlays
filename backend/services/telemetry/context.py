@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 
-@dataclass
+@dataclass(frozen=True)
 class TelemetryContext:
     """
     Container with the player's car telemetry data.
