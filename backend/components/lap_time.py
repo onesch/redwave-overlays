@@ -20,7 +20,7 @@ class LapTimeComponent:
 
         Used for CarIdxLastLapTime, CarIdxBestLapTime and CarClassEstLapTime:
         all of them are unknown at 0 or below. Not for CarIdxEstTime, where 0
-        is a car right on the S/F line.
+        is a car exactly on the S/F line.
 
         Examples:
             ```

@@ -127,7 +127,7 @@ def test_time_gap_same_class_corrects_start_finish_wraparound(
 
 
 def test_time_gap_same_class_to_a_car_on_the_start_finish_line():
-    # iRacing sends CarIdxEstTime 0 for a car right on the line.
+    # iRacing sends CarIdxEstTime 0 for a car exactly on the line.
     reference, target = make_pair(
         reference_dist=0.95,
         target_dist=0.0,
