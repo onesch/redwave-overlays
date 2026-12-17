@@ -8,9 +8,15 @@ class LapTimeComponent:
     Lap time values from iRacing: which of them can be used, the fastest
     lap of the session or of a class and the lap time of a car.
 
-    iRacing sends 0 or a negative value when a time is unknown: a car without
-    a completed lap (CarIdxLastLapTime, CarIdxBestLapTime), a car model
-    without a reference lap (CarClassEstLapTime).
+    iRacing sends -1 in CarIdxLastLapTime and CarIdxBestLapTime when the time
+    is unknown:
+
+    - the car has no lap with a counted time yet, or its last lap was not
+      counted (only CarIdxLastLapTime is -1 then);
+    - the car is not in the session world: the driver has left or is being
+      moved to the pits. The times come back together with the car.
+
+    The reference lap of a car model (CarClassEstLapTime) is always known.
     """
 
     @staticmethod
@@ -18,15 +24,15 @@ class LapTimeComponent:
         """
         Return True when a lap time from the telemetry is known.
 
-        Used for CarIdxLastLapTime, CarIdxBestLapTime and CarClassEstLapTime:
-        all of them are unknown at 0 or below. Not for CarIdxEstTime, where 0
-        is a car exactly on the S/F line.
+        Used for the laps a car has driven (CarIdxLastLapTime,
+        CarIdxBestLapTime), which are -1 when unknown (see the class
+        docstring). Not for CarIdxEstTime, where 0 is a car exactly on the
+        S/F line.
 
         Examples:
             ```
             is_valid_lap_time(230.72) >>> True
-            is_valid_lap_time(0.0)    >>> False    # no time yet
-            is_valid_lap_time(-1)     >>> False
+            is_valid_lap_time(-1)     >>> False    # unknown
             ```
         Args:
             lap_time: A time in seconds from the telemetry.
@@ -41,12 +47,13 @@ class LapTimeComponent:
         """
         Return the fastest valid lap time of a collection.
 
-        Unknown times (see is_valid_lap_time) are skipped.
+        Unknown times (see is_valid_lap_time) are skipped, so the best lap of
+        a car that is not in the session world does not count.
 
         Examples:
             ```
-            fastest_lap([0, 81.2, 79.0]) >>> 79.0
-            fastest_lap([0, -1])         >>> None    # no completed lap yet
+            fastest_lap([-1, 81.2, 79.0]) >>> 79.0
+            fastest_lap([-1, -1])         >>> None    # all unknown
             ```
         Args:
             lap_times: Lap times in seconds, e.g. CarIdxBestLapTime.
@@ -73,11 +80,11 @@ class LapTimeComponent:
 
         Examples:
             ```
-            best_lap_times = [82.0, 79.5, 90.0, 0]
+            best_lap_times = [82.0, 79.5, 90.0, -1]
             CarClassID     = [4074, 4074, 2523, 2523]
 
             class_fastest_lap(..., class_id=4074) >>> 79.5
-            class_fastest_lap(..., class_id=2523) >>> 90.0    # 0: no lap yet
+            class_fastest_lap(..., class_id=2523) >>> 90.0    # -1: unknown
             class_fastest_lap(..., class_id=11)   >>> None    # no such class
             ```
         Args:
@@ -99,30 +106,28 @@ class LapTimeComponent:
         cls,
         best_lap: float,
         est_lap_time: float,
-    ) -> float | None:
+    ) -> float:
         """
-        Return the lap time that best describes the pace of a car.
+        Return the lap time to use as the pace of a car.
 
-        The car's own best lap once it has one, until then the reference
-        lap of its car model.
+        The best lap of the car shows its real pace. While it is unknown, the
+        reference lap of the car model is used, which iRacing sends from the
+        start of the session.
 
         Examples:
             ```
             reference_lap_time(best_lap=79.5, est_lap_time=82.0) >>> 79.5
-            reference_lap_time(best_lap=0,    est_lap_time=82.0) >>> 82.0    # no lap yet
-            reference_lap_time(best_lap=0,    est_lap_time=0)    >>> None
+            reference_lap_time(best_lap=-1,   est_lap_time=82.0) >>> 82.0  # unknown
             ```
         Args:
-            best_lap: Best lap of the car (CarIdxBestLapTime).
+            best_lap: Best lap of the car (CarIdxBestLapTime), -1 when
+                unknown.
             est_lap_time: Reference lap of the car model (CarClassEstLapTime).
 
         Returns:
-            The best lap, else the reference lap, None when neither is valid.
+            The best lap in seconds, or the reference lap without a best one.
         """
         if cls.is_valid_lap_time(best_lap):
             return best_lap
 
-        if cls.is_valid_lap_time(est_lap_time):
-            return est_lap_time
-
-        return None
+        return est_lap_time

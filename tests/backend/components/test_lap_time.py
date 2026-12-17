@@ -18,17 +18,17 @@ def test_is_valid_lap_time(lap_time, expected):
 
 
 def test_fastest_lap_ignores_invalid_values():
-    VALUES = [0, 81.2, 79]
+    VALUES = [-1, 81.2, 79]
     assert LapTimeComponent.fastest_lap(VALUES) == pytest.approx(79.0)
 
 
 def test_fastest_lap_returns_none_without_valid_values():
-    VALUES = [0, -1]
+    VALUES = [-1, -1]
     assert LapTimeComponent.fastest_lap(VALUES) is None
 
 
 def test_class_fastest_lap_takes_best_laps_of_the_class():
-    best_lap_times = [82.0, 79.5, 90.0, 0]
+    best_lap_times = [82.0, 79.5, 90.0, -1]
     cars = make_cars(
         make_car(0, class_id=1),
         make_car(1, class_id=1),
@@ -46,8 +46,7 @@ def test_class_fastest_lap_takes_best_laps_of_the_class():
     [
         (79.5, 82.0, 79.5),
         # No completed lap yet: the reference lap of the car model.
-        (0, 83.0, 83.0),
-        (-1, 0, None),
+        (-1, 83.0, 83.0),
     ],
 )
 def test_reference_lap_time_returns_best_or_reference_lap(

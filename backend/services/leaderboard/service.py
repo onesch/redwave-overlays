@@ -419,8 +419,7 @@ class LeaderboardService(BaseService):
             ctx: Leaderboard context of the current snapshot.
 
         Returns:
-            The laps and the formatted times, None for a value that is
-                unknown.
+            The laps started and the formatted laps and times.
         """
         session_info: dict[str, Any] = self.irsdk.get_value("SessionInfo") or {}
 

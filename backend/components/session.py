@@ -89,7 +89,7 @@ class SessionComponent:
     @staticmethod
     def race_time_by_laps(
         session: dict[str, Any],
-        lap_time: float | None,
+        lap_time: float,
     ) -> float | None:
         """
         Estimate how long a race limited by laps lasts.
@@ -105,7 +105,6 @@ class SessionComponent:
             race_time_by_laps(session, 80.0)                           >>> 800.0
             race_time_by_laps({..., "SessionLaps": "unlimited"}, 80.0) >>> None
             race_time_by_laps({"SessionType": "Practice", ...}, 80.0)  >>> None
-            race_time_by_laps(session, None)                           >>> None
             ```
         Args:
             session: The current session (see current_session).
@@ -116,11 +115,7 @@ class SessionComponent:
         """
         session_laps: int | Literal["unlimited"] = session["SessionLaps"]
 
-        if (
-            session_laps != "unlimited"
-            and session["SessionType"] == "Race"
-            and lap_time is not None
-        ):
+        if session_laps != "unlimited" and session["SessionType"] == "Race":
             return session_laps * lap_time
         return None
 
@@ -128,7 +123,7 @@ class SessionComponent:
     def total_time(
         cls,
         session: dict[str, Any],
-        lap_time: float | None,
+        lap_time: float,
         session_time_total: float,
     ) -> tuple[float, bool]:
         """
@@ -148,8 +143,8 @@ class SessionComponent:
             ```
         Args:
             session: The current session (see current_session).
-            lap_time: Lap time of the player's car in seconds, None without
-                one (see LapTimeComponent.reference_lap_time).
+            lap_time: Lap time of the player's car in seconds
+                (see LapTimeComponent.reference_lap_time).
             session_time_total: SessionTimeTotal in seconds.
 
         Returns:
@@ -163,9 +158,9 @@ class SessionComponent:
     @staticmethod
     def total_laps(
         session: dict[str, Any],
-        lap_time: float | None,
+        lap_time: float,
         session_time_total: float,
-    ) -> tuple[float | None, bool]:
+    ) -> tuple[float, bool]:
         """
         Return the total laps of the session and whether it is an estimate.
 
@@ -181,28 +176,24 @@ class SessionComponent:
 
             Race of 10 laps                 >>> (10, False)
             Race of unlimited laps          >>> (15.0, True)
-            Unlimited laps, no lap time     >>> (None, False)
             ```
         Args:
             session: The current session (see current_session).
-            lap_time: Lap time of the player's car in seconds, None without
-                one (see LapTimeComponent.reference_lap_time).
+            lap_time: Lap time of the player's car in seconds
+                (see LapTimeComponent.reference_lap_time).
             session_time_total: SessionTimeTotal in seconds.
 
         Returns:
-            (laps, True when estimated from the time), or (None, False)
-                for a session limited by time without a lap time.
+            (laps, True when estimated from the time).
         """
         session_laps: int | Literal["unlimited"] = session["SessionLaps"]
         if session_laps != "unlimited":
             return session_laps, False
 
-        if lap_time is None:
-            return None, False
         return session_time_total / lap_time, True
 
     @staticmethod
-    def format_laps(laps: float | None, approximate: bool = False) -> str | None:
+    def format_laps(laps: float, approximate: bool = False) -> str:
         """
         Format the total laps of the session.
 
@@ -213,17 +204,14 @@ class SessionComponent:
             ```
             format_laps(10)                       >>> "10"
             format_laps(15.04, approximate=True)  >>> "~15.0"
-            format_laps(None)                     >>> None      # no laps
             ```
         Args:
             laps: Total laps (see total_laps).
             approximate: Whether the laps are an estimate.
 
         Returns:
-            The formatted laps, or `None` when they are unknown.
+            The formatted laps.
         """
-        if laps is None:
-            return None
         if approximate:
             return f"~{laps:.1f}"
         return f"{laps}"

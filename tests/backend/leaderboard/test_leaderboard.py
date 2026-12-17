@@ -41,7 +41,7 @@ def test_build_session_progress_uses_the_reference_lap_without_a_best_lap(
 ):
     # Race of 10 laps, car 1 has no completed lap yet: the reference lap of
     # its car model is 80.0 s, 10 * 80.0 = 800 s.
-    ctx = mock_ctx(best_lap_times=[79.5, 0, 0])
+    ctx = mock_ctx(best_lap_times=[79.5, -1, -1])
 
     data = mock_service._build_session_progress(player_idx=1, ctx=ctx)
 
@@ -209,8 +209,8 @@ def test_build_context_matches_cars_and_telemetry_by_car_index(
             "CarIdxPosition": [1, 0, 2, -1],
             "CarIdxClassPosition": [1, 0, 1, -1],
             "CarIdxLap": [5, -1, 5, 5],
-            "CarIdxLastLapTime": [80.0, 0, 90.5, 0],
-            "CarIdxBestLapTime": [79.5, 0, 89.0, 0],
+            "CarIdxLastLapTime": [80.0, -1, 90.5, -1],
+            "CarIdxBestLapTime": [79.5, -1, 89.0, -1],
             "CarIdxLapDistPct": [0.6, -1, 0.3, 0.1],
             "CarIdxEstTime": [48.0, 0, 27.0, 7.0],
             "CarIdxOnPitRoad": [False, False, False, False],

@@ -141,14 +141,6 @@ def test_record_ignores_samples_off_the_lap(dist):
     assert time_line._sample_counts == [0] * SEGMENTS_PER_LAP
 
 
-@pytest.mark.parametrize("est_lap_time", [0, -1])
-def test_record_without_time_line_lap_time_is_ignored(est_lap_time):
-    time_line = make_time_line(est_lap_time=est_lap_time)
-    time_line.record(car(0.5, 50.0))
-
-    assert time_line._sample_counts == [0] * SEGMENTS_PER_LAP
-
-
 # --- time_between ---
 
 

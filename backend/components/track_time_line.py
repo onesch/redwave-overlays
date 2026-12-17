@@ -2,7 +2,6 @@ import math
 
 from backend.components.car import CarContext
 from backend.components.lap_distance import LapDistanceComponent
-from backend.components.lap_time import LapTimeComponent
 
 # The lap is split into this many equal segments: about 2-14 m of track
 # per segment on real tracks (2.4 km Lime Rock - 13.6 km Le Mans).
@@ -90,22 +89,23 @@ class TrackTimeLineComponent:
 
     def bind(self, track_id: int, class_id: int, est_lap_time: float) -> None:
         """
-        Bind the time line to a track, a car class and the car it describes;
-        clear the time line when any of them changes.
+        Set the track, the class and the car the time line is learned for.
 
-        Called before recording every snapshot. The car is identified by its
-        reference lap time: it is the time scale the time line is kept in, and it
-        changes when the player switches to another car model of the class.
+        The samples are only good for one track, class and car model, so they
+        are cleared when any of them changes. Called on every snapshot before
+        `record`, with the same values it changes nothing.
 
-        Example:
+        The car model is told by its reference lap: it is different for every
+        model of the class, and the times of the time line are in its scale.
 
-            bind(252, 4074, 230.72)   # first call: binds, the time line is empty
-            bind(252, 4074, 230.72)   # same binding: the time line is kept
-            bind(252, 4074, 232.76)   # another GT3 model: the time line is cleared
-            bind(341, 4074, 230.72)   # another track: the time line is cleared
-            bind(252, 4074, 0)        # no reference lap: cleared and unbound,
-                                      # record() and time_at() are ignored
-
+        Examples:
+            ```
+            bind(252, 4074, 230.72)    >>> empty, ready to record
+            bind(252, 4074, 230.72)    >>> kept       # nothing changed
+            bind(252, 4074, 232.76)    >>> cleared    # another GT3 model
+            bind(341, 4074, 232.76)    >>> cleared    # another track
+            bind(341, 2523, 211.40)    >>> cleared    # another class
+            ```
         Args:
             track_id: Track of the session (WeekendInfo.TrackID).
             class_id: Car class of the time line's car (CarClassID).
@@ -114,9 +114,6 @@ class TrackTimeLineComponent:
         Returns:
             None.
         """
-        if not LapTimeComponent.is_valid_lap_time(est_lap_time):
-            est_lap_time = None
-
         binding = (track_id, class_id, est_lap_time)
 
         if binding != (self._track_id, self._class_id, self._est_lap_time):
@@ -130,7 +127,7 @@ class TrackTimeLineComponent:
         The car's CarIdxEstTime is rescaled from its model's reference lap
         to the time line's lap and added to the segment of its lap distance.
         Choosing which cars to record (the time line's class, not in the pits,
-        not the pace car) is up to the caller.
+        not the pace car) is up to the caller, who calls `bind` first.
 
         Example:
 
@@ -148,12 +145,8 @@ class TrackTimeLineComponent:
                 car's model.
 
         Returns:
-            None. A sample of a car off the track is ignored, as is every
-            sample while the time line has no reference lap.
+            None. A sample of a car off the track is ignored.
         """
-        if self._est_lap_time is None:
-            return
-
         if (
             not LapDistanceComponent.is_valid_lap_dist(car.lap_dist_pct)
             or car.lap_dist_pct >= 1
@@ -257,7 +250,7 @@ class TrackTimeLineComponent:
         Returns:
             Seconds, positive when the target is ahead, negative when it is
             behind, within half a lap. None when the time line has no data at
-            either point (also while it has no reference lap: see bind).
+            either point.
         """
         reference_time = self.time_at(reference_dist)
         target_time = self.time_at(target_dist)

@@ -18,7 +18,6 @@ def test_current_session_returns_the_session_by_current_session_num():
         ({"SessionLaps": 10, "SessionType": "Race"}, 80.0, 800.0),
         ({"SessionLaps": "unlimited", "SessionType": "Race"}, 80.0, None),
         ({"SessionLaps": 10, "SessionType": "Practice"}, 80.0, None),
-        ({"SessionLaps": 10, "SessionType": "Race"}, None, None),
     ],
 )
 def test_race_time_by_laps(session, lap_time, expected):
@@ -49,8 +48,6 @@ def test_total_time_falls_back_to_session_time_total(session):
         ({"SessionType": "Race", "SessionLaps": 10}, 80.0, 1200.0, (10, False)),
         # Limited by time: 1200 s / 80 s.
         ({"SessionType": "Race", "SessionLaps": "unlimited"}, 80.0, 1200.0, (15.0, True)),
-        # No lap time to estimate from.
-        ({"SessionType": "Race", "SessionLaps": "unlimited"}, None, 1200.0, (None, False)),
     ],
 )
 def test_total_laps(session, lap_time, session_time_total, expected):
@@ -63,8 +60,6 @@ def test_total_laps(session, lap_time, session_time_total, expected):
         (10, False, "10"),
         (15.0, True, "~15.0"),
         (15.04, True, "~15.0"),
-        (None, False, None),
-        (None, True, None),
     ],
 )
 def test_format_laps(laps, approximate, expected):
