@@ -10,18 +10,17 @@ class LapTimeComponent:
 
     iRacing sends 0 or a negative value when a time is unknown: a car without
     a completed lap (CarIdxLastLapTime, CarIdxBestLapTime), a car model
-    without a reference lap (CarClassEstLapTime), a car not on the track
-    (CarIdxEstTime).
+    without a reference lap (CarClassEstLapTime).
     """
 
     @staticmethod
     def is_valid_lap_time(lap_time: float) -> bool:
         """
-        Return True when a telemetry value can be used as a time on the lap.
+        Return True when a lap time from the telemetry is known.
 
-        Used for lap times (CarIdxLastLapTime, CarIdxBestLapTime,
-        CarClassEstLapTime) and for the time from the S/F line to a point
-        of the lap (CarIdxEstTime): all of them are unknown at 0 or below.
+        Used for CarIdxLastLapTime, CarIdxBestLapTime and CarClassEstLapTime:
+        all of them are unknown at 0 or below. Not for CarIdxEstTime, where 0
+        is a car right on the S/F line.
 
         Examples:
             ```

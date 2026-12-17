@@ -1,7 +1,6 @@
 from backend.components.car_class import CarClassComponent
 from backend.components.car import CarContext
 from backend.components.lap_distance import LapDistanceComponent
-from backend.components.lap_time import LapTimeComponent
 from backend.components.track_time_line import TrackTimeLineComponent
 
 
@@ -25,7 +24,9 @@ class TimeGapComponent:
        one class are fast and slow in the same places of the lap.
     3. Distance between the cars, for a target of another class. Its
        CarIdxEstTime can not be used: an LMP2 loses and gains time in other
-       places than a GT3, so the gap would be wrong even side by side.
+       places than a GT3, so the gap would be wrong even side by side. The
+       distance counts every part of the lap at the average speed, so it is
+       good for close cars and less accurate for far ones.
     """
 
     @classmethod
@@ -38,9 +39,10 @@ class TimeGapComponent:
         """
         Return the time gap from the reference car to the target car.
 
-        Takes the time line when it has data at both cars. Otherwise the
-        class of the target decides: CarIdxEstTime for the same class (see
-        _est_time_gap), the distance for another one (see _distance_time_gap).
+        Both cars must be on the track. Takes the time line when it has data
+        at both cars. Otherwise the class of the target decides:
+        CarIdxEstTime for the same class (see _est_time_gap), the distance in
+        laps times the reference lap for another one.
 
         Examples:
             ```
@@ -55,6 +57,8 @@ class TimeGapComponent:
 
             LMP2, no data yet:
                 0.05 lap * 100.0             >>> 5.0    # chicane not counted
+
+            Target in the garage (lap_dist_pct -1) >>> None
             ```
         Args:
             reference: Car the gap is measured from, usually the player.
@@ -64,9 +68,18 @@ class TimeGapComponent:
 
         Returns:
             The gap in seconds, positive when the target is ahead, negative
-                when it is behind. None when it is unknown, e.g. one of the
-                cars is not on the track.
+                when it is behind. None when one of the cars is not on the
+                track.
         """
+        # No gap to or from a car off the track.
+        distance = LapDistanceComponent.distance_gap(
+            reference.lap_dist_pct,
+            target.lap_dist_pct,
+        )
+        if distance is None:
+            return None
+
+        # 1. The time line, when it has data at both cars.
         if time_line is not None:
             time_line_gap = time_line.time_between(
                 reference.lap_dist_pct,
@@ -76,16 +89,18 @@ class TimeGapComponent:
             if time_line_gap is not None:
                 return time_line_gap
 
+        # 2. The same class: CarIdxEstTime of both cars.
         if CarClassComponent.is_same_class(reference.class_id, target.class_id):
             return cls._est_time_gap(reference, target)
 
-        return cls._distance_time_gap(reference, target)
+        # 3. Another class: the distance at the average speed of the lap.
+        return distance * reference.est_lap_time
 
     @staticmethod
     def _est_time_gap(
         reference: CarContext,
         target: CarContext,
-    ) -> float | None:
+    ) -> float:
         """
         Return the time gap from CarIdxEstTime of two cars of the same class.
 
@@ -98,9 +113,6 @@ class TimeGapComponent:
         - CarIdxEstTime starts from 0 at the S/F line, so a whole lap is
           removed from the gap when the cars are on both sides of the line.
 
-        Both need the reference laps (CarClassEstLapTime). Without them the
-        plain difference is returned.
-
         Examples:
             ```
             Side by side, Ferrari (lap 230.0 s) and BMW (lap 232.3 s):
@@ -112,75 +124,20 @@ class TimeGapComponent:
                 2.0 - 98.0 + 100.0             >>> 4.0    # -96.0 if not corrected
             ```
         Args:
-            reference: Car the gap is measured from.
-            target: Car of the same class the gap is measured to.
+            reference: Car the gap is measured from, on the track.
+            target: Car of the same class the gap is measured to, on the
+                track.
 
         Returns:
-            The gap in seconds, positive when the target is ahead. None when
-                one of the cars has no CarIdxEstTime.
+            The gap in seconds, positive when the target is ahead.
         """
-        if not (
-            LapTimeComponent.is_valid_lap_time(reference.est_time)
-            and LapTimeComponent.is_valid_lap_time(target.est_time)
-        ):
-            return None
-
-        reference_lap = reference.est_lap_time
-        target_est_time = target.est_time
-
-        if (
-            LapTimeComponent.is_valid_lap_time(reference_lap)
-            and LapTimeComponent.is_valid_lap_time(target.est_lap_time)
-        ):
-            target_est_time = target.est_time * reference_lap / target.est_lap_time
-
-        gap = target_est_time - reference.est_time
-
-        if LapTimeComponent.is_valid_lap_time(reference_lap):
-            gap = LapDistanceComponent.wrap_to_nearest_lap(gap, reference_lap)
-
-        return gap
-
-    @staticmethod
-    def _distance_time_gap(
-        reference: CarContext,
-        target: CarContext,
-    ) -> float | None:
-        """
-        Return the time gap from the distance between two cars.
-
-        The distance in laps is multiplied by the reference lap of the
-        reference car, as if it drove the whole lap at one average speed. The
-        gap is good for close cars. For far ones it is less accurate, because
-        corners take more time than the average and straights take less.
-
-        Examples:
-            ```
-            Reference lap 100.0 s:
-
-            reference 0.50, target 0.53  >>> 3.0     # 0.03 lap ahead
-            reference 0.50, target 0.48  >>> -2.0    # 0.02 lap behind
-            reference 0.98, target 0.02  >>> 4.0     # across the S/F line
-            reference 0.50, target -1    >>> None    # not on the track
-            ```
-        Args:
-            reference: Car the gap is measured from.
-            target: Car the gap is measured to.
-
-        Returns:
-            The gap in seconds, positive when the target is ahead. None when
-                one of the cars is not on the track or the reference lap is
-                unknown.
-        """
-        distance = LapDistanceComponent.distance_gap(
-            reference.lap_dist_pct,
-            target.lap_dist_pct,
+        # Rescale the target's time to the reference car's model.
+        target_est_time = (
+            target.est_time * reference.est_lap_time / target.est_lap_time
         )
 
-        if distance is None:
-            return None
-
-        if not LapTimeComponent.is_valid_lap_time(reference.est_lap_time):
-            return None
-
-        return distance * reference.est_lap_time
+        # Remove a whole lap when the S/F line is between the cars.
+        return LapDistanceComponent.wrap_to_nearest_lap(
+            target_est_time - reference.est_time,
+            reference.est_lap_time,
+        )

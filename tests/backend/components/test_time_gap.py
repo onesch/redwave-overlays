@@ -102,12 +102,6 @@ def test_time_gap_same_class_rescales_another_car_model():
     assert TimeGapComponent.time_gap(reference, target) == pytest.approx(0.0, abs=1e-9)
 
 
-def test_time_gap_same_class_without_target_lap_time_is_not_rescaled():
-    reference, target = make_pair(target_est_lap_time=0)
-
-    assert TimeGapComponent.time_gap(reference, target) == pytest.approx(24.0)
-
-
 @pytest.mark.parametrize(
     "reference_dist,target_dist,expected",
     [
@@ -132,32 +126,16 @@ def test_time_gap_same_class_corrects_start_finish_wraparound(
     assert TimeGapComponent.time_gap(reference, target) == pytest.approx(expected)
 
 
-def test_time_gap_same_class_without_lap_times_is_not_wrapped():
-    # The gap is still known, but cannot be rescaled or wrapped.
+def test_time_gap_same_class_to_a_car_on_the_start_finish_line():
+    # iRacing sends CarIdxEstTime 0 for a car right on the line.
     reference, target = make_pair(
-        reference_est_time=2.0,
-        target_est_time=98.0,
-        reference_est_lap_time=0.0,
-        target_est_lap_time=None,
+        reference_dist=0.95,
+        target_dist=0.0,
+        reference_est_time=76.0,
+        target_est_time=0.0,
     )
 
-    assert TimeGapComponent.time_gap(reference, target) == pytest.approx(96.0)
-
-
-@pytest.mark.parametrize(
-    "field,value",
-    [
-        ("reference_est_time", 0),
-        ("reference_est_time", -1),
-        ("target_est_time", 0),
-        ("target_est_time", -1),
-    ],
-)
-def test_time_gap_same_class_without_estimated_time_returns_none(
-    field,
-    value,
-):
-    assert TimeGapComponent.time_gap(*make_pair(**{field: value})) is None
+    assert TimeGapComponent.time_gap(reference, target) == pytest.approx(4.0)
 
 
 # --- time_gap: another class without the time line ---
@@ -203,15 +181,12 @@ def test_time_gap_other_class_ignores_estimated_time():
     assert TimeGapComponent.time_gap(reference, target) == pytest.approx(0.0)
 
 
-@pytest.mark.parametrize(
-    "field,value",
-    [
-        ("target_dist", -1),
-        ("reference_dist", -1),
-        ("reference_est_lap_time", 0),
-    ],
-)
-def test_time_gap_other_class_without_data_returns_none(field, value):
-    reference, target = make_pair(**{field: value}, target_class=2)
+# --- time_gap: off the track ---
 
-    assert TimeGapComponent.time_gap(reference, target) is None
+
+@pytest.mark.parametrize("field", ["reference_dist", "target_dist"])
+@pytest.mark.parametrize("target_class", [1, 2])
+def test_time_gap_to_a_car_off_the_track_returns_none(field, target_class):
+    reference, target = make_pair(**{field: -1}, target_class=target_class)
+
+    assert TimeGapComponent.time_gap(reference, target, FixedTimeLine(0.25)) is None

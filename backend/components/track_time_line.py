@@ -148,22 +148,16 @@ class TrackTimeLineComponent:
                 car's model.
 
         Returns:
-            None. A sample without a valid lap distance or time is ignored,
-            as is every sample while the time line has no reference lap.
+            None. A sample of a car off the track is ignored, as is every
+            sample while the time line has no reference lap.
         """
         if self._est_lap_time is None:
-            return
-
-        if not LapTimeComponent.is_valid_lap_time(car.est_lap_time):
             return
 
         if (
             not LapDistanceComponent.is_valid_lap_dist(car.lap_dist_pct)
             or car.lap_dist_pct >= 1
         ):
-            return
-
-        if not LapTimeComponent.is_valid_lap_time(car.est_time):
             return
 
         segment = int(car.lap_dist_pct * self._segments)

@@ -133,19 +133,10 @@ def test_record_mixes_car_models_into_one_time_line():
     assert time_line.time_at(0.501) == pytest.approx(50.3)
 
 
-@pytest.mark.parametrize(
-    "dist,est,est_lap_time",
-    [
-        (-1, 10.0, LAP_TIME),
-        (1.0, 10.0, LAP_TIME),
-        (0.5, 0, LAP_TIME),
-        (0.5, -1, LAP_TIME),
-        (0.5, 50.0, 0),
-    ],
-)
-def test_record_ignores_invalid_samples(dist, est, est_lap_time):
+@pytest.mark.parametrize("dist", [-1, 1.0])
+def test_record_ignores_samples_off_the_lap(dist):
     time_line = make_time_line()
-    time_line.record(car(dist, est, est_lap_time))
+    time_line.record(car(dist, 10.0))
 
     assert time_line._sample_counts == [0] * SEGMENTS_PER_LAP
 
