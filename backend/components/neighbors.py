@@ -26,14 +26,14 @@ class NeighborContext:
         gap_pct (float):
             Distance gap from the player in laps, positive when the car is
             ahead (see LapDistanceComponent.distance_gap).
-        gap_sec (float | None):
+        gap_sec (float):
             Time gap from the player in seconds, positive when the car is
-            ahead, None when it is unknown (see TimeGapComponent.time_gap).
+            ahead (see TimeGapComponent.time_gap).
     """
 
     idx: int
     gap_pct: float
-    gap_sec: float | None
+    gap_sec: float
 
 
 class NeighborsComponent:

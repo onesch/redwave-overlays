@@ -202,7 +202,6 @@ class LeaderboardService(BaseService):
 
         for neighbor in neighbors:
             idx = neighbor.idx
-            gap_sec = neighbor.gap_sec
 
             # The side already tells the direction, the overlay shows the
             # absolute gap.
@@ -211,7 +210,7 @@ class LeaderboardService(BaseService):
                 "lap_relation": LapRelationComponent.relation(
                     ctx.lap_deltas.get(idx)
                 ),
-                "gap_sec": round(abs(gap_sec), 2) if gap_sec is not None else None,
+                "gap_sec": round(abs(neighbor.gap_sec), 2),
             })
 
         return rows

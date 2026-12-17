@@ -392,13 +392,12 @@ def test_build_neighbors_adds_absolute_rounded_time_gaps(mock_service, mock_ctx)
     neighbors = [
         NeighborContext(idx=1, gap_pct=0.12345, gap_sec=12.3456),
         NeighborContext(idx=2, gap_pct=-0.98765, gap_sec=-98.765),
-        NeighborContext(idx=1, gap_pct=0.1, gap_sec=None),
     ]
 
     rows = mock_service._build_neighbors(neighbors, mock_ctx())
 
-    assert [car["name"] for car in rows] == ["Driver2", "Driver3", "Driver2"]
-    assert [car["gap_sec"] for car in rows] == [12.35, 98.77, None]
+    assert [car["name"] for car in rows] == ["Driver2", "Driver3"]
+    assert [car["gap_sec"] for car in rows] == [12.35, 98.77]
 
 
 @pytest.mark.parametrize(
