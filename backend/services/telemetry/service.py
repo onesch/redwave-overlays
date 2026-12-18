@@ -1,6 +1,6 @@
 from typing import Any
 
-from backend.components.session import SessionComponent
+from backend.components.session import SessionComponent, SessionContext
 from backend.services.base import BaseService
 from backend.services.telemetry.context import TelemetryContext
 
@@ -22,13 +22,14 @@ class TelemetryService(BaseService):
         Returns TelemetryContext with up-to-date telemetry data.
         Overridden method from BaseService.
         """
+        weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
         throttle: float = self.irsdk.get_value("Throttle")
         brake: float = self.irsdk.get_value("Brake")
         speed_ms: float = self.irsdk.get_speed_ms()
         gear: int = self.irsdk.get_value("Gear")
         is_brake_abs: bool = self.irsdk.get_value("BrakeABSactive")
 
-        return TelemetryContext(
+        ctx = TelemetryContext(
             throttle=throttle,
             brake=brake,
             gear=gear,
@@ -36,23 +37,25 @@ class TelemetryService(BaseService):
             is_brake_abs=is_brake_abs,
         )
 
-    def _build_snapshot(self, ctx: TelemetryContext) -> dict[str, Any]:
-        """
-        Generates the snapshot for the API.
-        Overridden method from BaseService.
-        """
-        weekend_info: dict[str, Any] = (
-            self.irsdk.get_value("WeekendInfo") or {}
-        )
+        # Top Speed and Exit Speed are kept for the session.
         if self.session.is_changed(
-            session_id=weekend_info["SessionID"],
-            session_num=self.irsdk.get_value("SessionNum"),
-            session_time=self.irsdk.get_value("SessionTime"),
+            SessionContext(
+                session_id=weekend_info["SessionID"],
+                session_num=self.irsdk.get_value("SessionNum"),
+                session_time=self.irsdk.get_value("SessionTime"),
+            )
         ):
             self._reset_speed_metrics()
 
         self._track_speed_metrics(ctx)
 
+        return ctx
+
+    def _build_snapshot(self, ctx: TelemetryContext) -> dict[str, Any]:
+        """
+        Generates the snapshot for the API.
+        Overridden method from BaseService.
+        """
         return {
             "status": "ok",
             "throttle": ctx.throttle,

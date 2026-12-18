@@ -3,7 +3,7 @@ from typing import Any
 from backend.components.car import CarComponent
 from backend.components.car_class import CarClassComponent
 from backend.components.lap_relation import LapRelationComponent
-from backend.components.session import SessionComponent
+from backend.components.session import SessionComponent, SessionContext
 from backend.services.base import BaseService
 from backend.services.track_map.context import TrackMapContext
 from backend.services.track_map.track_api import TrackGeometryLoader
@@ -32,16 +32,17 @@ class TrackMapService(BaseService):
         Returns a TrackMapContext with up-to-date data.
         Overridden method from BaseService.
         """
+        weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
         driver_info = self.irsdk.get_value("DriverInfo") or {}
         lap_dist_pct = self.irsdk.get_value("CarIdxLapDistPct") or []
+        player_idx: int = self.irsdk.get_value("PlayerCarIdx")
+
         cars = CarComponent.race_cars(
             drivers=driver_info.get("Drivers", []),
             lap_dist_pct=lap_dist_pct,
             est_times=self.irsdk.get_value("CarIdxEstTime") or [],
             is_pitroad=self.irsdk.get_value("CarIdxOnPitRoad") or [],
         )
-
-        player_idx: int = self.irsdk.get_value("PlayerCarIdx")
         laps = LapRelationComponent.normalize_laps(
             self.irsdk.get_value("CarIdxLap") or []
         )
@@ -55,6 +56,14 @@ class TrackMapService(BaseService):
                 lap_dist_pct=lap_dist_pct,
                 reference_idx=player_idx,
             ),
+            is_session_changed=self.session.is_changed(
+                SessionContext(
+                    session_id=weekend_info["SessionID"],
+                    session_num=self.irsdk.get_value("SessionNum"),
+                    session_time=self.irsdk.get_value("SessionTime"),
+                )
+            ),
+            track=self._track_loader.get(weekend_info["TrackID"]),
         )
 
     def _build_snapshot(self, ctx: TrackMapContext) -> dict[str, Any]:
@@ -62,23 +71,13 @@ class TrackMapService(BaseService):
         Generates the snapshot for the API.
         Overridden method from BaseService.
         """
-        weekend_info: dict[str, Any] = (
-            self.irsdk.get_value("WeekendInfo") or {}
-        )
-
-        is_session_changed = self.session.is_changed(
-            session_id=weekend_info["SessionID"],
-            session_num=self.irsdk.get_value("SessionNum"),
-            session_time=self.irsdk.get_value("SessionTime"),
-        )
-
         return {
             "status": "ok",
             "player_id": ctx.player_idx,
-            "is_session_changed": is_session_changed,
+            "is_session_changed": ctx.is_session_changed,
             "multiclass": ctx.multiclass,
             "cars": [self._build_car_data(idx, ctx) for idx in ctx.cars],
-            "track": self._track_loader.get(weekend_info["TrackID"]),
+            "track": ctx.track,
         }
 
     @staticmethod

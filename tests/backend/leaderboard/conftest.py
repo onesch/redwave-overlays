@@ -2,6 +2,7 @@ import pytest
 from typing import Callable
 
 from backend.components.car import CarComponent
+from backend.components.session import SessionContext
 from backend.components.track_time_line import TrackTimeLineComponent
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import LeaderboardService
@@ -25,8 +26,8 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
 
     values = mock_values()
 
-    # A snapshot of the mocked session: overall places, no iRating
-    # changes, laps, time gaps or pit stops.
+    # A snapshot of the mocked session (the race of SessionInfo): overall
+    # places, no iRating changes, laps, time gaps or pit stops.
     defaults = {
         "cars": CarComponent.race_cars(
             drivers=values.get_value("DriverInfo")["Drivers"],
@@ -48,6 +49,11 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
         "lap_deltas": {},
         "track_time_line": TrackTimeLineComponent(),
         "pit_labels": {},
+        "session": SessionContext(
+            session_id=1, session_num=1, session_time=100.0
+        ),
+        "current_session": values.get_value("SessionInfo")["Sessions"][1],
+        "session_time_total": values.get_value("SessionTimeTotal"),
     }
 
     def _make_ctx(**overrides):

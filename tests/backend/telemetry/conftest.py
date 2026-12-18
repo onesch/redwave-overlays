@@ -33,20 +33,26 @@ def mock_ctx(mock_values) -> TelemetryContext:
 
 
 @pytest.fixture
-def mock_values(irsdk_mock_factory) -> dict:
+def mock_values_dict() -> dict:
     """
     Return dictionary containing the data
     required for testing the TelemetryService.
     """
-    values = {
+    return {
         "Throttle": 0.73,
         "Brake": 0.11,
         "Gear": 4,
+        "Speed": 246.8,
         "BrakeABSactive": True,
         "WeekendInfo": {"SessionID": 1},
         "SessionNum": 0,
         "SessionTime": 100.0,
     }
-    irsdk = irsdk_mock_factory(values)
-    irsdk.get_speed_ms = lambda: 246.8
-    return irsdk
+
+
+@pytest.fixture
+def mock_values(irsdk_mock_factory, mock_values_dict):
+    """
+    Returns the irsdk mock serving mock_values_dict.
+    """
+    return irsdk_mock_factory(mock_values_dict)

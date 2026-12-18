@@ -1,4 +1,40 @@
+from dataclasses import dataclass
 from typing import Any, Literal
+
+
+@dataclass(frozen=True)
+class SessionContext:
+    """
+    The session a snapshot belongs to: the event, the session of the event
+    and how long it runs.
+
+    Read once per snapshot by every service that follows the session
+    changes (see SessionComponent.is_changed).
+
+    Examples:
+        ```
+        The race of an offline event, 70 minutes in:
+
+        SessionContext(
+            session_id=0,         # WeekendInfo.SessionID
+            session_num=2,        # SessionNum
+            session_time=4204.5,  # SessionTime
+        )
+        ```
+    Attributes:
+        session_id (int):
+            Event of the session (WeekendInfo.SessionID), 0 in offline
+            sessions.
+        session_num (int):
+            Session of the event (SessionNum): the index of the practice,
+            the qualify or the race in SessionInfo.Sessions.
+        session_time (float):
+            Seconds since the session started (SessionTime).
+    """
+
+    session_id: int
+    session_num: int
+    session_time: float
 
 
 class SessionComponent:
@@ -16,12 +52,7 @@ class SessionComponent:
         self._last_key: tuple[int, int] | None = None
         self._last_session_time: float | None = None
 
-    def is_changed(
-        self,
-        session_id: int,
-        session_num: int,
-        session_time: float,
-    ) -> bool:
+    def is_changed(self, session: SessionContext) -> bool:
         """
         Return True when a new session starts, so its state can be reset.
 
@@ -33,27 +64,29 @@ class SessionComponent:
 
         Examples:
             ```
-            is_changed(0, 2, 4204.5)  >>> True     # first session seen
-            is_changed(0, 2, 4205.5)  >>> False    # same session, time goes forward
-            is_changed(0, 2, 0.1)     >>> True     # race restarted
-            is_changed(0, 1, 0.2)     >>> True     # race -> qualify
-            is_changed(7, 1, 30.0)    >>> True     # another event
+            SessionContext(session_id, session_num, session_time):
+
+            is_changed(SessionContext(0, 2, 4204.5))  >>> True   # first session seen
+            is_changed(SessionContext(0, 2, 4205.5))  >>> False  # same session, time goes forward
+            is_changed(SessionContext(0, 2, 0.1))     >>> True   # race restarted
+            is_changed(SessionContext(0, 1, 0.2))     >>> True   # race -> qualify
+            is_changed(SessionContext(7, 1, 30.0))    >>> True   # another event
             ```
         Args:
-            session_id: WeekendInfo.SessionID, 0 in offline sessions.
-            session_num: SessionNum.
-            session_time: SessionTime in seconds.
+            session: The session of the snapshot.
 
         Returns:
             True for a new session, False for the same one.
         """
-        key = (session_id, session_num)
+        key = (session.session_id, session.session_num)
         changed = key != self._last_key
         # The same key was seen before, so the last time is known.
-        restarted = not changed and session_time < self._last_session_time
+        restarted = (
+            not changed and session.session_time < self._last_session_time
+        )
 
         self._last_key = key
-        self._last_session_time = session_time
+        self._last_session_time = session.session_time
         return changed or restarted
 
     @staticmethod

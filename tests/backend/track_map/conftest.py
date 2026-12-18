@@ -30,6 +30,8 @@ def mock_ctx() -> TrackMapContext:
         "multiclass": False,
         "player_idx": 0,
         "lap_deltas": {},
+        "is_session_changed": False,
+        "track": None,
     }
 
     def _make_ctx(**overrides):

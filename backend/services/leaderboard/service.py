@@ -10,7 +10,7 @@ from backend.components.lap_time import LapTimeComponent
 from backend.components.neighbors import NeighborContext, NeighborsComponent
 from backend.components.pit_stop import PitStopComponent
 from backend.components.position import PositionComponent
-from backend.components.session import SessionComponent
+from backend.components.session import SessionComponent, SessionContext
 from backend.components.track_time_line import TrackTimeLineComponent
 from backend.services.base import BaseService
 from backend.services.leaderboard.context import LeaderboardContext
@@ -50,7 +50,7 @@ class LeaderboardService(BaseService):
                 "ahead": self._build_neighbors(ahead, ctx),
                 "behind": self._build_neighbors(behind, ctx),
             },
-            "session_progress": self._build_session_progress(player_idx, ctx),
+            "session_progress": self._build_session_progress(ctx),
             "sof": ctx.sof,
         }
 
@@ -59,11 +59,18 @@ class LeaderboardService(BaseService):
         Returns LeaderboardContext with up-to-date leaderboard data.
         Overridden method from BaseService.
         """
+        session_info: dict[str, Any] = self.irsdk.get_value("SessionInfo") or {}
+        weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
         driver_info: dict[str, Any] = self.irsdk.get_value("DriverInfo") or {}
         lap_dist_pct: list[float] = self.irsdk.get_value("CarIdxLapDistPct") or []
         is_pitroad: list[bool] = self.irsdk.get_value("CarIdxOnPitRoad") or []
         player_idx: int = self.irsdk.get_value("PlayerCarIdx")
         best_lap_times: list[float] = self.irsdk.get_value("CarIdxBestLapTime") or []
+        session = SessionContext(
+            session_id=weekend_info["SessionID"],
+            session_num=self.irsdk.get_value("SessionNum"),
+            session_time=self.irsdk.get_value("SessionTime"),
+        )
 
         # Session data
         cars = CarComponent.race_cars(
@@ -80,7 +87,7 @@ class LeaderboardService(BaseService):
         )
         irating_cars = self._build_irating_cars(cars, places)
         # The player's time line learns from every snapshot.
-        self._record_track_time_line(cars, player_idx)
+        self._record_track_time_line(cars, player_idx, weekend_info["TrackID"])
 
         return LeaderboardContext(
             cars=cars,
@@ -103,7 +110,10 @@ class LeaderboardService(BaseService):
                 reference_idx=player_idx,
             ),
             track_time_line=self.track_time_line,
-            pit_labels=self._update_pit_stops(laps_started, is_pitroad),
+            pit_labels=self._update_pit_stops(session, laps_started, is_pitroad),
+            session=session,
+            current_session=SessionComponent.current_session(session_info),
+            session_time_total=self.irsdk.get_value("SessionTimeTotal"),
         )
 
     @staticmethod
@@ -266,6 +276,7 @@ class LeaderboardService(BaseService):
         self,
         cars: dict[int, CarContext],
         player_idx: int,
+        track_id: int,
     ) -> None:
         """
         Record the cars of the player's class into the player's time line.
@@ -285,16 +296,16 @@ class LeaderboardService(BaseService):
         Args:
             cars: Race cars keyed by car index (see CarComponent.race_cars).
             player_idx: Car index of the player.
+            track_id: Track of the session (WeekendInfo.TrackID).
 
         Returns:
             None.
         """
         player = cars[player_idx]
-        weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
 
         # Clears the time line when the track, class or reference lap changes.
         self.track_time_line.bind(
-            track_id=weekend_info["TrackID"],
+            track_id=track_id,
             class_id=player.class_id,
             est_lap_time=player.est_lap_time,
         )
@@ -310,6 +321,7 @@ class LeaderboardService(BaseService):
 
     def _update_pit_stops(
         self,
+        session: SessionContext,
         laps_started: list[int],
         is_pitroad: list[bool],
     ) -> dict[int, str]:
@@ -325,6 +337,7 @@ class LeaderboardService(BaseService):
             Session changes to 2 (or restarts)         >>> cleared >>> {}
             ```
         Args:
+            session: The session of the snapshot.
             laps_started: Laps started by car index (normalized CarIdxLap).
             is_pitroad: Pit road state by car index (CarIdxOnPitRoad).
 
@@ -332,12 +345,7 @@ class LeaderboardService(BaseService):
             Pit labels keyed by car index (see PitStopComponent.labels).
         """
         # A new session or a restart (see SessionComponent.is_changed).
-        weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
-        if self.session.is_changed(
-            session_id=weekend_info["SessionID"],
-            session_num=self.irsdk.get_value("SessionNum"),
-            session_time=self.irsdk.get_value("SessionTime"),
-        ):
+        if self.session.is_changed(session):
             self.pit_stops.clear()
 
         now = time.time()
@@ -423,11 +431,8 @@ class LeaderboardService(BaseService):
 
         return IRatingComponent.sof([car.irating for car in cars])
 
-    def _build_session_progress(
-        self,
-        player_idx: int,
-        ctx: LeaderboardContext,
-    ) -> dict[str, Any]:
+    @staticmethod
+    def _build_session_progress(ctx: LeaderboardContext) -> dict[str, Any]:
         """
         Build the session progress of the player, ready to show.
 
@@ -449,37 +454,31 @@ class LeaderboardService(BaseService):
              "time_current": "05:05m", "time_total": "~00:13m"}
             ```
         Args:
-            player_idx: Car index of the player.
             ctx: Leaderboard context of the current snapshot.
 
         Returns:
             The laps started and the formatted laps and times.
         """
-        session_info: dict[str, Any] = self.irsdk.get_value("SessionInfo") or {}
-
-        session = SessionComponent.current_session(session_info)
         lap_time = LapTimeComponent.reference_lap_time(
-            best_lap=ctx.best_lap_times[player_idx],
-            est_lap_time=ctx.cars[player_idx].est_lap_time,
+            best_lap=ctx.best_lap_times[ctx.player_idx],
+            est_lap_time=ctx.cars[ctx.player_idx].est_lap_time,
         )
-        session_time_total = self.irsdk.get_value("SessionTimeTotal")
-        session_time_current = self.irsdk.get_value("SessionTime")
 
         # One of the totals is the limit, the other one is estimated.
         time_total, time_is_estimate = SessionComponent.total_time(
-            session, lap_time, session_time_total,
+            ctx.current_session, lap_time, ctx.session_time_total,
         )
         laps_total, laps_is_estimate = SessionComponent.total_laps(
-            session, lap_time, session_time_total,
+            ctx.current_session, lap_time, ctx.session_time_total,
         )
 
         return {
-            "laps_started": ctx.laps_started[player_idx],
+            "laps_started": ctx.laps_started[ctx.player_idx],
             "laps_total": SessionComponent.format_laps(
                 laps_total, approximate=laps_is_estimate,
             ),
             "time_current": SessionComponent.format_session_time(
-                session_time_current, show_seconds=True,
+                ctx.session.session_time, show_seconds=True,
             ),
             "time_total": SessionComponent.format_session_time(
                 time_total, show_seconds=False, approximate=time_is_estimate,

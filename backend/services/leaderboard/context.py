@@ -1,6 +1,8 @@
 from dataclasses import dataclass
+from typing import Any
 
 from backend.components.car import CarContext
+from backend.components.session import SessionContext
 from backend.components.track_time_line import TrackTimeLineComponent
 
 
@@ -54,6 +56,13 @@ class LeaderboardContext:
         pit_labels (dict[int, str]):
             Pit label of every car with a pit stop ("IN L5", "OUT L6", "L6"),
             keyed by car index (see PitStopComponent).
+        session (SessionContext):
+            The session of the snapshot, for the current session time.
+        current_session (dict[str, Any]):
+            Entry of SessionInfo.Sessions that runs now, for its type and
+            laps (see SessionComponent.current_session).
+        session_time_total (float):
+            Length of the session in seconds (SessionTimeTotal).
     """
 
     cars: dict[int, CarContext]
@@ -71,3 +80,6 @@ class LeaderboardContext:
     lap_deltas: dict[int, int]
     track_time_line: TrackTimeLineComponent
     pit_labels: dict[int, str]
+    session: SessionContext
+    current_session: dict[str, Any]
+    session_time_total: float

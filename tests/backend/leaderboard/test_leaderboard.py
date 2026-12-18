@@ -7,12 +7,10 @@ from backend.services.leaderboard.service import LeaderboardService
 from car_factory import make_car, make_cars, make_driver, make_pace_car
 
 
-def test_build_session_progress_formats_the_session_counters(mock_values, mock_ctx):
-    lb = LeaderboardService(mock_values())
-
+def test_build_session_progress_formats_the_session_counters(mock_ctx):
     # Race of 10 laps, the player on lap 5 with a lap of 11.1 s, 100 s
     # driven: the time is estimated from the laps (10 * 11.1 = 111 s).
-    assert lb._build_session_progress(player_idx=0, ctx=mock_ctx()) == {
+    assert LeaderboardService._build_session_progress(mock_ctx()) == {
         "laps_started": 5,
         "laps_total": "10",
         "time_current": "01:40m",
@@ -21,15 +19,13 @@ def test_build_session_progress_formats_the_session_counters(mock_values, mock_c
 
 
 def test_build_session_progress_estimates_the_laps_of_a_time_limited_session(
-    mock_values, mock_ctx
+    mock_ctx,
 ):
-    irsdk = mock_values()
-    session_info = irsdk.get_value("SessionInfo")
-    session_info["Sessions"][1]["SessionLaps"] = "unlimited"
-
-    data = LeaderboardService(irsdk)._build_session_progress(
-        player_idx=0, ctx=mock_ctx()
+    ctx = mock_ctx(
+        current_session={"SessionType": "Race", "SessionLaps": "unlimited"}
     )
+
+    data = LeaderboardService._build_session_progress(ctx)
 
     # SessionTimeTotal 100 s / 11.1 s.
     assert data["time_total"] == "00:01m"
@@ -37,13 +33,13 @@ def test_build_session_progress_estimates_the_laps_of_a_time_limited_session(
 
 
 def test_build_session_progress_uses_the_reference_lap_without_a_best_lap(
-    mock_service, mock_ctx
+    mock_ctx,
 ):
-    # Race of 10 laps, car 1 has no completed lap yet: the reference lap of
-    # its car model is 80.0 s, 10 * 80.0 = 800 s.
-    ctx = mock_ctx(best_lap_times=[79.5, -1, -1])
+    # Race of 10 laps, the player (car 1) has no best lap yet: the reference
+    # lap of its car model is 80.0 s, 10 * 80.0 = 800 s.
+    ctx = mock_ctx(player_idx=1, best_lap_times=[79.5, -1, -1])
 
-    data = mock_service._build_session_progress(player_idx=1, ctx=ctx)
+    data = LeaderboardService._build_session_progress(ctx)
 
     assert data["time_total"] == "~00:13m"
 
@@ -191,7 +187,12 @@ def test_build_context_matches_cars_and_telemetry_by_car_index(
             "RadioTransmitCarIdx": -1,
             "SessionNum": 0,
             "SessionTime": 100.0,
+            "SessionTimeTotal": 1800.0,
             "WeekendInfo": {"SessionID": 1, "TrackID": 123},
+            "SessionInfo": {
+                "CurrentSessionNum": 0,
+                "Sessions": [{"SessionType": "Race", "SessionLaps": "unlimited"}],
+            },
         }
     )
 
@@ -448,7 +449,7 @@ def test_track_time_line_records_player_class_cars_off_pit_road(mock_service):
         make_car(3, lap_dist_pct=0.4, est_time=40.0, is_in_pitroad=True),
     )
 
-    mock_service._record_track_time_line(cars, player_idx=0)
+    mock_service._record_track_time_line(cars, player_idx=0, track_id=123)
 
     # Another class and pit road are left out; every sample comes with its
     # car's reference lap for rescaling.
@@ -462,12 +463,9 @@ def test_track_time_line_is_bound_to_track_class_and_player_lap_time(
     mock_service,
 ):
     mock_service.track_time_line = RecordingTimeLine()
-    mock_service.irsdk.get_value = lambda key: (
-        {"TrackID": 123} if key == "WeekendInfo" else None
-    )
     cars = make_cars(make_car(0, class_id=1, est_lap_time=100.0))
 
-    mock_service._record_track_time_line(cars, player_idx=0)
+    mock_service._record_track_time_line(cars, player_idx=0, track_id=123)
 
     assert mock_service.track_time_line.bindings == [(123, 1, 100.0)]
 

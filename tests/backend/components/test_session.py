@@ -1,6 +1,6 @@
 import pytest
 
-from backend.components.session import SessionComponent
+from backend.components.session import SessionComponent, SessionContext
 
 
 def test_current_session_returns_the_session_by_current_session_num():
@@ -96,14 +96,14 @@ def test_format_session_time_marks_an_estimate():
 
 
 def test_is_changed_is_true_for_the_first_session():
-    assert SessionComponent().is_changed(0, 2, 4204.5) is True
+    assert SessionComponent().is_changed(SessionContext(0, 2, 4204.5)) is True
 
 
 def test_is_changed_is_false_for_the_same_session():
     session = SessionComponent()
-    session.is_changed(0, 2, 4204.5)
+    session.is_changed(SessionContext(0, 2, 4204.5))
 
-    assert session.is_changed(0, 2, 4205.5) is False
+    assert session.is_changed(SessionContext(0, 2, 4205.5)) is False
 
 
 @pytest.mark.parametrize(
@@ -116,23 +116,23 @@ def test_is_changed_is_false_for_the_same_session():
 )
 def test_is_changed_is_true_for_another_session(session_id, session_num):
     session = SessionComponent()
-    session.is_changed(0, 2, 4204.5)
+    session.is_changed(SessionContext(0, 2, 4204.5))
 
-    assert session.is_changed(session_id, session_num, 4205.5) is True
+    assert session.is_changed(SessionContext(session_id, session_num, 4205.5)) is True
 
 
 def test_is_changed_is_true_when_the_session_restarts():
     session = SessionComponent()
-    session.is_changed(0, 2, 4217.9)
+    session.is_changed(SessionContext(0, 2, 4217.9))
 
-    assert session.is_changed(0, 2, 0.1) is True
+    assert session.is_changed(SessionContext(0, 2, 0.1)) is True
     # The restarted session goes on.
-    assert session.is_changed(0, 2, 1.2) is False
+    assert session.is_changed(SessionContext(0, 2, 1.2)) is False
 
 
 def test_is_changed_compares_the_time_of_the_new_session_only():
     session = SessionComponent()
-    session.is_changed(0, 2, 18.2)
-    session.is_changed(0, 1, 0.1)    # race -> qualify
+    session.is_changed(SessionContext(0, 2, 18.2))
+    session.is_changed(SessionContext(0, 1, 0.1))    # race -> qualify
 
-    assert session.is_changed(0, 1, 1.2) is False
+    assert session.is_changed(SessionContext(0, 1, 1.2)) is False
