@@ -21,7 +21,7 @@ class CarIRatingContext:
     Examples:
         ```
         CarIRatingContext(
-            car_idx=3,          # index in DriverInfo.Drivers
+            car_idx=3,          # DriverInfo.Drivers[i].CarIdx
             irating=2150,       # DriverInfo.Drivers[i].IRating
             class_id=4074,      # DriverInfo.Drivers[i].CarClassID
             place=5,            # see PositionComponent.places
@@ -29,10 +29,10 @@ class CarIRatingContext:
         ```
     Attributes:
         car_idx (int):
-            Car index of the car.
+            Car index of the car (CarIdx).
         irating (int):
             iRating of the driver, always above 0.
-        class_id (int | None):
+        class_id (int):
             Car class of the car (CarClassID).
         place (int | None):
             Place of the car in its race, None for a car without one.
@@ -40,7 +40,7 @@ class CarIRatingContext:
 
     car_idx: int
     irating: int
-    class_id: int | None
+    class_id: int
     place: int | None
 
 
@@ -142,7 +142,7 @@ class IRatingComponent:
         )
 
         # The cars of every class in the order of their places.
-        classes: dict[int | None, list[CarIRatingContext]] = {}
+        classes: dict[int, list[CarIRatingContext]] = {}
         for car in placed:
             classes.setdefault(car.class_id, []).append(car)
 

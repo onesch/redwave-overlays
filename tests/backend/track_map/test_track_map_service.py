@@ -111,13 +111,6 @@ def test_snapshot_cars_contain_lap_relation_to_player(
     assert [car["lap_relation"] for car in cars] == [None, "ahead"]
 
 
-def test_snapshot_cars_have_no_lap_relation_without_lap_data(mock_service):
-    # mock_values_dict has no CarIdxLap.
-    cars = mock_service.get_snapshot()["cars"]
-
-    assert [car["lap_relation"] for car in cars] == [None, None]
-
-
 def test_snapshot_cars_have_no_lap_relation_when_player_is_off_track(
     irsdk_mock_factory, mock_values_dict
 ):
@@ -145,6 +138,7 @@ def test_snapshot_cars_are_identified_by_car_index(
         "CarIdxLapDistPct": [0.3, -1, 0.7],
         "CarIdxEstTime": [30.0, 0.0, 70.0],
         "CarIdxOnPitRoad": [False, False, False],
+        "CarIdxLap": [5, -1, 5],
     }
 
     snapshot = TrackMapService(irsdk_mock_factory(values)).get_snapshot()

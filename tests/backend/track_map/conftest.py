@@ -102,6 +102,7 @@ def mock_values_dict() -> dict:
         "SessionTime": 100.0,
         "CarIdxOnPitRoad": [False, False],
         "CarIdxLapDistPct": [0.3, 0.2],
+        "CarIdxLap": [5, 5],
         "CarIdxEstTime": [30.0, 20.0],
         "DriverInfo": {
             "Drivers": [
