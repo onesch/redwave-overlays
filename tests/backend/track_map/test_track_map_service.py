@@ -176,13 +176,3 @@ def test_track_is_loaded_from_disk_cache_after_restart(
 # --- Negative tests ---
 
 
-def test_build_context_returns_none_when_no_drivers(irsdk_mock_factory):
-    values = {
-        "DriverInfo": {"Drivers": []},
-        "CarIdxLapDistPct": [],
-        "CarIdxEstTime": [],
-        "CarIdxOnPitRoad": [],
-    }
-    service = TrackMapService(irsdk_mock_factory(values))
-    ctx = service._build_context()
-    assert ctx is None

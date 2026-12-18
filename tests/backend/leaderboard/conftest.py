@@ -2,7 +2,7 @@ import pytest
 from typing import Callable
 
 from backend.components.car import CarComponent
-from backend.components.position import PositionComponent
+from backend.components.track_time_line import TrackTimeLineComponent
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import LeaderboardService
 from car_factory import make_driver
@@ -25,6 +25,8 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
 
     values = mock_values()
 
+    # A snapshot of the mocked session: overall places, no iRating
+    # changes, laps, time gaps or pit stops.
     defaults = {
         "cars": CarComponent.race_cars(
             drivers=values.get_value("DriverInfo")["Drivers"],
@@ -32,42 +34,24 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
             est_times=values.get_value("CarIdxEstTime"),
             is_pitroad=values.get_value("CarIdxOnPitRoad"),
         ),
-        "positions": values.get_value("CarIdxPosition"),
-        "class_positions": values.get_value(
-            "CarIdxClassPosition"
-        ),
-        "last_lap_times": values.get_value(
-            "CarIdxLastLapTime"
-        ),
-        "best_lap_times": values.get_value(
-            "CarIdxBestLapTime"
-        ),
+        "multiclass": False,
+        "player_idx": values.get_value("PlayerCarIdx"),
+        "last_lap_times": values.get_value("CarIdxLastLapTime"),
+        "best_lap_times": values.get_value("CarIdxBestLapTime"),
         "laps_started": values.get_value("CarIdxLap"),
+        "radio_transmit_car_idx": values.get_value("RadioTransmitCarIdx"),
+        "places": values.get_value("CarIdxPosition"),
         "session_fastest_lap": 11.1,
         "class_fastest_laps": {1: 11.1, 2: 22.2},
-        "lap_dist_pct": values.get_value("CarIdxLapDistPct"),
-        "is_pitroad": values.get_value("CarIdxOnPitRoad"),
-        "multiclass": False,
         "irating_deltas": {},
-        "starting_positions": {0: 2, 1: 3, 2: 1},
-        "starting_class_positions": {0: 2, 1: 3, 2: 1},
-        "radio_transmit_car_idx": values.get_value("RadioTransmitCarIdx"),
-        "player_idx": values.get_value("PlayerCarIdx"),
+        "sof": 0,
+        "lap_deltas": {},
+        "track_time_line": TrackTimeLineComponent(),
+        "pit_labels": {},
     }
 
     def _make_ctx(**overrides):
-        data = {**defaults, **overrides}
-        starting_positions = data.pop("starting_positions")
-        starting_class_positions = data.pop("starting_class_positions")
-        # Chosen like LeaderboardService._build_context() does.
-        if data["multiclass"]:
-            places = PositionComponent.places(
-                data["class_positions"], starting_class_positions
-            )
-        else:
-            places = PositionComponent.places(data["positions"], starting_positions)
-        data.setdefault("places", places)
-        return LeaderboardContext(**data)
+        return LeaderboardContext(**{**defaults, **overrides})
 
     return _make_ctx
 

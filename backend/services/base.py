@@ -7,9 +7,9 @@ class BaseService(ABC):
     Base service implementing the snapshot lifecycle.
 
     Template method pattern:
+        - return an empty snapshot while iRacing is not connected
         - build context
         - build snapshot
-        - return empty snapshot if context is unavailable
 
     A service must implement _build_context and _build_snapshot, otherwise
     it cannot be created.
@@ -26,17 +26,14 @@ class BaseService(ABC):
             return self._empty_snapshot()
 
         ctx = self._build_context()
-        if not ctx:
-            return self._empty_snapshot()
-
         snapshot = self._build_snapshot(ctx)
         snapshot["location"] = self.irsdk.get_car_location()
         return snapshot
 
     @abstractmethod
-    def _build_context(self) -> Any | None:
+    def _build_context(self) -> Any:
         """
-        Collect the session data, None when it is unavailable.
+        Collect the session data.
         """
 
     @abstractmethod
@@ -47,7 +44,7 @@ class BaseService(ABC):
 
     def _empty_snapshot(self) -> dict:
         """
-        Return a default snapshot when data is unavailable.
+        Return a default snapshot while iRacing is not connected.
 
         The frontend hides the overlay on a waiting snapshot without a
         location (BaseUpdater), so no feature data is sent with it.

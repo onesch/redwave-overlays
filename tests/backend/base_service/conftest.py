@@ -10,7 +10,7 @@ class StubService(BaseService):
     """
 
     def _build_context(self):
-        return None
+        return "context"
 
     def _build_snapshot(self, ctx):
         return {"status": "ok"}

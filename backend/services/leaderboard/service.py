@@ -54,7 +54,7 @@ class LeaderboardService(BaseService):
             "sof": ctx.sof,
         }
 
-    def _build_context(self) -> LeaderboardContext | None:
+    def _build_context(self) -> LeaderboardContext:
         """
         Returns LeaderboardContext with up-to-date leaderboard data.
         Overridden method from BaseService.
@@ -62,62 +62,49 @@ class LeaderboardService(BaseService):
         driver_info: dict[str, Any] = self.irsdk.get_value("DriverInfo") or {}
         lap_dist_pct: list[float] = self.irsdk.get_value("CarIdxLapDistPct") or []
         is_pitroad: list[bool] = self.irsdk.get_value("CarIdxOnPitRoad") or []
+        player_idx: int = self.irsdk.get_value("PlayerCarIdx")
+        best_lap_times: list[float] = self.irsdk.get_value("CarIdxBestLapTime") or []
+
+        # Session data
         cars = CarComponent.race_cars(
             drivers=driver_info.get("Drivers", []),
             lap_dist_pct=lap_dist_pct,
             est_times=self.irsdk.get_value("CarIdxEstTime") or [],
             is_pitroad=is_pitroad,
         )
-        if not cars:
-            return None
 
-        player_idx: int = self.irsdk.get_value("PlayerCarIdx")
+        multiclass = CarClassComponent.is_multiclass(cars)
+        places = self._build_places(multiclass)
+        laps_started = LapRelationComponent.normalize_laps(
+            self.irsdk.get_value("CarIdxLap") or []
+        )
+        irating_cars = self._build_irating_cars(cars, places)
+        # The player's time line learns from every snapshot.
+        self._record_track_time_line(cars, player_idx)
 
-        # Raw telemetry of the snapshot.
-        ctx = LeaderboardContext(
+        return LeaderboardContext(
             cars=cars,
-            positions=self.irsdk.get_value("CarIdxPosition") or [],
-            class_positions=self.irsdk.get_value("CarIdxClassPosition") or [],
-            last_lap_times=self.irsdk.get_value("CarIdxLastLapTime") or [],
-            best_lap_times=self.irsdk.get_value("CarIdxBestLapTime") or [],
-            laps_started=LapRelationComponent.normalize_laps(
-                self.irsdk.get_value("CarIdxLap") or []
-            ),
-            lap_dist_pct=lap_dist_pct,
-            is_pitroad=is_pitroad,
-            multiclass=CarClassComponent.is_multiclass(cars),
-            radio_transmit_car_idx=self.irsdk.get_value("RadioTransmitCarIdx"),
+            multiclass=multiclass,
             player_idx=player_idx,
+            last_lap_times=self.irsdk.get_value("CarIdxLastLapTime") or [],
+            best_lap_times=best_lap_times,
+            laps_started=laps_started,
+            radio_transmit_car_idx=self.irsdk.get_value("RadioTransmitCarIdx"),
+            places=places,
+            session_fastest_lap=LapTimeComponent.fastest_lap(best_lap_times),
+            class_fastest_laps=self._class_fastest_laps(best_lap_times, cars),
+            irating_deltas=IRatingComponent.deltas(irating_cars),
+            sof=self._calculate_sof(
+                irating_cars, cars[player_idx].class_id, multiclass
+            ),
+            lap_deltas=LapRelationComponent.compute(
+                laps=laps_started,
+                lap_dist_pct=lap_dist_pct,
+                reference_idx=player_idx,
+            ),
+            track_time_line=self.track_time_line,
+            pit_labels=self._update_pit_stops(laps_started, is_pitroad),
         )
-
-        # Places and lap times.
-        ctx.places = self._build_places(ctx)
-        ctx.session_fastest_lap = LapTimeComponent.fastest_lap(ctx.best_lap_times)
-        ctx.class_fastest_laps = {
-            class_id: LapTimeComponent.class_fastest_lap(
-                best_lap_times=ctx.best_lap_times,
-                cars=cars,
-                class_id=class_id,
-            )
-            for class_id in {car.class_id for car in cars.values()}
-        }
-
-        # iRating, calculated from the places.
-        irating_cars = self._build_irating_cars(ctx.cars, ctx.places)
-        ctx.irating_deltas = IRatingComponent.deltas(irating_cars)
-        ctx.sof = self._calculate_sof(irating_cars, ctx)
-
-        # Track: laps relative to the player, the time line and the pits.
-        ctx.lap_deltas = LapRelationComponent.compute(
-            laps=ctx.laps_started,
-            lap_dist_pct=ctx.lap_dist_pct,
-            reference_idx=player_idx,
-        )
-        self._record_track_time_line(ctx)
-        ctx.track_time_line = self.track_time_line
-        ctx.pit_labels = self._update_pit_stops(ctx)
-
-        return ctx
 
     @staticmethod
     def _build_car_data(idx: int, ctx: LeaderboardContext) -> dict[str, Any]:
@@ -215,7 +202,7 @@ class LeaderboardService(BaseService):
 
         return rows
 
-    def _build_places(self, ctx: LeaderboardContext) -> list[int | None]:
+    def _build_places(self, multiclass: bool) -> list[int | None]:
         """
         Return the place to show for every car.
 
@@ -223,7 +210,7 @@ class LeaderboardService(BaseService):
         (see PositionComponent.places).
 
         Args:
-            ctx: Leaderboard context of the current snapshot.
+            multiclass: Whether the session has more than one car class.
 
         Returns:
             The place of every car by car index, None for a car without one.
@@ -233,13 +220,53 @@ class LeaderboardService(BaseService):
             PositionComponent.starting_positions(qualify_info.get("Results") or [])
         )
 
-        if ctx.multiclass:
+        if multiclass:
             return PositionComponent.places(
-                ctx.class_positions, starting_class_positions
+                self.irsdk.get_value("CarIdxClassPosition") or [],
+                starting_class_positions,
             )
-        return PositionComponent.places(ctx.positions, starting_positions)
+        return PositionComponent.places(
+            self.irsdk.get_value("CarIdxPosition") or [],
+            starting_positions,
+        )
 
-    def _record_track_time_line(self, ctx: LeaderboardContext) -> None:
+    @staticmethod
+    def _class_fastest_laps(
+        best_lap_times: list[float],
+        cars: dict[int, CarContext],
+    ) -> dict[int, float | None]:
+        """
+        Return the fastest best lap of every car class of the session.
+
+        Examples:
+            ```
+            best_lap_times = [82.0, 79.5, 90.0, -1]
+            CarClassID     = [4074, 4074, 2523, 2523]
+
+            >>> {4074: 79.5, 2523: 90.0}
+            ```
+        Args:
+            best_lap_times: Best lap by car index (CarIdxBestLapTime).
+            cars: Race cars keyed by car index (see CarComponent.race_cars).
+
+        Returns:
+            The fastest best lap keyed by CarClassID, None for a class
+                without a known lap (see LapTimeComponent.class_fastest_lap).
+        """
+        return {
+            class_id: LapTimeComponent.class_fastest_lap(
+                best_lap_times=best_lap_times,
+                cars=cars,
+                class_id=class_id,
+            )
+            for class_id in {car.class_id for car in cars.values()}
+        }
+
+    def _record_track_time_line(
+        self,
+        cars: dict[int, CarContext],
+        player_idx: int,
+    ) -> None:
         """
         Record the cars of the player's class into the player's time line.
 
@@ -256,12 +283,13 @@ class LeaderboardService(BaseService):
             LMP2        (2523)            >>> skipped, another class
             ```
         Args:
-            ctx: Leaderboard context of the current snapshot.
+            cars: Race cars keyed by car index (see CarComponent.race_cars).
+            player_idx: Car index of the player.
 
         Returns:
             None.
         """
-        player = ctx.cars[ctx.player_idx]
+        player = cars[player_idx]
         weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
 
         # Clears the time line when the track, class or reference lap changes.
@@ -272,7 +300,7 @@ class LeaderboardService(BaseService):
         )
 
         # Only the cars of the player's class on the track.
-        for car in ctx.cars.values():
+        for car in cars.values():
             if car.class_id != player.class_id:
                 continue
             if car.is_in_pitroad:
@@ -280,7 +308,11 @@ class LeaderboardService(BaseService):
 
             self.track_time_line.record(car)
 
-    def _update_pit_stops(self, ctx: LeaderboardContext) -> dict[int, str]:
+    def _update_pit_stops(
+        self,
+        laps_started: list[int],
+        is_pitroad: list[bool],
+    ) -> dict[int, str]:
         """
         Update the pit stops of all cars and return their pit labels.
 
@@ -293,7 +325,8 @@ class LeaderboardService(BaseService):
             Session changes to 2 (or restarts)         >>> cleared >>> {}
             ```
         Args:
-            ctx: Leaderboard context of the current snapshot.
+            laps_started: Laps started by car index (normalized CarIdxLap).
+            is_pitroad: Pit road state by car index (CarIdxOnPitRoad).
 
         Returns:
             Pit labels keyed by car index (see PitStopComponent.labels).
@@ -309,8 +342,8 @@ class LeaderboardService(BaseService):
 
         now = time.time()
         self.pit_stops.update(
-            laps_started=ctx.laps_started,
-            is_pitroad=ctx.is_pitroad,
+            laps_started=laps_started,
+            is_pitroad=is_pitroad,
             now=now,
         )
         return self.pit_stops.labels(now)
@@ -362,7 +395,8 @@ class LeaderboardService(BaseService):
     @staticmethod
     def _calculate_sof(
         cars: list[CarIRatingContext],
-        ctx: LeaderboardContext,
+        player_class_id: int,
+        multiclass: bool,
     ) -> int:
         """
         Return the Strength of Field of the player's race.
@@ -378,13 +412,13 @@ class LeaderboardService(BaseService):
             ```
         Args:
             cars: iRating data of the cars (see _build_irating_cars).
-            ctx: Leaderboard context of the current snapshot.
+            player_class_id: Car class of the player (CarClassID).
+            multiclass: Whether the session has more than one car class.
 
         Returns:
             The SOF, 0 without drivers with an iRating.
         """
-        if ctx.multiclass:
-            player_class_id = ctx.cars[ctx.player_idx].class_id
+        if multiclass:
             cars = [car for car in cars if car.class_id == player_class_id]
 
         return IRatingComponent.sof([car.irating for car in cars])

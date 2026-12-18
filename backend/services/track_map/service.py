@@ -27,7 +27,7 @@ class TrackMapService(BaseService):
 
         super().__init__(irsdk_service)
 
-    def _build_context(self) -> TrackMapContext | None:
+    def _build_context(self) -> TrackMapContext:
         """
         Returns a TrackMapContext with up-to-date data.
         Overridden method from BaseService.
@@ -40,8 +40,6 @@ class TrackMapService(BaseService):
             est_times=self.irsdk.get_value("CarIdxEstTime") or [],
             is_pitroad=self.irsdk.get_value("CarIdxOnPitRoad") or [],
         )
-        if not cars:
-            return None
 
         player_idx: int = self.irsdk.get_value("PlayerCarIdx")
         laps = LapRelationComponent.normalize_laps(

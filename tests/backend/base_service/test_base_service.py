@@ -25,12 +25,12 @@ def test_empty_snapshot_returns_correct_structure(mock_service):
 # --- Negative tests ---
 
 
-def test_get_snapshot_returns_empty_when_context_is_none(mock_service):
-    mock_service._build_context = lambda: None
+def test_get_snapshot_returns_empty_when_not_connected(
+    mock_service, irsdk_mock_factory
+):
+    mock_service.irsdk = irsdk_mock_factory(is_connected=False)
 
-    result = mock_service.get_snapshot()
-
-    assert result == {"status": "waiting"}
+    assert mock_service.get_snapshot() == {"status": "waiting"}
 
 
 @pytest.mark.parametrize(

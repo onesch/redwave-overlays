@@ -67,15 +67,6 @@ def test_leaderboard_snapshot_multiclass(mock_values):
     assert snapshot["player"]["class_color"] == "#ff0000"
 
 
-def test_leaderboard_no_drivers_returns_error(irsdk_mock_factory):
-    irsdk = irsdk_mock_factory({"DriverInfo": {"Drivers": []}})
-    mock_service = LeaderboardService(irsdk)
-
-    result = mock_service.get_snapshot()
-
-    assert result == {"status": "waiting"}
-
-
 def _leaderboard_with_a_pit_stop(mock_values, **changes):
     """
     A leaderboard that has seen the mocked session and a pit stop of car 0
@@ -136,11 +127,7 @@ def test_build_context_success(mock_service):
     assert isinstance(ctx, LeaderboardContext)
 
     assert list(ctx.cars) == [0, 1, 2]
-    assert ctx.positions == [1, 2, 3]
-    assert ctx.class_positions == [0, 1, 2]
     assert ctx.last_lap_times == [80.0, 81.5, 82.2]
-    assert ctx.lap_dist_pct == [0.6, 0.3, 0.9]
-    assert ctx.is_pitroad == [False, False, False]
     assert ctx.laps_started == [5, 5, 4]
     assert ctx.session_fastest_lap == pytest.approx(11.1)
     assert ctx.class_fastest_laps == {1: pytest.approx(11.1)}
@@ -168,19 +155,6 @@ def test_build_context_multiclass(mock_values):
     # The class places: CarIdxClassPosition [0, 1, 2], car 0 is not
     # classified yet and takes its starting class place.
     assert ctx.places == [2, 1, 2]
-
-
-def test_build_context_returns_none_when_no_drivers(irsdk_mock_factory):
-    irsdk = irsdk_mock_factory(
-        {
-            "DriverInfo": {"Drivers": []},
-        }
-    )
-
-    mock_service = LeaderboardService(irsdk)
-    ctx = mock_service._build_context()
-
-    assert ctx is None
 
 
 def test_build_context_calculates_lap_deltas_from_player(mock_service):
@@ -296,20 +270,30 @@ IRATING_CARS = [
 ]
 
 
-def test_calculate_sof_counts_every_car_in_a_single_class_session(mock_ctx):
+def test_calculate_sof_counts_every_car_in_a_single_class_session():
     # The cars without a place are counted too.
-    assert LeaderboardService._calculate_sof(IRATING_CARS, mock_ctx()) == 1829
+    sof = LeaderboardService._calculate_sof(
+        IRATING_CARS, player_class_id=1, multiclass=False
+    )
+
+    assert sof == 1829
 
 
-def test_calculate_sof_counts_the_player_class_in_multiclass(mock_ctx):
-    # The player (car 0) is in class 1: cars 0 and 2.
-    ctx = mock_ctx(multiclass=True)
+def test_calculate_sof_counts_the_player_class_in_multiclass():
+    # The player is in class 1: cars 0 and 2.
+    sof = LeaderboardService._calculate_sof(
+        IRATING_CARS, player_class_id=1, multiclass=True
+    )
 
-    assert LeaderboardService._calculate_sof(IRATING_CARS, ctx) == 1845
+    assert sof == 1845
 
 
-def test_calculate_sof_is_zero_without_cars(mock_ctx):
-    assert LeaderboardService._calculate_sof([], mock_ctx()) == 0
+def test_calculate_sof_is_zero_without_cars():
+    sof = LeaderboardService._calculate_sof(
+        [], player_class_id=1, multiclass=False
+    )
+
+    assert sof == 0
 
 
 # --- _build_car_data ---
@@ -454,23 +438,17 @@ class RecordingTimeLine:
         self.samples.append((car.lap_dist_pct, car.est_time, car.est_lap_time))
 
 
-def test_track_time_line_records_player_class_cars_off_pit_road(
-    mock_service,
-    mock_ctx,
-):
+def test_track_time_line_records_player_class_cars_off_pit_road(mock_service):
     mock_service.track_time_line = RecordingTimeLine()
-    ctx = mock_ctx(
-        cars=make_cars(
-            make_car(0, lap_dist_pct=0.1, est_time=10.0),
-            make_car(1, lap_dist_pct=0.2, est_time=20.0, class_id=2),
-            # Another car model of the player's class.
-            make_car(2, lap_dist_pct=0.3, est_time=30.0, est_lap_time=102.0),
-            make_car(3, lap_dist_pct=0.4, est_time=40.0, is_in_pitroad=True),
-        ),
-        player_idx=0,
+    cars = make_cars(
+        make_car(0, lap_dist_pct=0.1, est_time=10.0),
+        make_car(1, lap_dist_pct=0.2, est_time=20.0, class_id=2),
+        # Another car model of the player's class.
+        make_car(2, lap_dist_pct=0.3, est_time=30.0, est_lap_time=102.0),
+        make_car(3, lap_dist_pct=0.4, est_time=40.0, is_in_pitroad=True),
     )
 
-    mock_service._record_track_time_line(ctx)
+    mock_service._record_track_time_line(cars, player_idx=0)
 
     # Another class and pit road are left out; every sample comes with its
     # car's reference lap for rescaling.
@@ -482,18 +460,14 @@ def test_track_time_line_records_player_class_cars_off_pit_road(
 
 def test_track_time_line_is_bound_to_track_class_and_player_lap_time(
     mock_service,
-    mock_ctx,
 ):
     mock_service.track_time_line = RecordingTimeLine()
     mock_service.irsdk.get_value = lambda key: (
         {"TrackID": 123} if key == "WeekendInfo" else None
     )
-    ctx = mock_ctx(
-        cars=make_cars(make_car(0, class_id=1, est_lap_time=100.0)),
-        player_idx=0,
-    )
+    cars = make_cars(make_car(0, class_id=1, est_lap_time=100.0))
 
-    mock_service._record_track_time_line(ctx)
+    mock_service._record_track_time_line(cars, player_idx=0)
 
     assert mock_service.track_time_line.bindings == [(123, 1, 100.0)]
 
