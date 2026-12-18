@@ -68,7 +68,7 @@ export class TrackMapRenderer extends BaseRenderer {
         // type ('linear') gets drawn.
         this.trackType = null;
 
-        // key: player_id, value: car DOM element
+        // key: car_idx (CarIdx), value: car DOM element
         this.cars = {};
 
         // key: car.class_id, value: marker shape name
@@ -98,7 +98,7 @@ export class TrackMapRenderer extends BaseRenderer {
             this.setTrack(track);
         }
 
-        this.renderCars(data.cars, data.player_id, data.multiclass);
+        this.renderCars(data.cars, data.player_car_idx, data.multiclass);
     }
 
     // Store original track geometry and rebuild the active layout.
@@ -327,7 +327,7 @@ export class TrackMapRenderer extends BaseRenderer {
     }
 
     // Render all cars received from the API.
-    renderCars(cars, playerId, isMulticlass) {
+    renderCars(cars, playerCarIdx, isMulticlass) {
         if (!this.track) {
             this.clearCars();
             return;
@@ -338,13 +338,13 @@ export class TrackMapRenderer extends BaseRenderer {
                 continue;
             }
 
-            let carDiv = this.cars[car.player_id];
+            let carDiv = this.cars[car.car_idx];
 
             if (!carDiv) {
                 carDiv = this.createCarDiv(car);
             }
 
-            this.updateCarAppearance(carDiv, car, playerId, isMulticlass);
+            this.updateCarAppearance(carDiv, car, playerCarIdx, isMulticlass);
             this.updateCarPosition(carDiv, car.lap_dist_pct);
         }
     }
@@ -353,11 +353,11 @@ export class TrackMapRenderer extends BaseRenderer {
     // (lap_dist_pct is -1 for a car that is not on the track).
     _isCarInactiveAndRemove(car) {
         if (car.lap_dist_pct === -1) {
-            const carDiv = this.cars[car.player_id];
+            const carDiv = this.cars[car.car_idx];
 
             if (carDiv) {
                 carDiv.remove();
-                delete this.cars[car.player_id];
+                delete this.cars[car.car_idx];
             }
 
             return true;
@@ -380,14 +380,14 @@ export class TrackMapRenderer extends BaseRenderer {
         carDiv.append(shape, String(car.car_number));
 
         this.trackContainer.appendChild(carDiv);
-        this.cars[car.player_id] = carDiv;
+        this.cars[car.car_idx] = carDiv;
 
         return carDiv;
     }
 
     // Update the car's color, class shape and player highlight.
-    updateCarAppearance(carDiv, car, playerId, isMulticlass) {
-        carDiv.classList.toggle('player', car.player_id === playerId);
+    updateCarAppearance(carDiv, car, playerCarIdx, isMulticlass) {
+        carDiv.classList.toggle('player', car.car_idx === playerCarIdx);
 
         // The backend sends the class color only in multiclass sessions,
         // otherwise the CSS default color is used.

@@ -73,7 +73,7 @@ class TrackMapService(BaseService):
         """
         return {
             "status": "ok",
-            "player_id": ctx.player_idx,
+            "player_car_idx": ctx.player_idx,
             "is_session_changed": ctx.is_session_changed,
             "multiclass": ctx.multiclass,
             "cars": [self._build_car_data(idx, ctx) for idx in ctx.cars],
@@ -88,7 +88,7 @@ class TrackMapService(BaseService):
         Examples:
             ```
             _build_car_data(3, ctx) >>> {
-                "player_id": 3, "car_number": "12", "lap_dist_pct": 0.6,
+                "car_idx": 3, "car_number": "12", "lap_dist_pct": 0.6,
                 "class_id": 4074,
                 "class_color": "#ff0000",   # None in a single-class session
                 "lap_relation": "ahead",    # None on the player's lap
@@ -104,7 +104,7 @@ class TrackMapService(BaseService):
         car = ctx.cars[idx]
 
         return {
-            "player_id": idx,
+            "car_idx": idx,
             "car_number": car.number,
             "lap_dist_pct": car.lap_dist_pct,
             "class_id": car.class_id,

@@ -11,7 +11,7 @@ def test_get_snapshot_returns_expected_structure(mock_service):
     snapshot = mock_service.get_snapshot()
 
     assert snapshot["status"] == "ok"
-    assert snapshot["player_id"] == 0
+    assert snapshot["player_car_idx"] == 0
     # The first session seen is new, the next snapshot is the same session.
     assert snapshot["is_session_changed"] is True
     assert mock_service.get_snapshot()["is_session_changed"] is False
@@ -62,7 +62,7 @@ def test_build_context_ignores_pace_car_class(irsdk_mock_factory, mock_values_di
 def test_build_car_data_returns_the_marker_data(mock_service, mock_ctx):
     # A single-class session: no class color is shown.
     assert mock_service._build_car_data(0, mock_ctx()) == {
-        "player_id": 0,
+        "car_idx": 0,
         "car_number": "12",
         "lap_dist_pct": 0.3,
         "class_id": 1,
@@ -143,9 +143,9 @@ def test_snapshot_cars_are_identified_by_car_index(
 
     snapshot = TrackMapService(irsdk_mock_factory(values)).get_snapshot()
 
-    assert snapshot["player_id"] == 2
+    assert snapshot["player_car_idx"] == 2
     assert [
-        (car["player_id"], car["car_number"], car["lap_dist_pct"])
+        (car["car_idx"], car["car_number"], car["lap_dist_pct"])
         for car in snapshot["cars"]
     ] == [(0, "12", 0.3), (2, "99", 0.7)]
 
