@@ -1,8 +1,7 @@
 import pytest
 
-from backend.components.lap_distance import LapDistanceComponent
 from backend.services.radar.service import RadarContext, RadarService
-from car_factory import make_car, make_cars, make_driver
+from car_factory import make_driver
 
 
 @pytest.fixture
@@ -14,24 +13,20 @@ def mock_service(mock_values) -> RadarService:
 
 
 @pytest.fixture
-def mock_ctx(mock_values: dict) -> RadarContext:
+def mock_ctx() -> RadarContext:
     """
-    Returns the RadarContext with mocked data from mock_values fixture.
+    Returns the RadarContext of the mocked snapshot: a car 5 m ahead and
+    a car 6 m behind, nothing beside the player.
     """
-    weekend_info = mock_values.get_value("WeekendInfo") or {}
-
     defaults = {
-        "dist_ahead": mock_values.get_value("CarDistAhead"),
-        "dist_behind": mock_values.get_value("CarDistBehind"),
-        "car_left_right": mock_values.get_value("CarLeftRight"),
-        "cars": make_cars(
-            make_car(0, lap_dist_pct=0.50),
-            make_car(1, lap_dist_pct=0.51),
-        ),
-        "player_idx": mock_values.get_value("PlayerCarIdx"),
-        "track_length_m": LapDistanceComponent.track_length_m(
-            weekend_info["TrackLength"]
-        ),
+        "ahead_m": 5.0,
+        "ahead_severity": "warning",
+        "is_ahead_nearby": True,
+        "behind_m": 6.0,
+        "behind_severity": "warning",
+        "is_behind_nearby": True,
+        "left_offset_ratio": None,
+        "right_offset_ratio": None,
     }
 
     def _make_ctx(**overrides):
@@ -41,12 +36,12 @@ def mock_ctx(mock_values: dict) -> RadarContext:
 
 
 @pytest.fixture
-def mock_values(irsdk_mock_factory) -> dict:
+def mock_values_dict() -> dict:
     """
     Return dictionary containing the data
     required for testing the RadarService.
     """
-    values = {
+    return {
         "WeekendInfo": {"TrackLength": "3.9927 km"},
         "CarDistAhead": 5.0,
         "CarDistBehind": 6.0,
@@ -57,4 +52,11 @@ def mock_values(irsdk_mock_factory) -> dict:
         "CarIdxOnPitRoad": [False, False],
         "PlayerCarIdx": 0,
     }
-    return irsdk_mock_factory(values)
+
+
+@pytest.fixture
+def mock_values(irsdk_mock_factory, mock_values_dict):
+    """
+    Returns the irsdk mock serving mock_values_dict.
+    """
+    return irsdk_mock_factory(mock_values_dict)
