@@ -71,6 +71,7 @@ class LeaderboardService(BaseService):
             session_num=self.irsdk.get_value("SessionNum"),
             session_time=self.irsdk.get_value("SessionTime"),
         )
+        is_session_changed = self.session.is_changed(session)
 
         # Session data
         cars = CarComponent.race_cars(
@@ -110,7 +111,9 @@ class LeaderboardService(BaseService):
                 reference_idx=player_idx,
             ),
             track_time_line=self.track_time_line,
-            pit_labels=self._update_pit_stops(session, laps_started, is_pitroad),
+            pit_labels=self._update_pit_stops(
+                is_session_changed, laps_started, is_pitroad
+            ),
             session=session,
             current_session=SessionComponent.current_session(session_info),
             session_time_total=self.irsdk.get_value("SessionTimeTotal"),
@@ -321,7 +324,7 @@ class LeaderboardService(BaseService):
 
     def _update_pit_stops(
         self,
-        session: SessionContext,
+        is_session_changed: bool,
         laps_started: list[int],
         is_pitroad: list[bool],
     ) -> dict[int, str]:
@@ -337,15 +340,15 @@ class LeaderboardService(BaseService):
             Session changes to 2 (or restarts)         >>> cleared >>> {}
             ```
         Args:
-            session: The session of the snapshot.
+            is_session_changed: Whether a new session started or the session
+                restarted (see SessionComponent.is_changed).
             laps_started: Laps started by car index (normalized CarIdxLap).
             is_pitroad: Pit road state by car index (CarIdxOnPitRoad).
 
         Returns:
             Pit labels keyed by car index (see PitStopComponent.labels).
         """
-        # A new session or a restart (see SessionComponent.is_changed).
-        if self.session.is_changed(session):
+        if is_session_changed:
             self.pit_stops.clear()
 
         now = time.time()
