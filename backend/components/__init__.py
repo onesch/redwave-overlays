@@ -10,8 +10,8 @@ snapshot from it.
 - Most components have no state: their methods are static or class methods,
   called on the class.
 - A component that remembers across snapshots (TrackTimeLineComponent,
-  PitStopComponent, SessionComponent) is created by the service that needs
-  it and kept there, one instance per service.
+  PitStopComponent, SessionComponent, LapTimeComponent) is created by the
+  service that needs it and kept there, one instance per service.
 - The data a component takes or returns is a frozen dataclass whose name ends
   with Context (CarContext, NeighborContext, CarIRatingContext).
 """

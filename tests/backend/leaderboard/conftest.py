@@ -3,7 +3,7 @@ from typing import Callable
 
 from backend.components.car import CarComponent
 from backend.components.session import SessionContext
-from backend.components.track_time_line import TrackTimeLineComponent
+from backend.components.neighbors import NeighborContext
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import LeaderboardService
 from car_factory import make_driver
@@ -47,7 +47,12 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
         "irating_deltas": {},
         "sof": 0,
         "lap_deltas": {},
-        "track_time_line": TrackTimeLineComponent(),
+        # The player (car 0) is at 0.6: car 2 is ahead at 0.9, car 1 behind
+        # at 0.3.
+        "neighbors_ahead": [NeighborContext(idx=2, gap_pct=0.3, gap_sec=24.0)],
+        "neighbors_behind": [
+            NeighborContext(idx=1, gap_pct=-0.3, gap_sec=-24.0)
+        ],
         "pit_labels": {},
         "session": SessionContext(
             session_id=1, session_num=1, session_time=100.0

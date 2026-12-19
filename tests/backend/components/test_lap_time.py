@@ -53,3 +53,33 @@ def test_reference_lap_time_returns_best_or_reference_lap(
     best_lap, est_lap_time, expected
 ):
     assert LapTimeComponent.reference_lap_time(best_lap, est_lap_time) == expected
+
+
+def test_update_best_laps_returns_the_known_best_laps():
+    lap_times = LapTimeComponent()
+
+    assert lap_times.update_best_laps([79.5, -1]) == [79.5, -1]
+
+
+def test_update_best_laps_keeps_the_best_lap_of_a_car_that_left():
+    lap_times = LapTimeComponent()
+    lap_times.update_best_laps([79.5, 82.0])
+
+    # Car 0 is not in the session world: iRacing sends -1.
+    assert lap_times.update_best_laps([-1, 82.0]) == [79.5, 82.0]
+
+
+def test_update_best_laps_takes_a_new_best_lap():
+    lap_times = LapTimeComponent()
+    lap_times.update_best_laps([79.5])
+
+    assert lap_times.update_best_laps([79.0]) == [79.0]
+
+
+def test_clear_forgets_the_best_laps():
+    lap_times = LapTimeComponent()
+    lap_times.update_best_laps([79.5])
+    # session changed.
+    lap_times.clear()
+
+    assert lap_times.update_best_laps([-1]) == [-1]

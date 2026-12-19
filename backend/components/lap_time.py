@@ -17,7 +17,67 @@ class LapTimeComponent:
       moved to the pits. The times come back together with the car.
 
     The reference lap of a car model (CarClassEstLapTime) is always known.
+
+    Only update_best_laps() and clear() keep state (the best laps of the
+    session), so the service that shows the best laps has its own instance;
+    the other methods are static.
+
+    Examples:
+        ```
+        lap_times = LapTimeComponent()
+
+        lap_times.update_best_laps(best_lap_times)   # every snapshot
+        lap_times.clear()                            # a new session
+        LapTimeComponent.fastest_lap(best_laps)      # stateless, on the class
+        ```
     """
+
+    def __init__(self) -> None:
+        # The last known best lap of every car, by car index.
+        self._best_laps: dict[int, float] = {}
+
+    def clear(self) -> None:
+        """
+        Forget the best laps of all cars.
+
+        Called when the session changes or restarts, the best laps of the
+        old session are not shown in the new one.
+
+        Returns:
+            None.
+        """
+        self._best_laps.clear()
+
+    def update_best_laps(self, best_lap_times: list[float]) -> list[float]:
+        """
+        Remember the known best laps and return the best lap of every car.
+
+        iRacing sends -1 for a car that is not in the session world (see the
+        class docstring), so the fastest lap would pass to another car until
+        it comes back. Its last known best lap is returned instead, the same
+        time iRacing sends again once the car is back.
+
+        Examples:
+            ```
+            update_best_laps([79.5, 82.0, -1])  >>> [79.5, 82.0, -1]    # car 2: no lap yet
+            update_best_laps([-1,   81.4, -1])  >>> [79.5, 81.4, -1]    # car 0 left
+            clear()
+            update_best_laps([-1,   -1,   -1])  >>> [-1,   -1,   -1]    # a new session
+            ```
+        Args:
+            best_lap_times: Best lap by car index (CarIdxBestLapTime).
+
+        Returns:
+            The best lap by car index, -1 for a car without a known one.
+        """
+        best_laps = []
+
+        for idx, lap_time in enumerate(best_lap_times):
+            if self.is_valid_lap_time(lap_time):
+                self._best_laps[idx] = lap_time
+            best_laps.append(self._best_laps.get(idx, lap_time))
+
+        return best_laps
 
     @staticmethod
     def is_valid_lap_time(lap_time: float) -> bool:

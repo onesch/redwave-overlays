@@ -2,8 +2,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from backend.components.car import CarContext
+from backend.components.neighbors import NeighborContext
 from backend.components.session import SessionContext
-from backend.components.track_time_line import TrackTimeLineComponent
 
 
 @dataclass(frozen=True)
@@ -24,8 +24,9 @@ class LeaderboardContext:
             Last lap of every car by car index (CarIdxLastLapTime), -1 when
             unknown (see LapTimeComponent).
         best_lap_times (list[float]):
-            Best lap of every car by car index (CarIdxBestLapTime), -1 when
-            unknown.
+            Best lap of every car by car index (CarIdxBestLapTime), the last
+            known one while the car is not in the session world, -1 when
+            unknown (see LapTimeComponent.update_best_laps).
         laps_started (list[int]):
             Laps started by every car by car index (normalized CarIdxLap).
         radio_transmit_car_idx (int):
@@ -50,9 +51,11 @@ class LeaderboardContext:
         lap_deltas (dict[int, int]):
             Whole laps every car is ahead (positive) or behind (negative) of
             the player, keyed by car index (see LapRelationComponent).
-        track_time_line (TrackTimeLineComponent):
-            Time line of the lap at the player's car pace, for the time gaps
-            to all cars. Kept by LeaderboardService across snapshots.
+        neighbors_ahead (list[NeighborContext]):
+            The closest cars ahead of the player, the closest first
+            (see NeighborsComponent.closest).
+        neighbors_behind (list[NeighborContext]):
+            The closest cars behind the player, the closest first.
         pit_labels (dict[int, str]):
             Pit label of every car with a pit stop ("IN L5", "OUT L6", "L6"),
             keyed by car index (see PitStopComponent).
@@ -78,7 +81,8 @@ class LeaderboardContext:
     irating_deltas: dict[int, int]
     sof: int
     lap_deltas: dict[int, int]
-    track_time_line: TrackTimeLineComponent
+    neighbors_ahead: list[NeighborContext]
+    neighbors_behind: list[NeighborContext]
     pit_labels: dict[int, str]
     session: SessionContext
     current_session: dict[str, Any]

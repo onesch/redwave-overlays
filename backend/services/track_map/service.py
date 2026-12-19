@@ -46,6 +46,12 @@ class TrackMapService(BaseService):
         laps = LapRelationComponent.normalize_laps(
             self.irsdk.get_value("CarIdxLap") or []
         )
+        session = SessionContext(
+            session_id=weekend_info["SessionID"],
+            session_num=self.irsdk.get_value("SessionNum"),
+            session_time=self.irsdk.get_value("SessionTime"),
+        )
+        is_session_changed = self.session.is_changed(session)
 
         return TrackMapContext(
             cars=cars,
@@ -56,13 +62,7 @@ class TrackMapService(BaseService):
                 lap_dist_pct=lap_dist_pct,
                 reference_idx=player_idx,
             ),
-            is_session_changed=self.session.is_changed(
-                SessionContext(
-                    session_id=weekend_info["SessionID"],
-                    session_num=self.irsdk.get_value("SessionNum"),
-                    session_time=self.irsdk.get_value("SessionTime"),
-                )
-            ),
+            is_session_changed=is_session_changed,
             track=self._track_loader.get(weekend_info["TrackID"]),
         )
 

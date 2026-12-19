@@ -29,27 +29,17 @@ class LeaderboardService(BaseService):
         self.track_time_line = TrackTimeLineComponent()
         self.pit_stops = PitStopComponent()
         self.session = SessionComponent()
+        self.lap_times = LapTimeComponent()
 
     def _build_snapshot(self, ctx: LeaderboardContext) -> dict[str, Any]:
         """
         Generates the snapshot for the API.
         Overridden method from BaseService.
         """
-        player_idx = ctx.player_idx
-        ahead, behind = NeighborsComponent.closest(
-            player=ctx.cars[player_idx],
-            cars=ctx.cars,
-            time_line=ctx.track_time_line,
-            per_side=NEIGHBORS_PER_SIDE,
-        )
-
         return {
             "status": "ok",
-            "player": self._build_car_data(player_idx, ctx),
-            "neighbors": {
-                "ahead": self._build_neighbors(ahead, ctx),
-                "behind": self._build_neighbors(behind, ctx),
-            },
+            "player": self._build_car_data(ctx.player_idx, ctx),
+            "neighbors": self._build_neighbors(ctx),
             "session_progress": self._build_session_progress(ctx),
             "sof": ctx.sof,
         }
@@ -65,7 +55,8 @@ class LeaderboardService(BaseService):
         lap_dist_pct: list[float] = self.irsdk.get_value("CarIdxLapDistPct") or []
         is_pitroad: list[bool] = self.irsdk.get_value("CarIdxOnPitRoad") or []
         player_idx: int = self.irsdk.get_value("PlayerCarIdx")
-        best_lap_times: list[float] = self.irsdk.get_value("CarIdxBestLapTime") or []
+
+        # Detecting session changes and reading once per snapshot.
         session = SessionContext(
             session_id=weekend_info["SessionID"],
             session_num=self.irsdk.get_value("SessionNum"),
@@ -87,6 +78,16 @@ class LeaderboardService(BaseService):
             self.irsdk.get_value("CarIdxLap") or []
         )
         irating_cars = self._build_irating_cars(cars, places)
+        neighbors_ahead, neighbors_behind = NeighborsComponent.closest(
+            player=cars[player_idx],
+            cars=cars,
+            time_line=self.track_time_line,
+            per_side=NEIGHBORS_PER_SIDE,
+        )
+        best_lap_times = self._update_best_laps(
+            is_session_changed,
+            self.irsdk.get_value("CarIdxBestLapTime") or [],
+        )
         # The player's time line learns from every snapshot.
         self._record_track_time_line(cars, player_idx, weekend_info["TrackID"])
 
@@ -110,7 +111,8 @@ class LeaderboardService(BaseService):
                 lap_dist_pct=lap_dist_pct,
                 reference_idx=player_idx,
             ),
-            track_time_line=self.track_time_line,
+            neighbors_ahead=neighbors_ahead,
+            neighbors_behind=neighbors_behind,
             pit_labels=self._update_pit_stops(
                 is_session_changed, laps_started, is_pitroad
             ),
@@ -175,45 +177,73 @@ class LeaderboardService(BaseService):
 
     def _build_neighbors(
         self,
-        neighbors: list[NeighborContext],
         ctx: LeaderboardContext,
-    ) -> list[dict[str, Any]]:
+    ) -> dict[str, list[dict[str, Any]]]:
         """
-        Build the leaderboard rows of the cars around the player.
+        Build the leaderboard rows of the cars ahead of and behind the player.
+
+        Examples:
+            ```
+            ctx.neighbors_ahead  = [NeighborContext(idx=2, ...)]
+            ctx.neighbors_behind = [NeighborContext(idx=1, ...)]
+
+            >>> {"ahead": [row of car 2], "behind": [row of car 1]}
+            ```
+        Args:
+            ctx: Leaderboard context of the current snapshot.
+
+        Returns:
+            The rows of each side, the closest first
+                (see _build_neighbor_row).
+        """
+        return {
+            "ahead": [
+                self._build_neighbor_row(neighbor, ctx)
+                for neighbor in ctx.neighbors_ahead
+            ],
+            "behind": [
+                self._build_neighbor_row(neighbor, ctx)
+                for neighbor in ctx.neighbors_behind
+            ],
+        }
+
+    def _build_neighbor_row(
+        self,
+        neighbor: NeighborContext,
+        ctx: LeaderboardContext,
+    ) -> dict[str, Any]:
+        """
+        Build the leaderboard row of one car around the player.
 
         The car data is extended with the lap relation and the time gap to
         the player. The distance gap only chooses the neighbors, it is not sent.
+        The gap is sent as it is, the overlay chooses how many decimals to show.
 
         Examples:
             ```
             NeighborContext(idx=4, gap_pct=-0.12345, gap_sec=-12.3456)
 
-            >>> {**car data of car 4, "lap_relation": None, "gap_sec": 12.35}
+            >>> {**car data of car 4, "lap_relation": None, "gap_sec": 12.3456}
             ```
         Args:
-            neighbors: Neighbors of one side, the closest first
+            neighbor: A car ahead of or behind the player
                 (see NeighborsComponent.closest).
             ctx: Leaderboard context of the current snapshot.
 
         Returns:
-            Car data of the neighbors in the same order.
+            Car data of the neighbor.
         """
-        rows = []
+        idx = neighbor.idx
 
-        for neighbor in neighbors:
-            idx = neighbor.idx
-
-            # The side already tells the direction, the overlay shows the
-            # absolute gap.
-            rows.append({
-                **self._build_car_data(idx, ctx),
-                "lap_relation": LapRelationComponent.relation(
-                    ctx.lap_deltas.get(idx)
-                ),
-                "gap_sec": round(abs(neighbor.gap_sec), 2),
-            })
-
-        return rows
+        # The side already tells the direction, the overlay shows the
+        # absolute gap.
+        return {
+            **self._build_car_data(idx, ctx),
+            "lap_relation": LapRelationComponent.relation(
+                ctx.lap_deltas.get(idx)
+            ),
+            "gap_sec": abs(neighbor.gap_sec),
+        }
 
     def _build_places(self, multiclass: bool) -> list[int | None]:
         """
@@ -321,6 +351,37 @@ class LeaderboardService(BaseService):
                 continue
 
             self.track_time_line.record(car)
+
+    def _update_best_laps(
+        self,
+        is_session_changed: bool,
+        best_lap_times: list[float],
+    ) -> list[float]:
+        """
+        Update the best laps of all cars and return them.
+
+        A car that is not in the session world keeps its last known best
+        lap, so the fastest lap stays with it. The best laps of the previous
+        session are cleared first.
+
+        Examples:
+            ```
+            Session 1: best_lap_times = [79.5, 82.0]  >>> [79.5, 82.0]
+            Car 0 left: best_lap_times = [-1, 82.0]   >>> [79.5, 82.0]
+            Session changes to 2 (or restarts)        >>> cleared >>> [-1, 82.0]
+            ```
+        Args:
+            is_session_changed: Whether a new session started or the session
+                restarted (see SessionComponent.is_changed).
+            best_lap_times: Best lap by car index (CarIdxBestLapTime).
+
+        Returns:
+            The best lap by car index (see LapTimeComponent.update_best_laps).
+        """
+        if is_session_changed:
+            self.lap_times.clear()
+
+        return self.lap_times.update_best_laps(best_lap_times)
 
     def _update_pit_stops(
         self,

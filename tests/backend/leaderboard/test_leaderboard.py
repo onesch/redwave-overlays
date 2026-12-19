@@ -100,6 +100,44 @@ def test_update_pit_stops_clears_the_pit_stops_of_the_previous_session(
     assert lb._build_context().pit_labels == {}
 
 
+def _leaderboard_after_a_car_left(mock_values, **changes):
+    """
+    A leaderboard that has seen the mocked session with the fastest lap of
+    car 0 (11.1), then reads car 0 as not in the session world (-1) with the
+    given changes.
+    """
+    irsdk = mock_values()
+    lb = LeaderboardService(irsdk)
+    lb._build_context()
+
+    changes = {"CarIdxBestLapTime": [-1, 22.2, -1], **changes}
+    read = irsdk.get_value.side_effect
+    irsdk.get_value.side_effect = lambda key: changes.get(key, read(key))
+    return lb
+
+
+def test_build_context_keeps_the_fastest_lap_of_a_car_that_left(mock_values):
+    lb = _leaderboard_after_a_car_left(mock_values, SessionTime=101.0)
+
+    assert lb._build_context().session_fastest_lap == pytest.approx(11.1)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"SessionNum": 2},                                   # another session
+        {"WeekendInfo": {"SessionID": 2, "TrackID": 123}},   # another event
+        {"SessionTime": 0.5},                                # restart
+    ],
+)
+def test_build_context_forgets_the_fastest_lap_of_the_previous_session(
+    mock_values, changes
+):
+    lb = _leaderboard_after_a_car_left(mock_values, **changes)
+
+    assert lb._build_context().session_fastest_lap == pytest.approx(22.2)
+
+
 def test_build_context_collects_pit_labels_of_the_snapshot(mock_values, monkeypatch):
     irsdk = mock_values()
     read = irsdk.get_value.side_effect
@@ -196,7 +234,9 @@ def test_build_context_matches_cars_and_telemetry_by_car_index(
         }
     )
 
-    ctx = LeaderboardService(irsdk)._build_context()
+    lb = LeaderboardService(irsdk)
+
+    ctx = lb._build_context()
 
     assert list(ctx.cars) == [0, 2]
     assert ctx.multiclass is True
@@ -204,7 +244,7 @@ def test_build_context_matches_cars_and_telemetry_by_car_index(
     assert ctx.class_fastest_laps == {1: 79.5, 2: 89.0}
     # The player's class 2 has only the player.
     assert ctx.sof == 1700
-    assert ctx.track_time_line._class_id == 2
+    assert lb.track_time_line._class_id == 2
 
 
 def test_build_snapshot_sends_the_irating_delta_with_every_car(mock_service, mock_ctx):
@@ -225,8 +265,6 @@ def test_build_snapshot_uses_player_idx_from_context(mock_service, mock_ctx):
 
     # Car 1 has the number 8.
     assert snapshot["player"]["car_number"] == "8"
-    neighbors = snapshot["neighbors"]["ahead"] + snapshot["neighbors"]["behind"]
-    assert sorted(car["car_number"] for car in neighbors) == ["12", "99"]
 
 
 def test_get_snapshot_reads_player_car_idx_once(mock_values):
@@ -370,56 +408,63 @@ def test_build_car_data_matches_radio_by_car_idx(mock_service, mock_ctx):
     assert mock_service._build_car_data(0, ctx)["is_radio_transmitting"] is False
 
 
-# --- _build_neighbors ---
+# --- neighbors ---
 
 
-def test_build_neighbors_adds_absolute_rounded_time_gaps(mock_service, mock_ctx):
-    neighbors = [
-        NeighborContext(idx=1, gap_pct=0.12345, gap_sec=12.3456),
-        NeighborContext(idx=2, gap_pct=-0.98765, gap_sec=-98.765),
-    ]
+# The player (car 0) is at 0.6: car 2 (Driver3) is ahead at 0.9, car 1
+# (Driver2) behind at 0.3.
 
-    rows = mock_service._build_neighbors(neighbors, mock_ctx())
 
-    assert [car["name"] for car in rows] == ["Driver2", "Driver3"]
-    assert [car["gap_sec"] for car in rows] == [12.35, 98.77]
+@pytest.mark.parametrize(
+    "side,expected",
+    [("neighbors_ahead", 2), ("neighbors_behind", 1)],
+)
+def test_build_context_chooses_the_neighbors_of_the_player(
+    mock_service, side, expected
+):
+    ctx = mock_service._build_context()
+
+    assert [neighbor.idx for neighbor in getattr(ctx, side)] == [expected]
+
+
+@pytest.mark.parametrize(
+    "side,expected",
+    [("ahead", "Driver3"), ("behind", "Driver2")],
+)
+def test_build_neighbors_builds_the_rows_of_each_side(
+    mock_service, mock_ctx, side, expected
+):
+    neighbors = mock_service._build_neighbors(mock_ctx())
+
+    assert [car["name"] for car in neighbors[side]] == [expected]
+
+
+@pytest.mark.parametrize(
+    "gap_sec,expected",
+    [(12.3456, 12.3456), (-98.765, 98.765)],
+)
+def test_build_neighbor_row_adds_absolute_time_gap(
+    mock_service, mock_ctx, gap_sec, expected
+):
+    neighbor = NeighborContext(idx=1, gap_pct=0.1, gap_sec=gap_sec)
+
+    row = mock_service._build_neighbor_row(neighbor, mock_ctx())
+
+    assert row["gap_sec"] == expected
 
 
 @pytest.mark.parametrize(
     "lap_deltas,expected",
     [({1: 1}, "ahead"), ({1: 0}, None), ({1: -1}, "behind"), ({}, None)],
 )
-def test_build_neighbors_takes_lap_relation_from_context(
+def test_build_neighbor_row_takes_lap_relation_from_context(
     mock_service, mock_ctx, lap_deltas, expected
 ):
-    neighbors = [NeighborContext(idx=1, gap_pct=0.1, gap_sec=8.0)]
+    neighbor = NeighborContext(idx=1, gap_pct=0.1, gap_sec=8.0)
 
-    rows = mock_service._build_neighbors(neighbors, mock_ctx(lap_deltas=lap_deltas))
+    row = mock_service._build_neighbor_row(neighbor, mock_ctx(lap_deltas=lap_deltas))
 
-    assert rows[0]["lap_relation"] == expected
-
-
-def test_build_snapshot_builds_only_the_shown_cars(mock_service, mock_ctx):
-    # 16 cars spread around the player.
-    count = 17
-    ctx = mock_ctx(
-        cars=make_cars(
-            *(make_car(idx, lap_dist_pct=0.1 + 0.05 * idx) for idx in range(count))
-        ),
-        player_idx=8,
-        places=[None] * count,
-        last_lap_times=[80.0] * count,
-        best_lap_times=[80.0] * count,
-        laps_started=[5] * count,
-    )
-    built = []
-    build = mock_service._build_car_data
-    mock_service._build_car_data = lambda idx, ctx: built.append(idx) or build(idx, ctx)
-
-    mock_service._build_snapshot(ctx)
-
-    # The player and three cars on each side.
-    assert sorted(built) == [5, 6, 7, 8, 9, 10, 11]
+    assert row["lap_relation"] == expected
 
 
 # --- track time line ---
@@ -468,11 +513,3 @@ def test_track_time_line_is_bound_to_track_class_and_player_lap_time(
     mock_service._record_track_time_line(cars, player_idx=0, track_id=123)
 
     assert mock_service.track_time_line.bindings == [(123, 1, 100.0)]
-
-
-def test_build_context_keeps_one_track_time_line_across_snapshots(mock_service):
-    first = mock_service._build_context()
-    second = mock_service._build_context()
-
-    assert first.track_time_line is mock_service.track_time_line
-    assert second.track_time_line is mock_service.track_time_line
