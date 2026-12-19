@@ -9,27 +9,43 @@ class IRSDKService():
         self.ir = irsdk.IRSDK()
         self.started = False
 
-    def _ensure_connected(self) -> tuple[bool, str]:
-        """Ensure IRSDK connection is active."""
+    def connect(self) -> bool:
+        """
+        Connect to iRacing and tell whether the connection is up.
+
+        Returns:
+            bool True while iRacing is connected.
+        """
         if not self.started:
             self.ir.startup()
             self.started = True
-        elif not self.ir.is_connected:
+        elif not self.is_connected():
             self.ir.shutdown()
             self.ir.startup()
 
-        if not getattr(self.ir, "is_connected", False):
-            return False, "not connected"
-        if not getattr(self.ir, "is_initialized", True):
-            return False, "not initialized"
-        return True, ""
+        return self.is_connected()
 
     def is_connected(self) -> bool:
-        """Check if IRSDK is connected."""
+        """
+        Check if IRSDK is connected.
+
+        Returns:
+            bool True while iRacing is connected and its data can be read.
+        """
         return self.ir.is_initialized and self.ir.is_connected
 
     def get_value(self, field: str) -> Any | None:
-        """Get any IRSDK field value."""
+        """
+        Get any IRSDK field value.
+
+        Args:
+            field str The telemetry variable or the session info section,
+                such as "Speed" or "DriverInfo".
+
+        Returns:
+            Any | None The value as iRacing sends it, None while iRacing is
+                not connected or when it has no such field.
+        """
         if not self.is_connected():
             return None
         try:
@@ -41,13 +57,3 @@ class IRSDKService():
         """Return 'track' if player is on track, 'garage' otherwise."""
         is_on_track: bool = self.get_value("IsOnTrack")
         return "track" if is_on_track else "garage"
-
-    def get_speed_ms(self) -> float:
-        """Get vehicle speed in m/s, the unit reported by iRacing."""
-        speed = self.get_value("Speed")
-        if speed is None:
-            return 0.0
-        try:
-            return float(speed)
-        except (TypeError, ValueError):
-            return 0.0

@@ -22,9 +22,7 @@ def irsdk_mock_factory():
         mock_ir.get_value = MagicMock(
             side_effect=lambda key: base_values.get(key)
         )
-        mock_ir._ensure_connected = lambda: (is_connected, "")
-        # Like IRSDKService.get_speed_ms: Speed in m/s.
-        mock_ir.get_speed_ms = lambda: base_values["Speed"]
+        mock_ir.connect = lambda: is_connected
 
         mock_ir.startup = MagicMock()
 

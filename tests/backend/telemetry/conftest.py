@@ -21,7 +21,7 @@ def mock_ctx(mock_values) -> TelemetryContext:
         "throttle": mock_values.get_value("Throttle"),
         "brake": mock_values.get_value("Brake"),
         "gear": mock_values.get_value("Gear"),
-        "speed_ms": mock_values.get_speed_ms(),
+        "speed_ms": mock_values.get_value("Speed"),
         "is_brake_abs": mock_values.get_value("BrakeABSactive"),
     }
 

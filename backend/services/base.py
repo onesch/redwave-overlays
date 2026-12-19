@@ -21,8 +21,7 @@ class BaseService(ABC):
         """
         Public entry point for retrieving service data.
         """
-        connected, _ = self.irsdk._ensure_connected()
-        if not connected:
+        if not self.irsdk.connect():
             return self._empty_snapshot()
 
         ctx = self._build_context()

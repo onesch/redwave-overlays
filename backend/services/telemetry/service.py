@@ -25,7 +25,7 @@ class TelemetryService(BaseService):
         weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
         throttle: float = self.irsdk.get_value("Throttle")
         brake: float = self.irsdk.get_value("Brake")
-        speed_ms: float = self.irsdk.get_speed_ms()
+        speed_ms: float = self.irsdk.get_value("Speed")
         gear: int = self.irsdk.get_value("Gear")
         is_brake_abs: bool = self.irsdk.get_value("BrakeABSactive")
 
