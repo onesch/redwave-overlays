@@ -19,12 +19,8 @@ def mock_ctx() -> RadarContext:
     a car 6 m behind, nothing beside the player.
     """
     defaults = {
-        "ahead_m": 5.0,
         "ahead_severity": "warning",
-        "is_ahead_nearby": True,
-        "behind_m": 6.0,
         "behind_severity": "warning",
-        "is_behind_nearby": True,
         "left_offset_ratio": None,
         "right_offset_ratio": None,
     }

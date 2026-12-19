@@ -12,16 +12,8 @@ export class RadarRenderer extends BaseRenderer {
     }
 
     render(data) {
-        this.setFrontBack(
-            this.document.getElementById('fb-ahead'),
-            data.ahead_m,
-            data.ahead_severity,
-        );
-        this.setFrontBack(
-            this.document.getElementById('fb-behind'),
-            data.behind_m,
-            data.behind_severity,
-        );
+        this.setFrontBack(this.document.getElementById('fb-ahead'), data.ahead_severity);
+        this.setFrontBack(this.document.getElementById('fb-behind'), data.behind_severity);
 
         const bothSides = Boolean(data.left && data.right);
         this.renderSide('side-left', 'left', data.left, bothSides);
@@ -33,10 +25,11 @@ export class RadarRenderer extends BaseRenderer {
         this.radarMode = mode;
     }
 
-    setFrontBack(element, distance, severity) {
+    // The backend sends no severity for a car that is not nearby.
+    setFrontBack(element, severity) {
         element.classList.remove('sev-red', 'sev-yellow', 'sev-gray');
 
-        if (distance == null) {
+        if (severity == null) {
             element.style.opacity = 0;
             return;
         }
@@ -75,7 +68,7 @@ export class RadarRenderer extends BaseRenderer {
         return element;
     }
 
-        // Update radar visibility based on the current mode and distances
+        // Update radar visibility based on the current mode and the cars nearby
     updateRadarVisibility(data) {
         const element = this.document.querySelector('.radar-container');
 
@@ -93,9 +86,11 @@ export class RadarRenderer extends BaseRenderer {
             return;
         }
 
+        const noCarsNearby = data.ahead_severity == null && data.behind_severity == null;
+
         // Hide if no cars nearby
         if (this.radarMode === 'hide') {
-            if (!data.ahead_nearby && !data.behind_nearby) {
+            if (noCarsNearby) {
                 element.style.opacity = 0;
                 element.style.pointerEvents = 'none';
                 return;
@@ -107,6 +102,6 @@ export class RadarRenderer extends BaseRenderer {
 
         // Dim if no cars nearby
         element.style.display = 'block';
-        element.style.opacity = !data.ahead_nearby && !data.behind_nearby ? 0.35 : 1;
+        element.style.opacity = noCarsNearby ? 0.35 : 1;
     }
 }

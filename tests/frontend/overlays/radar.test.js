@@ -30,10 +30,8 @@ function createRadarDocument() {
 }
 
 const noCarsNearby = () => ({
-  ahead_m: null,
-  behind_m: null,
-  ahead_nearby: false,
-  behind_nearby: false,
+  ahead_severity: null,
+  behind_severity: null,
   left: null,
   right: null,
 });
@@ -70,12 +68,8 @@ test('RadarRenderer keeps indicator state, positions and reappearance', async ()
   const renderer = new RadarRenderer(document);
 
   renderer.render({
-    ahead_m: 2,
     ahead_severity: 'danger',
-    behind_m: null,
     behind_severity: null,
-    ahead_nearby: true,
-    behind_nearby: false,
     left: { offset_ratio: 1 },
     right: null,
   });
@@ -119,4 +113,14 @@ test('RadarRenderer applies dim, hide and show visibility', async () => {
 
   renderer.setVisible(false);
   assert.equal(document.body.style.visibility, 'hidden');
+});
+
+test('RadarRenderer does not dim the radar with a car nearby', async () => {
+  const { RadarRenderer } = await import(RADAR_RENDERER);
+  const document = createRadarDocument();
+  const renderer = new RadarRenderer(document);
+
+  renderer.render({ ...noCarsNearby(), behind_severity: 'warning' });
+
+  assert.equal(document.getElementById('radar').style.opacity, 1);
 });
