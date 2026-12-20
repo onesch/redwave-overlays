@@ -1,0 +1,55 @@
+"""States of iRacing for the tests, with every field IRSDKState has."""
+
+from unittest.mock import MagicMock
+
+from irsdk import CarLeftRight
+
+from backend.services.irsdk.state import IRSDKState
+
+
+def make_state(**overrides) -> IRSDKState:
+    """
+    An IRSDKState of an empty session; the overrides are named like its
+    fields. A test sets only the fields its service reads.
+    """
+    values = {
+        "driver_info": {"Drivers": []},
+        "weekend_info": {"SessionID": 1, "TrackID": 1, "TrackLength": "4.0 km"},
+        "session_info": {
+            "CurrentSessionNum": 0,
+            "Sessions": [{"SessionType": "Race", "SessionLaps": "unlimited"}],
+        },
+        "qualify_results_info": None,
+        "session_num": 0,
+        "session_time": 0.0,
+        "session_time_total": 0.0,
+        "player_car_idx": 0,
+        "is_on_track": True,
+        "car_idx_lap_dist_pct": [],
+        "car_idx_est_time": [],
+        "car_idx_on_pit_road": [],
+        "car_idx_lap": [],
+        "car_idx_position": [],
+        "car_idx_class_position": [],
+        "car_idx_last_lap_time": [],
+        "car_idx_best_lap_time": [],
+        "radio_transmit_car_idx": -1,
+        "car_dist_ahead": 500000.0,
+        "car_dist_behind": 500000.0,
+        "car_left_right": CarLeftRight.clear,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "brake_abs_active": False,
+        "gear": 0,
+        "speed": 0.0,
+        **overrides,
+    }
+    return IRSDKState(**values)
+
+
+def make_irsdk(state: IRSDKState) -> MagicMock:
+    """An IRSDKService connected to iRacing that reads the given state."""
+    irsdk = MagicMock()
+    irsdk.connect.return_value = True
+    irsdk.read_state.return_value = state
+    return irsdk

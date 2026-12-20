@@ -9,11 +9,11 @@ class StubService(BaseService):
     The tests replace its methods when they need other data.
     """
 
-    def _build_context(self):
+    def _build_context(self, state):
         return "context"
 
     def _build_snapshot(self, ctx):
-        return {"status": "ok"}
+        return {}
 
 
 @pytest.fixture

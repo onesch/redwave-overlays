@@ -1,19 +1,41 @@
 import pytest
 
 from backend.services.base import BaseService
+from state_factory import make_state
 
 
 # --- Positive tests ---
 
 
-def test_get_snapshot_calls_build_snapshot_when_context_exists(mock_service):
-    mock_service._build_context = lambda: "context"
-    mock_service._build_snapshot = lambda ctx: {"status": "ok", "built_from": ctx}
+def test_get_snapshot_builds_the_context_from_the_state(mock_service):
+    state = make_state()
+    mock_service.irsdk.read_state = lambda: state
+    mock_service._build_context = lambda state: {"state": state}
+    mock_service._build_snapshot = lambda ctx: {"built_from": ctx}
 
     result = mock_service.get_snapshot()
 
+    assert result["built_from"] == {"state": state}
+
+
+def test_get_snapshot_adds_the_status(mock_service):
+    result = mock_service.get_snapshot()
+
     assert result["status"] == "ok"
-    assert result["built_from"] == "context"
+
+
+@pytest.mark.parametrize(
+    "is_on_track,expected",
+    [(True, "track"), (False, "garage")],
+)
+def test_get_snapshot_adds_the_location_of_the_player(
+    mock_service, is_on_track, expected
+):
+    mock_service.irsdk.read_state = lambda: make_state(is_on_track=is_on_track)
+
+    result = mock_service.get_snapshot()
+
+    assert result["location"] == expected
 
 
 def test_empty_snapshot_returns_correct_structure(mock_service):

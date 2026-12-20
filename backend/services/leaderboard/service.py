@@ -13,6 +13,7 @@ from backend.components.position import PositionComponent
 from backend.components.session import SessionComponent, SessionContext
 from backend.components.track_time_line import TrackTimeLineComponent
 from backend.services.base import BaseService
+from backend.services.irsdk.state import IRSDKState
 from backend.services.leaderboard.context import LeaderboardContext
 
 # Rows of the leaderboard above and below the player.
@@ -37,68 +38,67 @@ class LeaderboardService(BaseService):
         Overridden method from BaseService.
         """
         return {
-            "status": "ok",
             "player": self._build_car_data(ctx.player_idx, ctx),
             "neighbors": self._build_neighbors(ctx),
             "session_progress": self._build_session_progress(ctx),
             "sof": ctx.sof,
         }
 
-    def _build_context(self) -> LeaderboardContext:
+    def _build_context(self, state: IRSDKState) -> LeaderboardContext:
         """
         Returns LeaderboardContext with up-to-date leaderboard data.
         Overridden method from BaseService.
         """
-        session_info: dict[str, Any] = self.irsdk.get_value("SessionInfo") or {}
-        weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
-        driver_info: dict[str, Any] = self.irsdk.get_value("DriverInfo") or {}
-        lap_dist_pct: list[float] = self.irsdk.get_value("CarIdxLapDistPct") or []
-        is_pitroad: list[bool] = self.irsdk.get_value("CarIdxOnPitRoad") or []
-        player_idx: int = self.irsdk.get_value("PlayerCarIdx")
+        player_idx = state.player_car_idx
 
-        # Detecting session changes and reading once per snapshot.
+        # Detecting session changes once per snapshot.
         session = SessionContext(
-            session_id=weekend_info["SessionID"],
-            session_num=self.irsdk.get_value("SessionNum"),
-            session_time=self.irsdk.get_value("SessionTime"),
+            session_id=state.weekend_info["SessionID"],
+            session_num=state.session_num,
+            session_time=state.session_time,
         )
         is_session_changed = self.session.is_changed(session)
 
         # Session data
         cars = CarComponent.race_cars(
-            drivers=driver_info.get("Drivers", []),
-            lap_dist_pct=lap_dist_pct,
-            est_times=self.irsdk.get_value("CarIdxEstTime") or [],
-            is_pitroad=is_pitroad,
+            drivers=state.driver_info["Drivers"],
+            lap_dist_pct=state.car_idx_lap_dist_pct,
+            est_times=state.car_idx_est_time,
+            is_pitroad=state.car_idx_on_pit_road,
         )
 
         multiclass = CarClassComponent.is_multiclass(cars)
-        places = self._build_places(multiclass)
-        laps_started = LapRelationComponent.normalize_laps(
-            self.irsdk.get_value("CarIdxLap") or []
+        places = self._build_places(
+            qualify_results_info=state.qualify_results_info,
+            positions=state.car_idx_position,
+            class_positions=state.car_idx_class_position,
+            multiclass=multiclass,
         )
+        laps_started = LapRelationComponent.normalize_laps(state.car_idx_lap)
         irating_cars = self._build_irating_cars(cars, places)
+        best_lap_times = self._update_best_laps(
+            is_session_changed, state.car_idx_best_lap_time
+        )
+        # The player's time line learns from every snapshot, before the time
+        # gaps to the neighbors are taken from it.
+        self._record_track_time_line(
+            cars, player_idx, state.weekend_info["TrackID"]
+        )
         neighbors_ahead, neighbors_behind = NeighborsComponent.closest(
             player=cars[player_idx],
             cars=cars,
             time_line=self.track_time_line,
             per_side=NEIGHBORS_PER_SIDE,
         )
-        best_lap_times = self._update_best_laps(
-            is_session_changed,
-            self.irsdk.get_value("CarIdxBestLapTime") or [],
-        )
-        # The player's time line learns from every snapshot.
-        self._record_track_time_line(cars, player_idx, weekend_info["TrackID"])
 
         return LeaderboardContext(
             cars=cars,
             multiclass=multiclass,
             player_idx=player_idx,
-            last_lap_times=self.irsdk.get_value("CarIdxLastLapTime") or [],
+            last_lap_times=state.car_idx_last_lap_time,
             best_lap_times=best_lap_times,
             laps_started=laps_started,
-            radio_transmit_car_idx=self.irsdk.get_value("RadioTransmitCarIdx"),
+            radio_transmit_car_idx=state.radio_transmit_car_idx,
             places=places,
             session_fastest_lap=LapTimeComponent.fastest_lap(best_lap_times),
             class_fastest_laps=self._class_fastest_laps(best_lap_times, cars),
@@ -108,17 +108,17 @@ class LeaderboardService(BaseService):
             ),
             lap_deltas=LapRelationComponent.compute(
                 laps=laps_started,
-                lap_dist_pct=lap_dist_pct,
+                lap_dist_pct=state.car_idx_lap_dist_pct,
                 reference_idx=player_idx,
             ),
             neighbors_ahead=neighbors_ahead,
             neighbors_behind=neighbors_behind,
             pit_labels=self._update_pit_stops(
-                is_session_changed, laps_started, is_pitroad
+                is_session_changed, laps_started, state.car_idx_on_pit_road
             ),
             session=session,
-            current_session=SessionComponent.current_session(session_info),
-            session_time_total=self.irsdk.get_value("SessionTimeTotal"),
+            current_session=SessionComponent.current_session(state.session_info),
+            session_time_total=state.session_time_total,
         )
 
     @staticmethod
@@ -245,33 +245,39 @@ class LeaderboardService(BaseService):
             "gap_sec": abs(neighbor.gap_sec),
         }
 
-    def _build_places(self, multiclass: bool) -> list[int | None]:
+    @staticmethod
+    def _build_places(
+        qualify_results_info: dict[str, Any] | None,
+        positions: list[int],
+        class_positions: list[int],
+        multiclass: bool,
+    ) -> list[int | None]:
         """
         Return the place to show for every car.
 
         The class place in a multiclass session, the overall place otherwise
-        (see PositionComponent.places).
+        (see PositionComponent.places). A car not classified yet takes its
+        place from the qualifying.
 
         Args:
+            qualify_results_info: QualifyResultsInfo, None without it.
+            positions: Overall place by car index (CarIdxPosition).
+            class_positions: Class place by car index (CarIdxClassPosition).
             multiclass: Whether the session has more than one car class.
 
         Returns:
             The place of every car by car index, None for a car without one.
         """
-        qualify_info: dict[str, Any] = self.irsdk.get_value("QualifyResultsInfo") or {}
+        qualify_results = (qualify_results_info or {}).get("Results") or []
         starting_positions, starting_class_positions = (
-            PositionComponent.starting_positions(qualify_info.get("Results") or [])
+            PositionComponent.starting_positions(qualify_results)
         )
 
         if multiclass:
             return PositionComponent.places(
-                self.irsdk.get_value("CarIdxClassPosition") or [],
-                starting_class_positions,
+                class_positions, starting_class_positions
             )
-        return PositionComponent.places(
-            self.irsdk.get_value("CarIdxPosition") or [],
-            starting_positions,
-        )
+        return PositionComponent.places(positions, starting_positions)
 
     @staticmethod
     def _class_fastest_laps(

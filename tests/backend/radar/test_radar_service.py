@@ -13,7 +13,6 @@ def test_build_snapshot_lays_out_the_context(mock_service, mock_ctx):
     snapshot = mock_service._build_snapshot(mock_ctx())
 
     assert snapshot == {
-        "status": "ok",
         "ahead_severity": "warning",
         "behind_severity": "warning",
         "left": None,

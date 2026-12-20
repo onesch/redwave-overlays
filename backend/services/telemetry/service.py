@@ -2,6 +2,7 @@ from typing import Any
 
 from backend.components.session import SessionComponent, SessionContext
 from backend.services.base import BaseService
+from backend.services.irsdk.state import IRSDKState
 from backend.services.telemetry.context import TelemetryContext
 
 # Pedal values above these thresholds count as braking / throttle application.
@@ -17,10 +18,11 @@ class TelemetryService(BaseService):
         super().__init__(irsdk_service)
         self._reset_speed_metrics()
 
-    def _build_context(self) -> TelemetryContext:
+    def _build_context(self, state: IRSDKState | None = None) -> TelemetryContext:
         """
         Returns TelemetryContext with up-to-date telemetry data.
         Overridden method from BaseService.
+        Still reads iRacing through self.irsdk, the state is not used yet.
         """
         weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
         throttle: float = self.irsdk.get_value("Throttle")
@@ -57,7 +59,6 @@ class TelemetryService(BaseService):
         Overridden method from BaseService.
         """
         return {
-            "status": "ok",
             "throttle": ctx.throttle,
             "brake": ctx.brake,
             "gear": ctx.gear,

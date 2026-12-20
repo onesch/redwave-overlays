@@ -2,46 +2,143 @@ import pytest
 from typing import Callable
 
 from backend.components.car import CarComponent
-from backend.components.session import SessionContext
 from backend.components.neighbors import NeighborContext
+from backend.components.session import SessionContext
+from backend.services.irsdk.state import IRSDKState
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import LeaderboardService
 from car_factory import make_driver
+from state_factory import make_irsdk, make_state
+
+
+def make_drivers(car_1_class_id: int = 1) -> list[dict]:
+    """
+    The three drivers of the mocked session; car 1 is in another class in
+    a multiclass session.
+    """
+    return [
+        make_driver(
+            0,
+            UserName="Driver1",
+            IRating=2000,
+            LicString="A 4.99",
+            CarNumber="12",
+            CarClassEstLapTime=80.0,
+        ),
+        make_driver(
+            1,
+            UserName="Driver2",
+            IRating=1800,
+            LicString="B 3.12",
+            CarNumber="8",
+            CarClassID=car_1_class_id,
+            CarClassEstLapTime=80.0,
+        ),
+        make_driver(
+            2,
+            UserName="Driver3",
+            IRating=1700,
+            LicString="C 2.50",
+            CarNumber="99",
+            CarClassEstLapTime=80.0,
+        ),
+    ]
 
 
 @pytest.fixture
-def mock_service(mock_values: Callable) -> LeaderboardService:
+def mock_state() -> Callable[..., IRSDKState]:
     """
-    Returns the LeaderboardService initialized with mock values.
+    Returns a factory of the IRSDKState of the mocked session: the race of
+    10 laps, 100 s in, three cars; the player is car 0. The overrides are
+    named like the IRSDKState fields.
     """
 
-    return LeaderboardService(mock_values())
+    def _make_state(**overrides) -> IRSDKState:
+        values = {
+            "driver_info": {"Drivers": make_drivers()},
+            "weekend_info": {"SessionID": 1, "TrackID": 123},
+            "session_info": {
+                "CurrentSessionNum": 1,
+                "Sessions": [
+                    {"SessionType": "Lone Qualify", "SessionLaps": 2},
+                    {"SessionType": "Race", "SessionLaps": 10},
+                ],
+            },
+            "qualify_results_info": {
+                "Results": [
+                    {"CarIdx": 0, "Position": 1, "ClassPosition": 1},
+                    {"CarIdx": 1, "Position": 2, "ClassPosition": 2},
+                    {"CarIdx": 2, "Position": 0, "ClassPosition": 0},
+                ],
+            },
+            "session_num": 1,
+            "session_time": 100.0,
+            "session_time_total": 100.0,
+            "player_car_idx": 0,
+            "car_idx_lap_dist_pct": [0.6, 0.3, 0.9],
+            "car_idx_est_time": [48.0, 24.0, 72.0],
+            "car_idx_on_pit_road": [False, False, False],
+            "car_idx_lap": [5, 5, 4],
+            "car_idx_position": [1, 2, 3],
+            "car_idx_class_position": [0, 1, 2],
+            "car_idx_last_lap_time": [80.0, 81.5, 82.2],
+            "car_idx_best_lap_time": [11.1, 22.2, -1],
+            "radio_transmit_car_idx": -1,
+            **overrides,
+        }
+        return make_state(**values)
+
+    return _make_state
 
 
 @pytest.fixture
-def mock_ctx(mock_values: Callable) -> LeaderboardContext:
+def mock_multiclass_state(mock_state) -> IRSDKState:
     """
-    Returns the LeaderboardContext with mocked data from mock_values fixture.
+    Returns the IRSDKState of the mocked session with car 1 in class 2.
     """
+    return mock_state(
+        driver_info={"Drivers": make_drivers(car_1_class_id=2)},
+        qualify_results_info={
+            "Results": [
+                {"CarIdx": 0, "Position": 1, "ClassPosition": 1},
+                {"CarIdx": 1, "Position": 2, "ClassPosition": 1},
+                {"CarIdx": 2, "Position": 0, "ClassPosition": 0},
+            ],
+        },
+    )
 
-    values = mock_values()
+
+@pytest.fixture
+def mock_service(mock_state) -> LeaderboardService:
+    """
+    Returns the LeaderboardService connected to the mocked session.
+    """
+    return LeaderboardService(make_irsdk(mock_state()))
+
+
+@pytest.fixture
+def mock_ctx(mock_state) -> Callable[..., LeaderboardContext]:
+    """
+    Returns a factory of the LeaderboardContext of the mocked session.
+    """
+    state = mock_state()
 
     # A snapshot of the mocked session (the race of SessionInfo): overall
     # places, no iRating changes, laps, time gaps or pit stops.
     defaults = {
         "cars": CarComponent.race_cars(
-            drivers=values.get_value("DriverInfo")["Drivers"],
-            lap_dist_pct=values.get_value("CarIdxLapDistPct"),
-            est_times=values.get_value("CarIdxEstTime"),
-            is_pitroad=values.get_value("CarIdxOnPitRoad"),
+            drivers=state.driver_info["Drivers"],
+            lap_dist_pct=state.car_idx_lap_dist_pct,
+            est_times=state.car_idx_est_time,
+            is_pitroad=state.car_idx_on_pit_road,
         ),
         "multiclass": False,
-        "player_idx": values.get_value("PlayerCarIdx"),
-        "last_lap_times": values.get_value("CarIdxLastLapTime"),
-        "best_lap_times": values.get_value("CarIdxBestLapTime"),
-        "laps_started": values.get_value("CarIdxLap"),
-        "radio_transmit_car_idx": values.get_value("RadioTransmitCarIdx"),
-        "places": values.get_value("CarIdxPosition"),
+        "player_idx": state.player_car_idx,
+        "last_lap_times": state.car_idx_last_lap_time,
+        "best_lap_times": state.car_idx_best_lap_time,
+        "laps_started": state.car_idx_lap,
+        "radio_transmit_car_idx": state.radio_transmit_car_idx,
+        "places": state.car_idx_position,
         "session_fastest_lap": 11.1,
         "class_fastest_laps": {1: 11.1, 2: 22.2},
         "irating_deltas": {},
@@ -57,119 +154,11 @@ def mock_ctx(mock_values: Callable) -> LeaderboardContext:
         "session": SessionContext(
             session_id=1, session_num=1, session_time=100.0
         ),
-        "current_session": values.get_value("SessionInfo")["Sessions"][1],
-        "session_time_total": values.get_value("SessionTimeTotal"),
+        "current_session": state.session_info["Sessions"][1],
+        "session_time_total": state.session_time_total,
     }
 
     def _make_ctx(**overrides):
         return LeaderboardContext(**{**defaults, **overrides})
 
     return _make_ctx
-
-
-@pytest.fixture
-def mock_values(irsdk_mock_factory):
-    """
-    Return dictionary containing the data
-    required for testing the LeaderboardService.
-    """
-
-    def _factory(is_multiclass: bool = False) -> dict:
-        drivers = [
-            make_driver(
-                0,
-                UserName="Driver1",
-                IRating=2000,
-                LicString="A 4.99",
-                CarNumber="12",
-                CarClassEstLapTime=80.0,
-            ),
-            make_driver(
-                1,
-                UserName="Driver2",
-                IRating=1800,
-                LicString="B 3.12",
-                CarNumber="8",
-                CarClassEstLapTime=80.0,
-            ),
-            make_driver(
-                2,
-                UserName="Driver3",
-                IRating=1700,
-                LicString="C 2.50",
-                CarNumber="99",
-                CarClassEstLapTime=80.0,
-            ),
-        ]
-
-        values = {
-            "CarIdxPosition": [1, 2, 3],
-            "CarIdxClassPosition": [0, 1, 2],
-            "CarIdxLap": [5, 5, 4],
-            "CarIdxLastLapTime": [80.0, 81.5, 82.2],
-            "CarIdxBestLapTime": [11.1, 22.2, -1],
-            "CarIdxLapDistPct": [0.6, 0.3, 0.9],
-            "CarIdxEstTime": [48.0, 24.0, 72.0],
-            "CarIdxOnPitRoad": [False, False, False],
-            "PlayerCarIdx": 0,
-            "RadioTransmitCarIdx": -1,
-            "SessionTime": 100.0,
-            "SessionTimeTotal": 100.0,
-            "SessionNum": 1,
-            "WeekendInfo": {"SessionID": 1, "TrackID": 123},
-            "QualifyResultsInfo": {
-                "Results": [
-                    {"CarIdx": 0, "Position": 1, "ClassPosition": 1},
-                    {"CarIdx": 1, "Position": 2, "ClassPosition": 2},
-                    {"CarIdx": 2, "Position": 0, "ClassPosition": 0},
-                ],
-            },
-            "DriverInfo": {
-                "Drivers": drivers,
-            },
-            "SessionInfo": {
-                "CurrentSessionNum": 1,
-                "Sessions": [
-                    {
-                        "SessionType": "Lone Qualify",
-                        "SessionLaps": 2,
-                        "SessionTime": "20 sec",
-                        "ResultsFastestLap": [
-                            {"CarIdx": 0, "FastestTime": 88.8},
-                            {"CarIdx": 1, "FastestTime": 89.1},
-                        ],
-                        "ResultsPositions": [
-                            {"CarIdx": 0, "Position": 1},
-                            {"CarIdx": 1, "Position": 2},
-                        ],
-                    },
-                    {
-                        "SessionType": "Race",
-                        "SessionLaps": 10,
-                        "SessionTime": "100 sec",
-                        "ResultsFastestLap": [
-                            {"CarIdx": 0, "FastestTime": 79.8},
-                            {"CarIdx": 1, "FastestTime": 81.0},
-                            {"CarIdx": 2, "FastestTime": 99.1},
-                        ],
-                        "ResultsPositions": [
-                            {"CarIdx": 0, "Position": 1},
-                            {"CarIdx": 2, "Position": 3},
-                        ],
-                    },
-                ],
-            },
-        }
-
-        if is_multiclass:
-            drivers[1]["CarClassID"] = 2
-
-            values["QualifyResultsInfo"]["Results"] = [
-                {"CarIdx": 0, "Position": 1, "ClassPosition": 1},
-                {"CarIdx": 1, "Position": 2, "ClassPosition": 1},
-                {"CarIdx": 2, "Position": 0, "ClassPosition": 0},
-            ]
-
-        return irsdk_mock_factory(values)
-
-    return _factory

@@ -4,16 +4,18 @@ from backend.components.car import CarComponent
 from backend.components.lap_distance import LapDistanceComponent
 from backend.components.proximity import ProximityComponent
 from backend.services.base import BaseService
+from backend.services.irsdk.state import IRSDKState
 from backend.services.radar.context import RadarContext
 
 
 class RadarService(BaseService):
     """Business logic service working with radar data."""
 
-    def _build_context(self) -> RadarContext:
+    def _build_context(self, state: IRSDKState | None = None) -> RadarContext:
         """
         Returns RadarContext with up-to-date radar data.
         Overridden method from BaseService.
+        Still reads iRacing through self.irsdk, the state is not used yet.
         """
         weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
         driver_info: dict[str, Any] = self.irsdk.get_value("DriverInfo") or {}
@@ -50,7 +52,6 @@ class RadarService(BaseService):
         Overridden method from BaseService.
         """
         return {
-            "status": "ok",
             "ahead_severity": ctx.ahead_severity,
             "behind_severity": ctx.behind_severity,
             "left": self._build_side_data(ctx.left_offset_ratio),

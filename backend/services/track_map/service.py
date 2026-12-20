@@ -5,6 +5,7 @@ from backend.components.car_class import CarClassComponent
 from backend.components.lap_relation import LapRelationComponent
 from backend.components.session import SessionComponent, SessionContext
 from backend.services.base import BaseService
+from backend.services.irsdk.state import IRSDKState
 from backend.services.track_map.context import TrackMapContext
 from backend.services.track_map.track_api import TrackGeometryLoader
 from backend.services.track_map.track_cache import (
@@ -27,10 +28,11 @@ class TrackMapService(BaseService):
 
         super().__init__(irsdk_service)
 
-    def _build_context(self) -> TrackMapContext:
+    def _build_context(self, state: IRSDKState | None = None) -> TrackMapContext:
         """
         Returns a TrackMapContext with up-to-date data.
         Overridden method from BaseService.
+        Still reads iRacing through self.irsdk, the state is not used yet.
         """
         weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
         driver_info = self.irsdk.get_value("DriverInfo") or {}
@@ -72,7 +74,6 @@ class TrackMapService(BaseService):
         Overridden method from BaseService.
         """
         return {
-            "status": "ok",
             "player_car_idx": ctx.player_idx,
             "is_session_changed": ctx.is_session_changed,
             "multiclass": ctx.multiclass,

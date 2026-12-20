@@ -7,7 +7,6 @@ import pytest
 def test_snapshot_expected_structure(mock_service, mock_ctx):
     snapshot = mock_service._build_snapshot(mock_ctx())
 
-    assert snapshot["status"] == "ok"
     assert snapshot["throttle"] == pytest.approx(0.73)
     assert snapshot["brake"] == pytest.approx(0.11)
     assert snapshot["gear"] == 4
