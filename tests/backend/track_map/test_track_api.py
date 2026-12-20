@@ -1,5 +1,6 @@
 import httpx
 import pytest
+from types import SimpleNamespace
 
 from backend.services.track_map import track_api
 from backend.services.track_map.track_api import (
@@ -55,6 +56,18 @@ def cache_path(tmp_path):
 def loader(cache_path) -> TrackGeometryLoader:
     """Returns a loader with an empty cache."""
     return TrackGeometryLoader(TrackGeometryCache(cache_path))
+
+
+@pytest.fixture
+def fake_clock(monkeypatch) -> SimpleNamespace:
+    """
+    Replaces the clock of the track geometry loader; set `now` to move the time.
+    """
+    clock = SimpleNamespace(now=1000.0)
+    monkeypatch.setattr(
+        track_api, "time", SimpleNamespace(monotonic=lambda: clock.now)
+    )
+    return clock
 
 
 # --- _request ---

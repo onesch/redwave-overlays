@@ -11,17 +11,12 @@ def irsdk_mock_factory():
     """
 
     def _factory(values: dict = None, is_connected=True):
-        base_values = {"Speed": 10.0}
-        if values:
-            base_values.update(values)
+        base_values = values or {}
 
         mock_ir = MagicMock()
         mock_ir.is_initialized = True
         mock_ir.is_connected = is_connected
         mock_ir.__getitem__.side_effect = lambda key: base_values.get(key)
-        mock_ir.get_value = MagicMock(
-            side_effect=lambda key: base_values.get(key)
-        )
         mock_ir.connect = lambda: is_connected
 
         mock_ir.startup = MagicMock()

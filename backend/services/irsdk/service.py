@@ -1,5 +1,4 @@
 import irsdk
-from typing import Any
 
 from backend.services.irsdk.state import IRSDKState
 
@@ -74,22 +73,3 @@ class IRSDKService():
             gear=self.ir["Gear"],
             speed=self.ir["Speed"],
         )
-
-    def get_value(self, field: str) -> Any | None:
-        """
-        Get any IRSDK field value.
-
-        Args:
-            field str The telemetry variable or the session info section,
-                such as "Speed" or "DriverInfo".
-
-        Returns:
-            Any | None The value as iRacing sends it, None while iRacing is
-                not connected or when it has no such field.
-        """
-        if not self.is_connected():
-            return None
-        try:
-            return self.ir[field]
-        except KeyError:
-            return None

@@ -4,17 +4,53 @@ from types import SimpleNamespace
 
 from backend.services.track_map import service as track_map_service
 from backend.services.track_map import track_api
+from typing import Callable
+
+from backend.services.irsdk.state import IRSDKState
 from backend.services.track_map.context import TrackMapContext
 from backend.services.track_map.service import TrackMapService
 from car_factory import make_car, make_cars, make_driver
+from state_factory import make_irsdk, make_state
 
 
 @pytest.fixture
-def mock_service(mock_values: dict) -> TrackMapService:
+def mock_state() -> Callable[..., IRSDKState]:
     """
-    Returns the TrackMapService initialized with mock values.
+    Returns a factory of the IRSDKState of the mocked snapshot: the player
+    (car 0, number 12) at 0.3 and car 1 (number 8) at 0.2, both on the lap 5
+    of track 123, the session 0 at 100.0 s. The overrides are named like the
+    IRSDKState fields.
     """
-    return TrackMapService(mock_values)
+
+    def _make_state(**overrides) -> IRSDKState:
+        values = {
+            "driver_info": {
+                "Drivers": [
+                    make_driver(0, CarNumber="12"),
+                    make_driver(1, CarNumber="8"),
+                ]
+            },
+            "weekend_info": {"SessionID": 1234567890, "TrackID": 123},
+            "session_num": 0,
+            "session_time": 100.0,
+            "player_car_idx": 0,
+            "car_idx_lap_dist_pct": [0.3, 0.2],
+            "car_idx_est_time": [30.0, 20.0],
+            "car_idx_on_pit_road": [False, False],
+            "car_idx_lap": [5, 5],
+            **overrides,
+        }
+        return make_state(**values)
+
+    return _make_state
+
+
+@pytest.fixture
+def mock_service(mock_state) -> TrackMapService:
+    """
+    Returns the TrackMapService connected to the mocked snapshot.
+    """
+    return TrackMapService(make_irsdk(mock_state()))
 
 
 @pytest.fixture
@@ -78,49 +114,3 @@ def fake_fetch(monkeypatch) -> SimpleNamespace:
 
     monkeypatch.setattr(track_api.httpx, "get", _get)
     return fake
-
-
-@pytest.fixture
-def fake_clock(monkeypatch) -> SimpleNamespace:
-    """
-    Replaces the clock of the track geometry loader; set `now` to move the time.
-    """
-    clock = SimpleNamespace(now=1000.0)
-    monkeypatch.setattr(
-        track_api, "time", SimpleNamespace(monotonic=lambda: clock.now)
-    )
-    return clock
-
-
-@pytest.fixture
-def mock_values_dict() -> dict:
-    """
-    Return dictionary containing the data
-    required for testing the TrackMapService.
-    """
-    return {
-        "PlayerCarIdx": 0,
-        "SessionNum": 0,
-        "SessionTime": 100.0,
-        "CarIdxOnPitRoad": [False, False],
-        "CarIdxLapDistPct": [0.3, 0.2],
-        "CarIdxLap": [5, 5],
-        "CarIdxEstTime": [30.0, 20.0],
-        "DriverInfo": {
-            "Drivers": [
-                make_driver(0, CarNumber="12"),
-                make_driver(1, CarNumber="8"),
-            ]
-        },
-        "WeekendInfo": {
-            "SessionID": 1234567890,
-            "TrackID": 123,
-        }
-    }
-
-@pytest.fixture
-def mock_values(irsdk_mock_factory, mock_values_dict):
-    """
-    Returns the irsdk mock serving mock_values_dict.
-    """
-    return irsdk_mock_factory(mock_values_dict)

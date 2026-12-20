@@ -69,20 +69,3 @@ def test_read_state_reads_every_field_from_its_iracing_name(
     state = service.read_state()
 
     assert getattr(state, field) == f"value of {iracing_name}"
-
-
-def test_get_value_existing(mock_irsdk_service):
-    assert mock_irsdk_service.get_value("Speed") == pytest.approx(10.0)
-
-
-# --- Error tests ---
-
-
-def test_get_value_missing(mock_irsdk_service):
-    assert mock_irsdk_service.get_value("NonExistent") is None
-
-
-def test_get_value_when_not_connected(irsdk_mock_factory):
-    service = IRSDKService()
-    service.ir = irsdk_mock_factory(is_connected=False)
-    assert service.get_value("Speed") is None

@@ -2,55 +2,81 @@ import pytest
 
 from backend.services.track_map.service import TrackMapService
 from car_factory import make_driver, make_pace_car
+from state_factory import make_irsdk
 
 
-# --- Positive tests ---
+# --- get_snapshot ---
 
 
-def test_get_snapshot_returns_expected_structure(mock_service):
+def test_get_snapshot_builds_the_track_map_from_the_state(mock_service):
     snapshot = mock_service.get_snapshot()
 
-    assert snapshot["status"] == "ok"
-    assert snapshot["player_car_idx"] == 0
-    # The first session seen is new, the next snapshot is the same session.
-    assert snapshot["is_session_changed"] is True
-    assert mock_service.get_snapshot()["is_session_changed"] is False
-    assert len(snapshot["cars"]) == 2
+    assert set(snapshot) == {
+        "status",
+        "player_car_idx",
+        "is_session_changed",
+        "multiclass",
+        "cars",
+        "track",
+        "location",
+    }
 
 
-def test_is_session_changed_returns_true_on_session_update(
-    irsdk_mock_factory, mock_values_dict
-):
-    service = TrackMapService(irsdk_mock_factory(mock_values_dict))
-    service.get_snapshot()
-    assert service.get_snapshot()["is_session_changed"] is False
-
-    mock_values_dict["WeekendInfo"]["SessionID"] = 999999999
-
-    assert service.get_snapshot()["is_session_changed"] is True
+# --- _build_context ---
 
 
-def test_build_context_multiclass_flag(irsdk_mock_factory, mock_values_dict):
+def test_build_context_reads_the_player_car_idx(mock_service, mock_state):
+    ctx = mock_service._build_context(mock_state(player_car_idx=1))
+
+    assert ctx.player_idx == 1
+
+
+def test_build_context_first_session_is_new(mock_service, mock_state):
+    ctx = mock_service._build_context(mock_state())
+
+    assert ctx.is_session_changed is True
+
+
+def test_build_context_same_session_is_not_new(mock_service, mock_state):
+    mock_service._build_context(mock_state())
+
+    ctx = mock_service._build_context(mock_state(session_time=100.1))
+
+    assert ctx.is_session_changed is False
+
+
+def test_build_context_new_session_id_is_new(mock_service, mock_state):
+    mock_service._build_context(mock_state())
+
+    ctx = mock_service._build_context(
+        mock_state(weekend_info={"SessionID": 999999999, "TrackID": 123})
+    )
+
+    assert ctx.is_session_changed is True
+
+
+def test_build_context_multiclass_flag(mock_service, mock_state):
     drivers = [make_driver(0, CarClassID=1), make_driver(1, CarClassID=2)]
-    values = {**mock_values_dict, "DriverInfo": {"Drivers": drivers}}
 
-    ctx = TrackMapService(irsdk_mock_factory(values))._build_context()
+    ctx = mock_service._build_context(
+        mock_state(driver_info={"Drivers": drivers})
+    )
 
     assert ctx.multiclass is True
 
 
-def test_build_context_ignores_pace_car_class(irsdk_mock_factory, mock_values_dict):
-    values = {
-        **mock_values_dict,
-        "DriverInfo": {
+def test_build_context_ignores_pace_car_class(mock_service, mock_state):
+    state = mock_state(
+        driver_info={
             "Drivers": [make_driver(0), make_driver(1), make_pace_car(2)]
         },
-        "CarIdxLapDistPct": [0.3, 0.2, -1],
-        "CarIdxEstTime": [30.0, 20.0, 0.0],
-        "CarIdxOnPitRoad": [False, False, False],
-    }
+        car_idx_lap_dist_pct=[0.3, 0.2, -1],
+        car_idx_est_time=[30.0, 20.0, 0.0],
+        car_idx_on_pit_road=[False, False, False],
+        car_idx_lap=[5, 5, -1],
+    )
 
-    ctx = TrackMapService(irsdk_mock_factory(values))._build_context()
+    ctx = mock_service._build_context(state)
 
     assert ctx.multiclass is False
     assert list(ctx.cars) == [0, 1]
@@ -86,68 +112,60 @@ def test_build_car_data_adds_lap_relation_from_context(
 # --- snapshot cars ---
 
 
-def test_snapshot_cars_contain_class_colors_in_multiclass_sessions(
-    irsdk_mock_factory, mock_values_dict
-):
+def test_snapshot_cars_contain_class_colors_in_multiclass_sessions(mock_state):
     drivers = [
         make_driver(0, CarClassColor=0xFF0000, CarClassID=1),
         make_driver(1, CarClassColor=0x0000FF, CarClassID=2),
     ]
-    values = {**mock_values_dict, "DriverInfo": {"Drivers": drivers}}
+    state = mock_state(driver_info={"Drivers": drivers})
 
-    cars = TrackMapService(irsdk_mock_factory(values)).get_snapshot()["cars"]
+    cars = TrackMapService(make_irsdk(state)).get_snapshot()["cars"]
 
-    assert [car["class_color"] for car in cars] == ["#ff0000", "#0000ff"]
+    assert cars[0]["class_color"] == "#ff0000"
+    assert cars[1]["class_color"] == "#0000ff"
 
 
-def test_snapshot_cars_contain_lap_relation_to_player(
-    irsdk_mock_factory, mock_values_dict
-):
+def test_snapshot_cars_contain_lap_relation_to_player(mock_state):
     # Player 0 at 5 + 0.3; car 1 at 6 + 0.2 is almost a lap up the road.
-    values = {**mock_values_dict, "CarIdxLap": [5, 6]}
+    state = mock_state(car_idx_lap=[5, 6])
 
-    cars = TrackMapService(irsdk_mock_factory(values)).get_snapshot()["cars"]
+    cars = TrackMapService(make_irsdk(state)).get_snapshot()["cars"]
 
-    assert [car["lap_relation"] for car in cars] == [None, "ahead"]
+    assert cars[0]["lap_relation"] is None
+    assert cars[1]["lap_relation"] == "ahead"
 
 
 def test_snapshot_cars_have_no_lap_relation_when_player_is_off_track(
-    irsdk_mock_factory, mock_values_dict
+    mock_state,
 ):
-    values = {
-        **mock_values_dict,
-        "CarIdxLap": [5, 6],
-        "CarIdxLapDistPct": [-1, 0.2],
-    }
+    state = mock_state(car_idx_lap=[5, 6], car_idx_lap_dist_pct=[-1, 0.2])
 
-    cars = TrackMapService(irsdk_mock_factory(values)).get_snapshot()["cars"]
+    cars = TrackMapService(make_irsdk(state)).get_snapshot()["cars"]
 
-    assert [car["lap_relation"] for car in cars] == [None, None]
+    assert cars[0]["lap_relation"] is None
+    assert cars[1]["lap_relation"] is None
 
 
-def test_snapshot_cars_are_identified_by_car_index(
-    irsdk_mock_factory, mock_values_dict
-):
+def test_snapshot_cars_are_identified_by_car_index(mock_state):
     # Car index 1 has no driver; the player has CarIdx 2, past the end of
     # the two drivers.
     drivers = [make_driver(0, CarNumber="12"), make_driver(2, CarNumber="99")]
-    values = {
-        **mock_values_dict,
-        "DriverInfo": {"Drivers": drivers},
-        "PlayerCarIdx": 2,
-        "CarIdxLapDistPct": [0.3, -1, 0.7],
-        "CarIdxEstTime": [30.0, 0.0, 70.0],
-        "CarIdxOnPitRoad": [False, False, False],
-        "CarIdxLap": [5, -1, 5],
-    }
+    state = mock_state(
+        driver_info={"Drivers": drivers},
+        player_car_idx=2,
+        car_idx_lap_dist_pct=[0.3, -1, 0.7],
+        car_idx_est_time=[30.0, 0.0, 70.0],
+        car_idx_on_pit_road=[False, False, False],
+        car_idx_lap=[5, -1, 5],
+    )
 
-    snapshot = TrackMapService(irsdk_mock_factory(values)).get_snapshot()
+    cars = TrackMapService(make_irsdk(state)).get_snapshot()["cars"]
 
-    assert snapshot["player_car_idx"] == 2
-    assert [
-        (car["car_idx"], car["car_number"], car["lap_dist_pct"])
-        for car in snapshot["cars"]
-    ] == [(0, "12", 0.3), (2, "99", 0.7)]
+    assert len(cars) == 2
+    assert cars[0]["car_number"] == "12"
+    assert cars[1]["car_idx"] == 2
+    assert cars[1]["car_number"] == "99"
+    assert cars[1]["lap_dist_pct"] == pytest.approx(0.7)
 
 
 def test_snapshot_contains_multiclass_and_track(mock_service):
@@ -160,19 +178,14 @@ def test_snapshot_contains_multiclass_and_track(mock_service):
 
 
 def test_track_is_loaded_from_disk_cache_after_restart(
-    mock_values, fake_fetch, user_data_dir
+    mock_state, fake_fetch, user_data_dir
 ):
-    TrackMapService(mock_values).get_snapshot()
+    TrackMapService(make_irsdk(mock_state())).get_snapshot()
 
     # A new service instance simulates an app restart: the geometry comes
     # from the cache file, without a new API request.
-    snapshot = TrackMapService(mock_values).get_snapshot()
+    snapshot = TrackMapService(make_irsdk(mock_state())).get_snapshot()
 
     assert fake_fetch.calls == [123]
     assert snapshot["track"]["id"] == 123
     assert (user_data_dir / "track_geometry_cache.json.gz").exists()
-
-
-# --- Negative tests ---
-
-

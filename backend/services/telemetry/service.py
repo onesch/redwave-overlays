@@ -14,8 +14,10 @@ class TelemetryService(BaseService):
     """Business logic service working with telemetry data."""
 
     def __init__(self, irsdk_service):
-        self.session = SessionComponent()
         super().__init__(irsdk_service)
+        # Stateful components: they remember across snapshots, so they live in
+        # the service. Stateless components are called on the class.
+        self.session = SessionComponent()
         self._reset_speed_metrics()
 
     def _build_context(self, state: IRSDKState) -> TelemetryContext:

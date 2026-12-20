@@ -19,6 +19,9 @@ class TrackMapService(BaseService):
     """Business logic service working with track-map data."""
 
     def __init__(self, irsdk_service):
+        super().__init__(irsdk_service)
+        # Stateful components: they remember across snapshots, so they live in
+        # the service. Stateless components are called on the class.
         self.session = SessionComponent()
 
         # Persistent geometry cache: survives app restarts.
@@ -26,46 +29,35 @@ class TrackMapService(BaseService):
             TrackGeometryCache(get_user_data_path() / TRACK_CACHE_FILENAME)
         )
 
-        super().__init__(irsdk_service)
-
-    def _build_context(self, state: IRSDKState | None = None) -> TrackMapContext:
+    def _build_context(self, state: IRSDKState) -> TrackMapContext:
         """
         Returns a TrackMapContext with up-to-date data.
         Overridden method from BaseService.
-        Still reads iRacing through self.irsdk, the state is not used yet.
         """
-        weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
-        driver_info = self.irsdk.get_value("DriverInfo") or {}
-        lap_dist_pct = self.irsdk.get_value("CarIdxLapDistPct") or []
-        player_idx: int = self.irsdk.get_value("PlayerCarIdx")
-
         cars = CarComponent.race_cars(
-            drivers=driver_info.get("Drivers", []),
-            lap_dist_pct=lap_dist_pct,
-            est_times=self.irsdk.get_value("CarIdxEstTime") or [],
-            is_pitroad=self.irsdk.get_value("CarIdxOnPitRoad") or [],
-        )
-        laps = LapRelationComponent.normalize_laps(
-            self.irsdk.get_value("CarIdxLap") or []
+            drivers=state.driver_info["Drivers"],
+            lap_dist_pct=state.car_idx_lap_dist_pct,
+            est_times=state.car_idx_est_time,
+            is_pitroad=state.car_idx_on_pit_road,
         )
         session = SessionContext(
-            session_id=weekend_info["SessionID"],
-            session_num=self.irsdk.get_value("SessionNum"),
-            session_time=self.irsdk.get_value("SessionTime"),
+            session_id=state.weekend_info["SessionID"],
+            session_num=state.session_num,
+            session_time=state.session_time,
         )
         is_session_changed = self.session.is_changed(session)
 
         return TrackMapContext(
             cars=cars,
             multiclass=CarClassComponent.is_multiclass(cars),
-            player_idx=player_idx,
+            player_idx=state.player_car_idx,
             lap_deltas=LapRelationComponent.compute(
-                laps=laps,
-                lap_dist_pct=lap_dist_pct,
-                reference_idx=player_idx,
+                laps=LapRelationComponent.normalize_laps(state.car_idx_lap),
+                lap_dist_pct=state.car_idx_lap_dist_pct,
+                reference_idx=state.player_car_idx,
             ),
             is_session_changed=is_session_changed,
-            track=self._track_loader.get(weekend_info["TrackID"]),
+            track=self._track_loader.get(state.weekend_info["TrackID"]),
         )
 
     def _build_snapshot(self, ctx: TrackMapContext) -> dict[str, Any]:
