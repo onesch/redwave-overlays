@@ -2,11 +2,29 @@ import pytest
 from irsdk import CarLeftRight
 
 from backend.services.radar.context import RadarContext
-from backend.services.radar.service import RadarService
 from car_factory import make_driver, make_pace_car
 
+# The calculations are tested in tests/backend/components/test_proximity.py,
+# here only that the service reads the state and lays out the result.
 
-# --- _build_snapshot tests ---
+
+# --- get_snapshot ---
+
+
+def test_get_snapshot_builds_the_radar_from_the_state(mock_service):
+    snapshot = mock_service.get_snapshot()
+
+    assert set(snapshot) == {
+        "status",
+        "ahead_severity",
+        "behind_severity",
+        "left",
+        "right",
+        "location",
+    }
+
+
+# --- _build_snapshot ---
 
 
 def test_build_snapshot_lays_out_the_context(mock_service, mock_ctx):
@@ -28,11 +46,11 @@ def test_build_snapshot_sends_the_offset_of_a_side_car(mock_service, mock_ctx):
     assert snapshot["left"] == {"offset_ratio": 0.5}
 
 
-# --- _build_context tests ---
+# --- _build_context ---
 
 
-def test_build_context(mock_service):
-    ctx = mock_service._build_context()
+def test_build_context_of_the_mocked_snapshot(mock_service, mock_state):
+    ctx = mock_service._build_context(mock_state())
 
     # A car 5 m ahead and a car 6 m behind, nothing beside the player.
     assert ctx == RadarContext(
@@ -51,66 +69,47 @@ def test_build_context(mock_service):
     ],
 )
 def test_build_context_finds_the_side_car(
-    irsdk_mock_factory, mock_values_dict, car_left_right, expected
+    mock_service, mock_state, car_left_right, expected
 ):
-    service = RadarService(
-        irsdk_mock_factory({**mock_values_dict, "CarLeftRight": car_left_right})
-    )
-
-    ctx = service._build_context()
+    ctx = mock_service._build_context(mock_state(car_left_right=car_left_right))
 
     # Car 1 is 1% of a lap ahead: 0.01 * 3992.7 = 39.9 m, limited to 8 m.
     assert (ctx.left_offset_ratio, ctx.right_offset_ratio) == expected
 
 
 def test_build_context_shows_ahead_and_behind_with_a_side_car(
-    irsdk_mock_factory, mock_values_dict
+    mock_service, mock_state
 ):
-    service = RadarService(
-        irsdk_mock_factory(
-            {**mock_values_dict, "CarLeftRight": CarLeftRight.car_left}
-        )
+    ctx = mock_service._build_context(
+        mock_state(car_left_right=CarLeftRight.car_left)
     )
-
-    ctx = service._build_context()
 
     assert (ctx.ahead_severity, ctx.behind_severity) == ("warning", "warning")
 
 
 def test_build_context_has_no_severity_for_the_cars_out_of_range(
-    irsdk_mock_factory, mock_values_dict
+    mock_service, mock_state
 ):
-    service = RadarService(
-        irsdk_mock_factory(
-            {**mock_values_dict, "CarDistAhead": 20.0, "CarDistBehind": -1.0}
-        )
+    ctx = mock_service._build_context(
+        mock_state(car_dist_ahead=20.0, car_dist_behind=-1.0)
     )
-
-    ctx = service._build_context()
 
     assert (ctx.ahead_severity, ctx.behind_severity) == (None, None)
 
 
-def test_build_context_leaves_out_the_pace_car(
-    irsdk_mock_factory, mock_values_dict
-):
+def test_build_context_leaves_out_the_pace_car(mock_service, mock_state):
     # The pace car at 0.5005 is closer than car 1 at 0.51.
-    service = RadarService(
-        irsdk_mock_factory(
-            {
-                **mock_values_dict,
-                "CarLeftRight": CarLeftRight.car_left,
-                "DriverInfo": {
-                    "Drivers": [make_driver(0), make_driver(1), make_pace_car(2)],
-                },
-                "CarIdxLapDistPct": [0.50, 0.51, 0.5005],
-                "CarIdxEstTime": [50.0, 51.0, 50.05],
-                "CarIdxOnPitRoad": [False, False, False],
-            }
-        )
+    state = mock_state(
+        car_left_right=CarLeftRight.car_left,
+        driver_info={
+            "Drivers": [make_driver(0), make_driver(1), make_pace_car(2)],
+        },
+        car_idx_lap_dist_pct=[0.50, 0.51, 0.5005],
+        car_idx_est_time=[50.0, 51.0, 50.05],
+        car_idx_on_pit_road=[False, False, False],
     )
 
-    ctx = service._build_context()
+    ctx = mock_service._build_context(state)
 
     # Car 1: 0.01 * 3992.7 = 39.9 m, limited to 8 m.
     assert ctx.left_offset_ratio == pytest.approx(1.0)

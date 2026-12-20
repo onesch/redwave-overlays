@@ -11,37 +11,29 @@ from backend.services.radar.context import RadarContext
 class RadarService(BaseService):
     """Business logic service working with radar data."""
 
-    def _build_context(self, state: IRSDKState | None = None) -> RadarContext:
+    def _build_context(self, state: IRSDKState) -> RadarContext:
         """
         Returns RadarContext with up-to-date radar data.
         Overridden method from BaseService.
-        Still reads iRacing through self.irsdk, the state is not used yet.
         """
-        weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
-        driver_info: dict[str, Any] = self.irsdk.get_value("DriverInfo") or {}
-
         cars = CarComponent.race_cars(
-            drivers=driver_info.get("Drivers", []),
-            lap_dist_pct=self.irsdk.get_value("CarIdxLapDistPct") or [],
-            est_times=self.irsdk.get_value("CarIdxEstTime") or [],
-            is_pitroad=self.irsdk.get_value("CarIdxOnPitRoad") or [],
+            drivers=state.driver_info["Drivers"],
+            lap_dist_pct=state.car_idx_lap_dist_pct,
+            est_times=state.car_idx_est_time,
+            is_pitroad=state.car_idx_on_pit_road,
         )
         left_offset_ratio, right_offset_ratio = ProximityComponent.side_offsets(
-            car_left_right=self.irsdk.get_value("CarLeftRight"),
-            player=cars[self.irsdk.get_value("PlayerCarIdx")],
+            car_left_right=state.car_left_right,
+            player=cars[state.player_car_idx],
             cars=cars,
             track_length_m=LapDistanceComponent.track_length_m(
-                weekend_info["TrackLength"]
+                state.weekend_info["TrackLength"]
             ),
         )
 
         return RadarContext(
-            ahead_severity=ProximityComponent.severity(
-                self.irsdk.get_value("CarDistAhead")
-            ),
-            behind_severity=ProximityComponent.severity(
-                self.irsdk.get_value("CarDistBehind")
-            ),
+            ahead_severity=ProximityComponent.severity(state.car_dist_ahead),
+            behind_severity=ProximityComponent.severity(state.car_dist_behind),
             left_offset_ratio=left_offset_ratio,
             right_offset_ratio=right_offset_ratio,
         )

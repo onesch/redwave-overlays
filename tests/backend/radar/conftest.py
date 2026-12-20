@@ -1,22 +1,50 @@
 import pytest
+from typing import Callable
 
+from backend.services.irsdk.state import IRSDKState
 from backend.services.radar.service import RadarContext, RadarService
 from car_factory import make_driver
+from state_factory import make_irsdk, make_state
 
 
 @pytest.fixture
-def mock_service(mock_values) -> RadarService:
+def mock_state() -> Callable[..., IRSDKState]:
     """
-    Returns the RadarService initialized with mock values.
+    Returns a factory of the IRSDKState of the mocked snapshot: the player
+    (car 0) at 0.50 and car 1 at 0.51 on a 3992.7 m track, a car 5 m ahead
+    and a car 6 m behind, nothing beside the player. The overrides are named
+    like the IRSDKState fields.
     """
-    return RadarService(mock_values)
+
+    def _make_state(**overrides) -> IRSDKState:
+        values = {
+            "driver_info": {"Drivers": [make_driver(0), make_driver(1)]},
+            "weekend_info": {"TrackLength": "3.9927 km"},
+            "player_car_idx": 0,
+            "car_idx_lap_dist_pct": [0.50, 0.51],
+            "car_idx_est_time": [50.0, 51.0],
+            "car_idx_on_pit_road": [False, False],
+            "car_dist_ahead": 5.0,
+            "car_dist_behind": 6.0,
+            **overrides,
+        }
+        return make_state(**values)
+
+    return _make_state
 
 
 @pytest.fixture
-def mock_ctx() -> RadarContext:
+def mock_service(mock_state) -> RadarService:
     """
-    Returns the RadarContext of the mocked snapshot: a car 5 m ahead and
-    a car 6 m behind, nothing beside the player.
+    Returns the RadarService connected to the mocked snapshot.
+    """
+    return RadarService(make_irsdk(mock_state()))
+
+
+@pytest.fixture
+def mock_ctx() -> Callable[..., RadarContext]:
+    """
+    Returns a factory of the RadarContext of the mocked snapshot.
     """
     defaults = {
         "ahead_severity": "warning",
@@ -29,30 +57,3 @@ def mock_ctx() -> RadarContext:
         return RadarContext(**{**defaults, **overrides})
 
     return _make_ctx
-
-
-@pytest.fixture
-def mock_values_dict() -> dict:
-    """
-    Return dictionary containing the data
-    required for testing the RadarService.
-    """
-    return {
-        "WeekendInfo": {"TrackLength": "3.9927 km"},
-        "CarDistAhead": 5.0,
-        "CarDistBehind": 6.0,
-        "CarLeftRight": 0,
-        "DriverInfo": {"Drivers": [make_driver(0), make_driver(1)]},
-        "CarIdxLapDistPct": [0.50, 0.51],
-        "CarIdxEstTime": [50.0, 51.0],
-        "CarIdxOnPitRoad": [False, False],
-        "PlayerCarIdx": 0,
-    }
-
-
-@pytest.fixture
-def mock_values(irsdk_mock_factory, mock_values_dict):
-    """
-    Returns the irsdk mock serving mock_values_dict.
-    """
-    return irsdk_mock_factory(mock_values_dict)
