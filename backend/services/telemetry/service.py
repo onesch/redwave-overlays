@@ -18,33 +18,25 @@ class TelemetryService(BaseService):
         super().__init__(irsdk_service)
         self._reset_speed_metrics()
 
-    def _build_context(self, state: IRSDKState | None = None) -> TelemetryContext:
+    def _build_context(self, state: IRSDKState) -> TelemetryContext:
         """
         Returns TelemetryContext with up-to-date telemetry data.
         Overridden method from BaseService.
-        Still reads iRacing through self.irsdk, the state is not used yet.
         """
-        weekend_info: dict[str, Any] = self.irsdk.get_value("WeekendInfo") or {}
-        throttle: float = self.irsdk.get_value("Throttle")
-        brake: float = self.irsdk.get_value("Brake")
-        speed_ms: float = self.irsdk.get_value("Speed")
-        gear: int = self.irsdk.get_value("Gear")
-        is_brake_abs: bool = self.irsdk.get_value("BrakeABSactive")
-
         ctx = TelemetryContext(
-            throttle=throttle,
-            brake=brake,
-            gear=gear,
-            speed_ms=speed_ms,
-            is_brake_abs=is_brake_abs,
+            throttle=state.throttle,
+            brake=state.brake,
+            gear=state.gear,
+            speed_ms=state.speed,
+            is_brake_abs=state.brake_abs_active,
         )
 
         # Top Speed and Exit Speed are kept for the session.
         if self.session.is_changed(
             SessionContext(
-                session_id=weekend_info["SessionID"],
-                session_num=self.irsdk.get_value("SessionNum"),
-                session_time=self.irsdk.get_value("SessionTime"),
+                session_id=state.weekend_info["SessionID"],
+                session_num=state.session_num,
+                session_time=state.session_time,
             )
         ):
             self._reset_speed_metrics()

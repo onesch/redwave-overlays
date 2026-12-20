@@ -1,6 +1,34 @@
 import pytest
 
 
+# --- get_snapshot ---
+
+
+def test_get_snapshot_builds_the_telemetry_from_the_state(mock_service):
+    snapshot = mock_service.get_snapshot()
+
+    assert set(snapshot) == {
+        "status",
+        "throttle",
+        "brake",
+        "gear",
+        "speed_ms",
+        "top_speed_ms",
+        "exit_speed_ms",
+        "is_brake_abs",
+        "location",
+    }
+
+
+# --- _build_context ---
+
+
+def test_build_context_reads_the_state(mock_service, mock_state, mock_ctx):
+    ctx = mock_service._build_context(mock_state())
+
+    assert ctx == mock_ctx()
+
+
 # --- _build_snapshot tests ---
 
 
@@ -108,55 +136,38 @@ def test_speed_metrics_are_none_before_any_braking(mock_service, mock_ctx):
 # --- Session changes ---
 
 
-def test_speed_metrics_reset_on_session_change(
-    mock_service, mock_values_dict, irsdk_mock_factory
+@pytest.mark.parametrize(
+    "next_session",
+    [
+        pytest.param({"session_num": 1, "session_time": 0.1}, id="session_change"),
+        pytest.param({"session_time": 0.5}, id="session_restart"),
+    ],
+)
+def test_speed_metrics_reset_on_a_new_session(
+    mock_service, mock_state, next_session
 ):
-    # The speeds of the session 0; the next sample is the session 1, without
-    # braking (Brake 0.11 of the mocked data starts braking).
-    mock_service._build_context()
+    # The speeds of the session 0 at 100.0 s; the next sample is without
+    # braking (the brake 0.11 of the mocked state starts braking).
+    mock_service._build_context(mock_state())
     mock_service.top_speed_ms = 280.0
     mock_service.exit_speed_ms = 260.0
-    mock_service.irsdk = irsdk_mock_factory(
-        {**mock_values_dict, "SessionNum": 1, "SessionTime": 0.1, "Brake": 0.0}
-    )
 
-    snapshot = mock_service._build_snapshot(mock_service._build_context())
+    mock_service._build_context(mock_state(brake=0.0, **next_session))
 
-    assert snapshot["top_speed_ms"] is None
-    assert snapshot["exit_speed_ms"] is None
+    assert mock_service.top_speed_ms is None
+    assert mock_service.exit_speed_ms is None
 
 
-def test_speed_metrics_reset_on_session_restart(
-    mock_service, mock_values_dict, irsdk_mock_factory
-):
-    # The speeds of the session at 100.0 s; the next sample is the same
-    # session at 0.5 s, without braking.
-    mock_service._build_context()
-    mock_service.top_speed_ms = 280.0
-    mock_service.exit_speed_ms = 260.0
-    mock_service.irsdk = irsdk_mock_factory(
-        {**mock_values_dict, "SessionTime": 0.5, "Brake": 0.0}
-    )
-
-    snapshot = mock_service._build_snapshot(mock_service._build_context())
-
-    assert snapshot["top_speed_ms"] is None
-    assert snapshot["exit_speed_ms"] is None
-
-
-def test_speed_metrics_are_kept_in_the_same_session(
-    mock_service, mock_values_dict, irsdk_mock_factory
-):
+def test_speed_metrics_are_kept_in_the_same_session(mock_service, mock_state):
     # The speeds of the session at 100.0 s; the next sample is the same
     # session at 100.1 s, coasting: without the brake and the throttle.
-    mock_service._build_context()
+    mock_service._build_context(mock_state())
     mock_service.top_speed_ms = 280.0
     mock_service.exit_speed_ms = 260.0
-    mock_service.irsdk = irsdk_mock_factory(
-        {**mock_values_dict, "SessionTime": 100.1, "Brake": 0.0, "Throttle": 0.0}
+
+    mock_service._build_context(
+        mock_state(session_time=100.1, brake=0.0, throttle=0.0)
     )
 
-    snapshot = mock_service._build_snapshot(mock_service._build_context())
-
-    assert snapshot["top_speed_ms"] == pytest.approx(280.0)
-    assert snapshot["exit_speed_ms"] == pytest.approx(260.0)
+    assert mock_service.top_speed_ms == pytest.approx(280.0)
+    assert mock_service.exit_speed_ms == pytest.approx(260.0)
