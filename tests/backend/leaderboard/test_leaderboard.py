@@ -158,6 +158,20 @@ def test_build_context_keeps_the_pit_stops_of_the_same_session(
     assert ctx.pit_labels == {0: "OUT L3"}
 
 
+def test_build_context_ends_the_out_label_by_the_session_time(
+    mock_service, mock_state
+):
+    # Car 0 was on the pit road on lap 3 and left it at 101.0 s.
+    mock_service._build_context(mock_state())
+    mock_service.pit_stops.update(laps_started=[3], is_pitroad=[True], now=0.0)
+    mock_service._build_context(mock_state(session_time=101.0))
+
+    ctx = mock_service._build_context(mock_state(session_time=106.5))
+
+    # 5.5 s after the exit, longer than PIT_EXIT_HOLD_SEC.
+    assert ctx.pit_labels == {0: "L3"}
+
+
 @pytest.mark.parametrize(
     "changes",
     [
@@ -179,12 +193,8 @@ def test_build_context_clears_the_pit_stops_of_the_previous_session(
 
 
 def test_build_context_collects_pit_labels_of_the_snapshot(
-    mock_service, mock_state, monkeypatch
+    mock_service, mock_state
 ):
-    monkeypatch.setattr(
-        "backend.services.leaderboard.service.time.time", lambda: 1000.0
-    )
-
     ctx = mock_service._build_context(
         mock_state(car_idx_on_pit_road=[False, True, False])
     )

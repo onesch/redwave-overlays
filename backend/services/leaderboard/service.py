@@ -1,4 +1,3 @@
-import time
 from typing import Any
 
 from backend.components.car import CarComponent, CarContext
@@ -114,7 +113,10 @@ class LeaderboardService(BaseService):
             neighbors_ahead=neighbors_ahead,
             neighbors_behind=neighbors_behind,
             pit_labels=self._update_pit_stops(
-                is_session_changed, laps_started, state.car_idx_on_pit_road
+                is_session_changed,
+                laps_started,
+                state.car_idx_on_pit_road,
+                state.session_time,
             ),
             session=session,
             current_session=SessionComponent.current_session(state.session_info),
@@ -394,6 +396,7 @@ class LeaderboardService(BaseService):
         is_session_changed: bool,
         laps_started: list[int],
         is_pitroad: list[bool],
+        session_time: float,
     ) -> dict[int, str]:
         """
         Update the pit stops of all cars and return their pit labels.
@@ -411,6 +414,7 @@ class LeaderboardService(BaseService):
                 restarted (see SessionComponent.is_changed).
             laps_started: Laps started by car index (normalized CarIdxLap).
             is_pitroad: Pit road state by car index (CarIdxOnPitRoad).
+            session_time: Seconds since the session started (SessionTime).
 
         Returns:
             Pit labels keyed by car index (see PitStopComponent.labels).
@@ -418,13 +422,12 @@ class LeaderboardService(BaseService):
         if is_session_changed:
             self.pit_stops.clear()
 
-        now = time.time()
         self.pit_stops.update(
             laps_started=laps_started,
             is_pitroad=is_pitroad,
-            now=now,
+            now=session_time,
         )
-        return self.pit_stops.labels(now)
+        return self.pit_stops.labels(session_time)
 
     @staticmethod
     def _build_irating_cars(

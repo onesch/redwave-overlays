@@ -7,7 +7,8 @@ class PitStopComponent:
     Pit stops of every car, followed across snapshots.
 
     CarIdxOnPitRoad only tells whether a car is in the pits right now, so the
-    lap of the stop and the exit time are remembered here.
+    lap of the stop and the exit time are remembered here. The exit time and
+    the "OUT" label use iRacing session time (SessionTime).
 
     Examples:
         ```
@@ -22,15 +23,14 @@ class PitStopComponent:
     def __init__(self) -> None:
         # Lap the car was on when last seen on the pit road, by car index.
         self._pit_laps: dict[int, int] = {}
-        # Time the car left the pit road, by car index.
+        # SessionTime when the car left the pit road, by car index.
         self._exit_times: dict[int, float] = {}
 
     def clear(self) -> None:
         """
         Forget all pit stops.
 
-        Called when the session changes or restarts, the stops of the old
-        session are not shown in the new one.
+        Called when a new session starts or the session restarts.
 
         Returns:
             None.
@@ -61,7 +61,7 @@ class PitStopComponent:
         Args:
             laps_started: Laps started by car index (normalized CarIdxLap).
             is_pitroad: Pit road state by car index (CarIdxOnPitRoad).
-            now: Current time in seconds (time.time()).
+            now: Seconds since the session started (SessionTime).
 
         Returns:
             None. Cars missing from either array are not updated.
@@ -89,7 +89,8 @@ class PitStopComponent:
             car 3: never in the pits                     >>> no label
             ```
         Args:
-            now: Current time in seconds, the same as passed to update().
+            now: Seconds since the session started, the same as passed
+                to update().
 
         Returns:
             Pit labels keyed by car index (see _label).
@@ -124,8 +125,9 @@ class PitStopComponent:
             ```
         Args:
             lap: Lap of the pit stop.
-            exit_time: Time the car left the pit road, None while in it.
-            now: Current time in seconds.
+            exit_time: Saved SessionTime when the car left the pit road, None
+                while the car is on it.
+            now: Seconds since the session started.
 
         Returns:
             The label, None for a stop on lap 0 after the "OUT" label.
