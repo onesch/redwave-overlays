@@ -1,3 +1,5 @@
+from typing import Literal
+
 from irsdk import CarLeftRight
 
 from backend.components.car import CarContext
@@ -7,7 +9,7 @@ from backend.components.lap_distance import LapDistanceComponent
 DANGER_M = 4.5
 WARNING_M = 6.5
 # Maximum distance in meters at which a car ahead or behind is shown.
-MAX_SHOW_DIST = 15.0
+MAX_SHOW_DIST_M = 15.0
 # Maximum distance in meters ahead or behind at which a car beside the
 # player is shown on the side indicator.
 SIDE_WINDOW_M = 8.0
@@ -25,27 +27,27 @@ class ProximityComponent:
     """
 
     @staticmethod
-    def is_nearby(dist: float) -> bool:
+    def is_nearby(dist_m: float) -> bool:
         """
         Return whether a car is close enough to show on the radar.
 
         Examples:
             ```
             is_nearby(10.0) >>> True
-            is_nearby(15.0) >>> True     # MAX_SHOW_DIST is included
+            is_nearby(15.0) >>> True     # MAX_SHOW_DIST_M is included
             is_nearby(15.1) >>> False
             is_nearby(-1.0) >>> False
             ```
         Args:
-            dist: Distance to the car in meters.
+            dist_m: Distance to the car in meters.
 
         Returns:
-            True when the distance is between 0 and MAX_SHOW_DIST meters.
+            True when the distance is between 0 and MAX_SHOW_DIST_M meters.
         """
-        return 0 <= dist <= MAX_SHOW_DIST
+        return 0 <= dist_m <= MAX_SHOW_DIST_M
 
     @classmethod
-    def severity(cls, dist: float) -> str | None:
+    def severity(cls, dist_m: float) -> str | None:
         """
         Return the severity of a car ahead or behind.
 
@@ -54,75 +56,25 @@ class ProximityComponent:
             severity(4.0)  >>> "danger"     # within DANGER_M
             severity(5.0)  >>> "warning"    # within WARNING_M
             severity(10.0) >>> "clear"
-            severity(20.0) >>> None         # beyond MAX_SHOW_DIST
+            severity(20.0) >>> None         # beyond MAX_SHOW_DIST_M
             ```
         Args:
-            dist: Distance to the car in meters (CarDistAhead or
+            dist_m: Distance to the car in meters (CarDistAhead or
                 CarDistBehind).
 
         Returns:
             "danger", "warning" or "clear", None when the car is not nearby.
         """
-        if not cls.is_nearby(dist):
+        if not cls.is_nearby(dist_m):
             return None
 
-        if dist <= DANGER_M:
+        if dist_m <= DANGER_M:
             return "danger"
 
-        if dist <= WARNING_M:
+        if dist_m <= WARNING_M:
             return "warning"
 
         return "clear"
-
-    @staticmethod
-    def is_car_left(car_left_right: int) -> bool:
-        """
-        Return True when there is a car on the left of the player.
-
-        Examples:
-            ```
-            is_car_left(CarLeftRight.car_left)       >>> True
-            is_car_left(CarLeftRight.two_cars_left)  >>> True
-            is_car_left(CarLeftRight.car_left_right) >>> True     # on both sides
-            is_car_left(CarLeftRight.car_right)      >>> False
-            is_car_left(CarLeftRight.clear)          >>> False    # no cars around
-            ```
-        Args:
-            car_left_right: Sides of the player with cars (CarLeftRight).
-
-        Returns:
-            True for one or two cars on the left, also with cars on both sides.
-        """
-        return car_left_right in (
-            CarLeftRight.car_left,
-            CarLeftRight.two_cars_left,
-            CarLeftRight.car_left_right,
-        )
-
-    @staticmethod
-    def is_car_right(car_left_right: int) -> bool:
-        """
-        Return True when there is a car on the right of the player.
-
-        Examples:
-            ```
-            is_car_right(CarLeftRight.car_right)      >>> True
-            is_car_right(CarLeftRight.two_cars_right) >>> True
-            is_car_right(CarLeftRight.car_left_right) >>> True     # on both sides
-            is_car_right(CarLeftRight.car_left)       >>> False
-            is_car_right(CarLeftRight.clear)          >>> False    # no cars around
-            ```
-        Args:
-            car_left_right: Sides of the player with cars (CarLeftRight).
-
-        Returns:
-            True for one or two cars on the right, also with cars on both sides.
-        """
-        return car_left_right in (
-            CarLeftRight.car_right,
-            CarLeftRight.two_cars_right,
-            CarLeftRight.car_left_right,
-        )
 
     @classmethod
     def side_offsets(
@@ -135,9 +87,10 @@ class ProximityComponent:
         """
         Return the offset of the car on the left and of the car on the right.
 
-        CarLeftRight tells on which sides of the player there are cars, the
-        offset tells how far ahead or behind the closest of them is (see
-        _side_offset). With cars on both sides both get the same offset.
+        CarLeftRight tells on which sides of the player there are cars (see
+        _car_sides), the offset tells how far ahead or behind the closest of
+        them is (see _side_offset). With cars on both sides both get the same
+        offset.
 
         Examples:
             ```
@@ -158,18 +111,54 @@ class ProximityComponent:
             The left and the right offset ratio, None for a side without
                 a car.
         """
-        is_left = cls.is_car_left(car_left_right)
-        is_right = cls.is_car_right(car_left_right)
+        sides = cls._car_sides(car_left_right)
 
-        if not (is_left or is_right):
+        if not sides:
             return None, None
 
         offset_ratio = cls._side_offset(player, cars, track_length_m)
 
         return (
-            offset_ratio if is_left else None,
-            offset_ratio if is_right else None,
+            offset_ratio if "left" in sides else None,
+            offset_ratio if "right" in sides else None,
         )
+
+    @staticmethod
+    def _car_sides(car_left_right: int) -> set[Literal["left", "right"]]:
+        """
+        Return the sides of the player with cars.
+
+        Examples:
+            ```
+            _car_sides(CarLeftRight.car_left)       >>> {"left"}
+            _car_sides(CarLeftRight.two_cars_right) >>> {"right"}
+            _car_sides(CarLeftRight.car_left_right) >>> {"left", "right"}
+            _car_sides(CarLeftRight.clear)          >>> set()    # no cars around
+            ```
+        Args:
+            car_left_right: Sides of the player with cars (CarLeftRight).
+
+        Returns:
+            "left" and "right" for the sides with one or two cars, an empty
+                set without cars beside the player.
+        """
+        sides: set[Literal["left", "right"]] = set()
+
+        if car_left_right in (
+            CarLeftRight.car_left,
+            CarLeftRight.two_cars_left,
+            CarLeftRight.car_left_right,
+        ):
+            sides.add("left")
+
+        if car_left_right in (
+            CarLeftRight.car_right,
+            CarLeftRight.two_cars_right,
+            CarLeftRight.car_left_right,
+        ):
+            sides.add("right")
+
+        return sides
 
     @staticmethod
     def _side_offset(

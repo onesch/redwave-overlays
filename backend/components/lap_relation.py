@@ -40,7 +40,7 @@ class LapRelationComponent:
     def compute(
         cls,
         laps: Sequence[int],
-        lap_dist_pct: Sequence[float],
+        lap_dist_pcts: Sequence[float],
         reference_idx: int,
     ) -> dict[int, int]:
         """
@@ -55,17 +55,17 @@ class LapRelationComponent:
             ```
             Reference car 0 on lap 5 at 0.5.
 
-            laps         = [5,   7,   5,   3,    6]
-            lap_dist_pct = [0.5, 0.6, 0.7, 0.4, -1]
+            laps          = [5,   7,   5,   3,    6]
+            lap_dist_pcts = [0.5, 0.6, 0.7, 0.4, -1]
 
-            compute(laps, lap_dist_pct, reference_idx=0) >>> {1: 2, 2: 0, 3: -2}
+            compute(laps, lap_dist_pcts, reference_idx=0) >>> {1: 2, 2: 0, 3: -2}
 
             Car 4 is not on the track and car 0 is the reference car: both
             are left out.
             ```
         Args:
             laps: Lap counts by car index (see normalize_laps).
-            lap_dist_pct: Lap distance by car index (CarIdxLapDistPct).
+            lap_dist_pcts: Lap distance by car index (CarIdxLapDistPct).
             reference_idx: Index of the car the relations are measured from.
 
         Returns:
@@ -73,9 +73,9 @@ class LapRelationComponent:
             Cars without a valid lap distance and the reference car are not
             included; empty when the reference car is not on the track.
         """
-        count = min(len(laps), len(lap_dist_pct))
-        reference_dist = lap_dist_pct[reference_idx]
-        if not LapDistanceComponent.is_valid_lap_dist(reference_dist):
+        count = min(len(laps), len(lap_dist_pcts))
+        reference_dist_pct = lap_dist_pcts[reference_idx]
+        if not LapDistanceComponent.is_valid_lap_dist(reference_dist_pct):
             return {}
 
         deltas: dict[int, int] = {}
@@ -84,14 +84,14 @@ class LapRelationComponent:
             if idx == reference_idx:
                 continue
 
-            if not LapDistanceComponent.is_valid_lap_dist(lap_dist_pct[idx]):
+            if not LapDistanceComponent.is_valid_lap_dist(lap_dist_pcts[idx]):
                 continue
 
             deltas[idx] = cls.lap_delta(
                 reference_laps=laps[reference_idx],
-                reference_dist=reference_dist,
+                reference_dist_pct=reference_dist_pct,
                 target_laps=laps[idx],
-                target_dist=lap_dist_pct[idx],
+                target_dist_pct=lap_dist_pcts[idx],
             )
 
         return deltas
@@ -99,9 +99,9 @@ class LapRelationComponent:
     @staticmethod
     def lap_delta(
         reference_laps: int,
-        reference_dist: float,
+        reference_dist_pct: float,
         target_laps: int,
-        target_dist: float,
+        target_dist_pct: float,
     ) -> int:
         """
         Return how many whole laps the target car is ahead of or behind the
@@ -126,9 +126,9 @@ class LapRelationComponent:
             ```
         Args:
             reference_laps: Lap of the reference car (CarIdxLap).
-            reference_dist: Lap distance of the reference car (CarIdxLapDistPct).
+            reference_dist_pct: Lap distance of the reference car (CarIdxLapDistPct).
             target_laps: Lap of the target car (CarIdxLap).
-            target_dist: Lap distance of the target car (CarIdxLapDistPct).
+            target_dist_pct: Lap distance of the target car (CarIdxLapDistPct).
 
         Returns:
             Whole laps, positive when the target is ahead, negative when it
@@ -137,7 +137,7 @@ class LapRelationComponent:
                 +0.5 >>> 0, +1.5 >>> 2.
         """
         covered_diff = (
-            (target_laps + target_dist) - (reference_laps + reference_dist)
+            (target_laps + target_dist_pct) - (reference_laps + reference_dist_pct)
         )
         return round(covered_diff)
 

@@ -8,8 +8,8 @@ from car_factory import make_car
 def make_pair(**overrides) -> tuple[CarContext, CarContext]:
     """The reference and the target car; by default of one class and model."""
     values = {
-        "reference_dist": 0.2,
-        "target_dist": 0.5,
+        "reference_dist_pct": 0.2,
+        "target_dist_pct": 0.5,
         "reference_est_time": 16.0,
         "target_est_time": 40.0,
         "reference_est_lap_time": 80.0,
@@ -21,14 +21,14 @@ def make_pair(**overrides) -> tuple[CarContext, CarContext]:
 
     reference = make_car(
         idx=0,
-        lap_dist_pct=values["reference_dist"],
+        lap_dist_pct=values["reference_dist_pct"],
         est_time=values["reference_est_time"],
         est_lap_time=values["reference_est_lap_time"],
         class_id=values["reference_class"],
     )
     target = make_car(
         idx=1,
-        lap_dist_pct=values["target_dist"],
+        lap_dist_pct=values["target_dist_pct"],
         est_time=values["target_est_time"],
         est_lap_time=values["target_est_lap_time"],
         class_id=values["target_class"],
@@ -43,8 +43,8 @@ class FixedTimeLine:
         self.gap = gap
         self.calls = []
 
-    def time_between(self, reference_dist, target_dist):
-        self.calls.append((reference_dist, target_dist))
+    def time_between(self, reference_dist_pct, target_dist_pct):
+        self.calls.append((reference_dist_pct, target_dist_pct))
         return self.gap
 
 
@@ -103,22 +103,22 @@ def test_time_gap_same_class_rescales_another_car_model():
 
 
 @pytest.mark.parametrize(
-    "reference_dist,target_dist,expected",
+    "reference_dist_pct,target_dist_pct,expected",
     [
         (0.98, 0.02, 4.0),
         (0.02, 0.98, -4.0),
     ],
 )
 def test_time_gap_same_class_corrects_start_finish_wraparound(
-    reference_dist,
-    target_dist,
+    reference_dist_pct,
+    target_dist_pct,
     expected,
 ):
     reference, target = make_pair(
-        reference_dist=reference_dist,
-        target_dist=target_dist,
-        reference_est_time=reference_dist * 100,
-        target_est_time=target_dist * 100,
+        reference_dist_pct=reference_dist_pct,
+        target_dist_pct=target_dist_pct,
+        reference_est_time=reference_dist_pct * 100,
+        target_est_time=target_dist_pct * 100,
         reference_est_lap_time=100.0,
         target_est_lap_time=100.0,
     )
@@ -129,8 +129,8 @@ def test_time_gap_same_class_corrects_start_finish_wraparound(
 def test_time_gap_same_class_to_a_car_on_the_start_finish_line():
     # iRacing sends CarIdxEstTime 0 for a car exactly on the line.
     reference, target = make_pair(
-        reference_dist=0.95,
-        target_dist=0.0,
+        reference_dist_pct=0.95,
+        target_dist_pct=0.0,
         reference_est_time=76.0,
         target_est_time=0.0,
     )
@@ -142,7 +142,7 @@ def test_time_gap_same_class_to_a_car_on_the_start_finish_line():
 
 
 @pytest.mark.parametrize(
-    "target_dist,expected",
+    "target_dist_pct,expected",
     [
         (0.5016, 0.18),
         (0.4969, -0.36),
@@ -150,12 +150,12 @@ def test_time_gap_same_class_to_a_car_on_the_start_finish_line():
     ],
 )
 def test_time_gap_other_class_uses_distance_at_reference_pace(
-    target_dist,
+    target_dist_pct,
     expected,
 ):
     reference, target = make_pair(
-        reference_dist=0.5,
-        target_dist=target_dist,
+        reference_dist_pct=0.5,
+        target_dist_pct=target_dist_pct,
         reference_est_lap_time=115.25,
         target_class=2,
     )
@@ -169,8 +169,8 @@ def test_time_gap_other_class_ignores_estimated_time():
     # A car of another class level with the player: their CarIdxEstTime
     # differ, the distance gap is 0.
     reference, target = make_pair(
-        reference_dist=0.06,
-        target_dist=0.06,
+        reference_dist_pct=0.06,
+        target_dist_pct=0.06,
         reference_est_time=6.9,
         target_est_time=5.0,
         reference_est_lap_time=115.25,
@@ -184,7 +184,7 @@ def test_time_gap_other_class_ignores_estimated_time():
 # --- time_gap: off the track ---
 
 
-@pytest.mark.parametrize("field", ["reference_dist", "target_dist"])
+@pytest.mark.parametrize("field", ["reference_dist_pct", "target_dist_pct"])
 @pytest.mark.parametrize("target_class", [1, 2])
 def test_time_gap_to_a_car_off_the_track_returns_none(field, target_class):
     reference, target = make_pair(**{field: -1}, target_class=target_class)

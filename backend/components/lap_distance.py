@@ -30,7 +30,11 @@ class LapDistanceComponent:
         return lap_dist_pct >= 0
 
     @classmethod
-    def distance_gap(cls, reference_dist: float, target_dist: float) -> float | None:
+    def distance_gap(
+        cls,
+        reference_dist_pct: float,
+        target_dist_pct: float,
+    ) -> float | None:
         """
         Return the shortest signed distance from the reference car to the
         target car, in laps.
@@ -52,21 +56,28 @@ class LapDistanceComponent:
             On a 4 km track 0.02 lap is 80 m.
             ```
         Args:
-            reference_dist: Lap distance of the reference car (CarIdxLapDistPct).
-            target_dist: Lap distance of the target car (CarIdxLapDistPct).
+            reference_dist_pct: Lap distance of the reference car (CarIdxLapDistPct).
+            target_dist_pct: Lap distance of the target car (CarIdxLapDistPct).
 
         Returns:
             Laps from -0.5 to 0.5: positive when the target is ahead,
                 negative when it is behind, 0.0 when level. None when either
                 car is not on the track.
         """
-        if not (cls.is_valid_lap_dist(reference_dist) and cls.is_valid_lap_dist(target_dist)):
+        if not (
+            cls.is_valid_lap_dist(reference_dist_pct)
+            and cls.is_valid_lap_dist(target_dist_pct)
+        ):
             return None
 
-        return cls.wrap_to_nearest_lap(target_dist - reference_dist, 1.0)
+        return cls.wrap_to_nearest_lap(target_dist_pct - reference_dist_pct, 1.0)
 
     @classmethod
-    def closest_gap(cls, reference_dist: float, target_dists: list[float]) -> float | None:
+    def closest_gap(
+        cls,
+        reference_dist_pct: float,
+        target_dist_pcts: list[float],
+    ) -> float | None:
         """
         Return the distance gap from the reference car to the closest target.
 
@@ -80,14 +91,17 @@ class LapDistanceComponent:
             closest_gap(-1,   [0.5])         >>> None   # reference off the track
             ```
         Args:
-            reference_dist: Lap distance of the reference car (CarIdxLapDistPct).
-            target_dists: Lap distances of the cars to compare with.
+            reference_dist_pct: Lap distance of the reference car (CarIdxLapDistPct).
+            target_dist_pcts: Lap distances of the cars to compare with.
 
         Returns:
             The signed gap in laps with the smallest absolute value (see
                 distance_gap), None without a target on the track.
         """
-        gaps = [cls.distance_gap(reference_dist, dist) for dist in target_dists]
+        gaps = [
+            cls.distance_gap(reference_dist_pct, target_dist_pct)
+            for target_dist_pct in target_dist_pcts
+        ]
 
         return min(
             (gap for gap in gaps if gap is not None),

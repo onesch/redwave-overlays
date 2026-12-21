@@ -35,9 +35,9 @@ class TrackMapService(BaseService):
         """
         cars = CarComponent.race_cars(
             drivers=state.driver_info["Drivers"],
-            lap_dist_pct=state.car_idx_lap_dist_pct,
+            lap_dist_pcts=state.car_idx_lap_dist_pct,
             est_times=state.car_idx_est_time,
-            is_pitroad=state.car_idx_on_pit_road,
+            on_pit_road=state.car_idx_on_pit_road,
         )
         session = SessionContext(
             session_id=state.weekend_info["SessionID"],
@@ -49,10 +49,10 @@ class TrackMapService(BaseService):
         return TrackMapContext(
             cars=cars,
             multiclass=CarClassComponent.is_multiclass(cars),
-            player_idx=state.player_car_idx,
+            player_car_idx=state.player_car_idx,
             lap_deltas=LapRelationComponent.compute(
                 laps=LapRelationComponent.normalize_laps(state.car_idx_lap),
-                lap_dist_pct=state.car_idx_lap_dist_pct,
+                lap_dist_pcts=state.car_idx_lap_dist_pct,
                 reference_idx=state.player_car_idx,
             ),
             is_session_changed=is_session_changed,
@@ -65,7 +65,7 @@ class TrackMapService(BaseService):
         Overridden method from BaseService.
         """
         return {
-            "player_car_idx": ctx.player_idx,
+            "player_car_idx": ctx.player_car_idx,
             "is_session_changed": ctx.is_session_changed,
             "multiclass": ctx.multiclass,
             "cars": [self._build_car_data(idx, ctx) for idx in ctx.cars],

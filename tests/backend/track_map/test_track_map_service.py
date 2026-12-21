@@ -28,7 +28,7 @@ def test_get_snapshot_builds_the_track_map_from_the_state(mock_service):
 def test_build_context_reads_the_player_car_idx(mock_service, mock_state):
     ctx = mock_service._build_context(mock_state(player_car_idx=1))
 
-    assert ctx.player_idx == 1
+    assert ctx.player_car_idx == 1
 
 
 def test_build_context_first_session_is_new(mock_service, mock_state):

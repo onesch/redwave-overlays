@@ -219,7 +219,11 @@ class TrackTimeLineComponent:
             (position - lower) / (upper - lower)
         )
 
-    def time_between(self, reference_dist: float, target_dist: float) -> float | None:
+    def time_between(
+        self,
+        reference_dist_pct: float,
+        target_dist_pct: float,
+    ) -> float | None:
         """
         Return the time the time line's car needs from the reference point to the
         target point: the time gap to a car at the target point.
@@ -242,17 +246,17 @@ class TrackTimeLineComponent:
             reference = 0.25, target = 0.20      -> -6.0 s (behind)
 
         Args:
-            reference_dist: Lap distance of the reference car, usually
+            reference_dist_pct: Lap distance of the reference car, usually
                 the player (CarIdxLapDistPct).
-            target_dist: Lap distance of the target car (CarIdxLapDistPct).
+            target_dist_pct: Lap distance of the target car (CarIdxLapDistPct).
 
         Returns:
             Seconds, positive when the target is ahead, negative when it is
             behind, within half a lap. None when the time line has no data at
             either point.
         """
-        reference_time = self.time_at(reference_dist)
-        target_time = self.time_at(target_dist)
+        reference_time = self.time_at(reference_dist_pct)
+        target_time = self.time_at(target_dist_pct)
 
         if reference_time is None or target_time is None:
             return None

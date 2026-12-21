@@ -13,15 +13,15 @@ def lap_relation(**overrides) -> str | None:
     """
     values = {
         "reference_laps": 5,
-        "reference_dist": 0.5,
+        "reference_dist_pct": 0.5,
         "other_laps": 5,
-        "other_dist": 0.6,
+        "other_dist_pct": 0.6,
     }
     values.update(overrides)
 
     deltas = LapRelationComponent.compute(
         laps=[values["reference_laps"], values["other_laps"]],
-        lap_dist_pct=[values["reference_dist"], values["other_dist"]],
+        lap_dist_pcts=[values["reference_dist_pct"], values["other_dist_pct"]],
         reference_idx=0,
     )
     return LapRelationComponent.relation(deltas.get(1))
@@ -36,12 +36,12 @@ def test_same_lap():
 
 def test_car_ahead_on_higher_lap():
     # The other car is more than half a lap up the road on the next lap.
-    assert lap_relation(other_laps=6, other_dist=0.6) == LAP_AHEAD
+    assert lap_relation(other_laps=6, other_dist_pct=0.6) == LAP_AHEAD
 
 
 def test_car_behind_on_lower_lap():
     # The other car is more than half a lap behind on the previous lap.
-    assert lap_relation(other_laps=4, other_dist=0.4) == LAP_BEHIND
+    assert lap_relation(other_laps=4, other_dist_pct=0.4) == LAP_BEHIND
 
 
 def test_car_ahead_across_start_finish_is_not_a_lap_ahead():
@@ -49,9 +49,9 @@ def test_car_ahead_across_start_finish_is_not_a_lap_ahead():
     # while the reference car is still 0.02 lap before it.
     result = lap_relation(
         reference_laps=5,
-        reference_dist=0.98,
+        reference_dist_pct=0.98,
         other_laps=6,
-        other_dist=0.02,
+        other_dist_pct=0.02,
     )
     assert result == SAME_LAP
 
@@ -61,15 +61,15 @@ def test_car_behind_across_start_finish_is_not_a_lap_behind():
     # the line while the other car is still 0.02 lap before it.
     result = lap_relation(
         reference_laps=6,
-        reference_dist=0.02,
+        reference_dist_pct=0.02,
         other_laps=5,
-        other_dist=0.98,
+        other_dist_pct=0.98,
     )
     assert result == SAME_LAP
 
 
 @pytest.mark.parametrize(
-    "other_laps,other_dist,expected",
+    "other_laps,other_dist_pct,expected",
     [
         # A lap ahead while physically just behind: about to lap the car.
         (6, 0.45, LAP_AHEAD),
@@ -77,18 +77,18 @@ def test_car_behind_across_start_finish_is_not_a_lap_behind():
         (4, 0.55, LAP_BEHIND),
     ],
 )
-def test_keeps_close_cars_on_adjacent_laps(other_laps, other_dist, expected):
+def test_keeps_close_cars_on_adjacent_laps(other_laps, other_dist_pct, expected):
     result = lap_relation(
         reference_laps=5,
-        reference_dist=0.5,
+        reference_dist_pct=0.5,
         other_laps=other_laps,
-        other_dist=other_dist,
+        other_dist_pct=other_dist_pct,
     )
     assert result == expected
 
 
 @pytest.mark.parametrize(
-    "other_laps,other_dist,expected",
+    "other_laps,other_dist_pct,expected",
     [
         # A whole lap ahead and right next to the reference car.
         (7, 0.03, LAP_AHEAD),
@@ -96,12 +96,12 @@ def test_keeps_close_cars_on_adjacent_laps(other_laps, other_dist, expected):
         (3, 0.03, LAP_BEHIND),
     ],
 )
-def test_keeps_whole_lap_at_start_finish(other_laps, other_dist, expected):
+def test_keeps_whole_lap_at_start_finish(other_laps, other_dist_pct, expected):
     result = lap_relation(
         reference_laps=5,
-        reference_dist=0.02,
+        reference_dist_pct=0.02,
         other_laps=other_laps,
-        other_dist=other_dist,
+        other_dist_pct=other_dist_pct,
     )
     assert result == expected
 
@@ -129,7 +129,7 @@ def test_normalize_laps(raw_laps, expected):
 def test_compute_returns_whole_lap_deltas_for_all_cars():
     deltas = LapRelationComponent.compute(
         laps=[5, 7, 5, 3],
-        lap_dist_pct=[0.5, 0.6, 0.7, 0.4],
+        lap_dist_pcts=[0.5, 0.6, 0.7, 0.4],
         reference_idx=0,
     )
 
@@ -139,7 +139,7 @@ def test_compute_returns_whole_lap_deltas_for_all_cars():
 def test_compute_excludes_reference_car():
     deltas = LapRelationComponent.compute(
         laps=[5, 5],
-        lap_dist_pct=[0.5, 0.6],
+        lap_dist_pcts=[0.5, 0.6],
         reference_idx=0,
     )
 
@@ -149,7 +149,7 @@ def test_compute_excludes_reference_car():
 def test_compute_skips_cars_off_the_track():
     deltas = LapRelationComponent.compute(
         laps=[5, 6, 4],
-        lap_dist_pct=[0.5, -1, 0.4],
+        lap_dist_pcts=[0.5, -1, 0.4],
         reference_idx=0,
     )
 
@@ -159,7 +159,7 @@ def test_compute_skips_cars_off_the_track():
 def test_compute_skips_cars_missing_from_shorter_array():
     deltas = LapRelationComponent.compute(
         laps=[5, 6],
-        lap_dist_pct=[0.5, 0.6, 0.7],
+        lap_dist_pcts=[0.5, 0.6, 0.7],
         reference_idx=0,
     )
 
@@ -169,7 +169,7 @@ def test_compute_skips_cars_missing_from_shorter_array():
 def test_compute_returns_empty_relations_with_the_reference_car_off_the_track():
     deltas = LapRelationComponent.compute(
         laps=[5, 6],
-        lap_dist_pct=[-1, 0.6],
+        lap_dist_pcts=[-1, 0.6],
         reference_idx=0,
     )
 

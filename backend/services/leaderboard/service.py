@@ -36,7 +36,7 @@ class LeaderboardService(BaseService):
         Overridden method from BaseService.
         """
         return {
-            "player": self._build_car_data(ctx.player_idx, ctx),
+            "player": self._build_car_data(ctx.player_car_idx, ctx),
             "neighbors": self._build_neighbors(ctx),
             "session_progress": self._build_session_progress(ctx),
             "sof": ctx.sof,
@@ -47,7 +47,7 @@ class LeaderboardService(BaseService):
         Returns LeaderboardContext with up-to-date leaderboard data.
         Overridden method from BaseService.
         """
-        player_idx = state.player_car_idx
+        player_car_idx = state.player_car_idx
 
         # Detecting session changes once per snapshot.
         session = SessionContext(
@@ -60,9 +60,9 @@ class LeaderboardService(BaseService):
         # Session data
         cars = CarComponent.race_cars(
             drivers=state.driver_info["Drivers"],
-            lap_dist_pct=state.car_idx_lap_dist_pct,
+            lap_dist_pcts=state.car_idx_lap_dist_pct,
             est_times=state.car_idx_est_time,
-            is_pitroad=state.car_idx_on_pit_road,
+            on_pit_road=state.car_idx_on_pit_road,
         )
 
         multiclass = CarClassComponent.is_multiclass(cars)
@@ -80,10 +80,10 @@ class LeaderboardService(BaseService):
         # The player's time line learns from every snapshot, before the time
         # gaps to the neighbors are taken from it.
         self._record_track_time_line(
-            cars, player_idx, state.weekend_info["TrackID"]
+            cars, player_car_idx, state.weekend_info["TrackID"]
         )
         neighbors_ahead, neighbors_behind = NeighborsComponent.closest(
-            player=cars[player_idx],
+            player=cars[player_car_idx],
             cars=cars,
             time_line=self.track_time_line,
             per_side=NEIGHBORS_PER_SIDE,
@@ -92,7 +92,7 @@ class LeaderboardService(BaseService):
         return LeaderboardContext(
             cars=cars,
             multiclass=multiclass,
-            player_idx=player_idx,
+            player_car_idx=player_car_idx,
             last_lap_times=state.car_idx_last_lap_time,
             best_lap_times=best_lap_times,
             laps_started=laps_started,
@@ -102,12 +102,12 @@ class LeaderboardService(BaseService):
             class_fastest_laps=self._class_fastest_laps(best_lap_times, cars),
             irating_deltas=IRatingComponent.deltas(irating_cars),
             sof=self._calculate_sof(
-                irating_cars, cars[player_idx].class_id, multiclass
+                irating_cars, cars[player_car_idx].class_id, multiclass
             ),
             lap_deltas=LapRelationComponent.compute(
                 laps=laps_started,
-                lap_dist_pct=state.car_idx_lap_dist_pct,
-                reference_idx=player_idx,
+                lap_dist_pcts=state.car_idx_lap_dist_pct,
+                reference_idx=player_car_idx,
             ),
             neighbors_ahead=neighbors_ahead,
             neighbors_behind=neighbors_behind,
@@ -117,7 +117,7 @@ class LeaderboardService(BaseService):
                 state.car_idx_on_pit_road,
                 state.session_time,
             ),
-            session=session,
+            session_time=state.session_time,
             current_session=SessionComponent.current_session(state.session_info),
             session_time_total=state.session_time_total,
         )
@@ -314,7 +314,7 @@ class LeaderboardService(BaseService):
     def _record_track_time_line(
         self,
         cars: dict[int, CarContext],
-        player_idx: int,
+        player_car_idx: int,
         track_id: int,
     ) -> None:
         """
@@ -334,13 +334,13 @@ class LeaderboardService(BaseService):
             ```
         Args:
             cars: Race cars keyed by car index (see CarComponent.race_cars).
-            player_idx: Car index of the player.
+            player_car_idx: Car index of the player.
             track_id: Track of the session (WeekendInfo.TrackID).
 
         Returns:
             None.
         """
-        player = cars[player_idx]
+        player = cars[player_car_idx]
 
         # Clears the time line when the track, class or reference lap changes.
         self.track_time_line.bind(
@@ -393,7 +393,7 @@ class LeaderboardService(BaseService):
         self,
         is_session_changed: bool,
         laps_started: list[int],
-        is_pitroad: list[bool],
+        on_pit_road: list[bool],
         session_time: float,
     ) -> dict[int, str]:
         """
@@ -411,7 +411,7 @@ class LeaderboardService(BaseService):
             is_session_changed: Whether a new session started or the session
                 restarted (see SessionComponent.is_changed).
             laps_started: Laps started by car index (normalized CarIdxLap).
-            is_pitroad: Pit road state by car index (CarIdxOnPitRoad).
+            on_pit_road: Pit road state by car index (CarIdxOnPitRoad).
             session_time: Seconds since the session started (SessionTime).
 
         Returns:
@@ -422,7 +422,7 @@ class LeaderboardService(BaseService):
 
         self.pit_stops.update(
             laps_started=laps_started,
-            is_pitroad=is_pitroad,
+            on_pit_road=on_pit_road,
             now=session_time,
         )
         return self.pit_stops.labels(session_time)
@@ -530,9 +530,9 @@ class LeaderboardService(BaseService):
         Returns:
             The laps started and the formatted laps and times.
         """
-        lap_time = LapTimeComponent.reference_lap_time(
-            best_lap=ctx.best_lap_times[ctx.player_idx],
-            est_lap_time=ctx.cars[ctx.player_idx].est_lap_time,
+        lap_time = LapTimeComponent.pace_lap_time(
+            best_lap=ctx.best_lap_times[ctx.player_car_idx],
+            est_lap_time=ctx.cars[ctx.player_car_idx].est_lap_time,
         )
 
         # One of the totals is the limit, the other one is estimated.
@@ -544,12 +544,12 @@ class LeaderboardService(BaseService):
         )
 
         return {
-            "laps_started": ctx.laps_started[ctx.player_idx],
+            "laps_started": ctx.laps_started[ctx.player_car_idx],
             "laps_total": SessionComponent.format_laps(
                 laps_total, approximate=laps_is_estimate,
             ),
             "time_current": SessionComponent.format_session_time(
-                ctx.session.session_time, show_seconds=True,
+                ctx.session_time, show_seconds=True,
             ),
             "time_total": SessionComponent.format_session_time(
                 time_total, show_seconds=False, approximate=time_is_estimate,

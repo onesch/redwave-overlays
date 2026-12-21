@@ -18,9 +18,9 @@ class RadarService(BaseService):
         """
         cars = CarComponent.race_cars(
             drivers=state.driver_info["Drivers"],
-            lap_dist_pct=state.car_idx_lap_dist_pct,
+            lap_dist_pcts=state.car_idx_lap_dist_pct,
             est_times=state.car_idx_est_time,
-            is_pitroad=state.car_idx_on_pit_road,
+            on_pit_road=state.car_idx_on_pit_road,
         )
         left_offset_ratio, right_offset_ratio = ProximityComponent.side_offsets(
             car_left_right=state.car_left_right,

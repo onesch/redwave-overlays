@@ -121,7 +121,7 @@ class SessionComponent:
 
     @staticmethod
     def race_time_by_laps(
-        session: dict[str, Any],
+        current_session: dict[str, Any],
         lap_time: float,
     ) -> float | None:
         """
@@ -132,30 +132,31 @@ class SessionComponent:
 
         Examples:
             ```
-            session  = {"SessionType": "Race", "SessionLaps": 10}
-            lap_time = 80.0
+            current_session = {"SessionType": "Race", "SessionLaps": 10}
+            lap_time        = 80.0
 
-            race_time_by_laps(session, 80.0)                           >>> 800.0
+            race_time_by_laps(current_session, 80.0)                   >>> 800.0
             race_time_by_laps({..., "SessionLaps": "unlimited"}, 80.0) >>> None
             race_time_by_laps({"SessionType": "Practice", ...}, 80.0)  >>> None
             ```
         Args:
-            session: The current session (see current_session).
+            current_session: Entry of SessionInfo.Sessions that runs now
+                (see current_session).
             lap_time: Lap time of the player's car in seconds.
 
         Returns:
             The race time in seconds, or None when it is not estimated.
         """
-        session_laps: int | Literal["unlimited"] = session["SessionLaps"]
+        session_laps: int | Literal["unlimited"] = current_session["SessionLaps"]
 
-        if session_laps != "unlimited" and session["SessionType"] == "Race":
+        if session_laps != "unlimited" and current_session["SessionType"] == "Race":
             return session_laps * lap_time
         return None
 
     @classmethod
     def total_time(
         cls,
-        session: dict[str, Any],
+        current_session: dict[str, Any],
         lap_time: float,
         session_time_total: float,
     ) -> tuple[float, bool]:
@@ -175,22 +176,23 @@ class SessionComponent:
             Practice                        >>> (3600.0, False)
             ```
         Args:
-            session: The current session (see current_session).
+            current_session: Entry of SessionInfo.Sessions that runs now
+                (see current_session).
             lap_time: Lap time of the player's car in seconds
-                (see LapTimeComponent.reference_lap_time).
+                (see LapTimeComponent.pace_lap_time).
             session_time_total: SessionTimeTotal in seconds.
 
         Returns:
             (session time in seconds, True when estimated from the laps).
         """
-        race_time = cls.race_time_by_laps(session, lap_time)
+        race_time = cls.race_time_by_laps(current_session, lap_time)
         if race_time is not None:
             return race_time, True
         return session_time_total, False
 
     @staticmethod
     def total_laps(
-        session: dict[str, Any],
+        current_session: dict[str, Any],
         lap_time: float,
         session_time_total: float,
     ) -> tuple[float, bool]:
@@ -211,15 +213,16 @@ class SessionComponent:
             Race of unlimited laps          >>> (15.0, True)
             ```
         Args:
-            session: The current session (see current_session).
+            current_session: Entry of SessionInfo.Sessions that runs now
+                (see current_session).
             lap_time: Lap time of the player's car in seconds
-                (see LapTimeComponent.reference_lap_time).
+                (see LapTimeComponent.pace_lap_time).
             session_time_total: SessionTimeTotal in seconds.
 
         Returns:
             (laps, True when estimated from the time).
         """
-        session_laps: int | Literal["unlimited"] = session["SessionLaps"]
+        session_laps: int | Literal["unlimited"] = current_session["SessionLaps"]
         if session_laps != "unlimited":
             return session_laps, False
 

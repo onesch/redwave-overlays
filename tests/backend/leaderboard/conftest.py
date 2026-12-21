@@ -3,7 +3,6 @@ from typing import Callable
 
 from backend.components.car import CarComponent
 from backend.components.neighbors import NeighborContext
-from backend.components.session import SessionContext
 from backend.services.irsdk.state import IRSDKState
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import LeaderboardService
@@ -128,12 +127,12 @@ def mock_ctx(mock_state) -> Callable[..., LeaderboardContext]:
     defaults = {
         "cars": CarComponent.race_cars(
             drivers=state.driver_info["Drivers"],
-            lap_dist_pct=state.car_idx_lap_dist_pct,
+            lap_dist_pcts=state.car_idx_lap_dist_pct,
             est_times=state.car_idx_est_time,
-            is_pitroad=state.car_idx_on_pit_road,
+            on_pit_road=state.car_idx_on_pit_road,
         ),
         "multiclass": False,
-        "player_idx": state.player_car_idx,
+        "player_car_idx": state.player_car_idx,
         "last_lap_times": state.car_idx_last_lap_time,
         "best_lap_times": state.car_idx_best_lap_time,
         "laps_started": state.car_idx_lap,
@@ -151,9 +150,7 @@ def mock_ctx(mock_state) -> Callable[..., LeaderboardContext]:
             NeighborContext(idx=1, gap_pct=-0.3, gap_sec=-24.0)
         ],
         "pit_labels": {},
-        "session": SessionContext(
-            session_id=1, session_num=1, session_time=100.0
-        ),
+        "session_time": 100.0,
         "current_session": state.session_info["Sessions"][1],
         "session_time_total": state.session_time_total,
     }

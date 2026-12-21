@@ -64,7 +64,7 @@ def mock_ctx() -> TrackMapContext:
             make_car(1, number="8", lap_dist_pct=0.2),
         ),
         "multiclass": False,
-        "player_idx": 0,
+        "player_car_idx": 0,
         "lap_deltas": {},
         "is_session_changed": False,
         "track": None,

@@ -159,7 +159,7 @@ class LapTimeComponent:
         )
 
     @classmethod
-    def reference_lap_time(
+    def pace_lap_time(
         cls,
         best_lap: float,
         est_lap_time: float,
@@ -173,8 +173,8 @@ class LapTimeComponent:
 
         Examples:
             ```
-            reference_lap_time(best_lap=79.5, est_lap_time=82.0) >>> 79.5
-            reference_lap_time(best_lap=-1,   est_lap_time=82.0) >>> 82.0  # unknown
+            pace_lap_time(best_lap=79.5, est_lap_time=82.0) >>> 79.5
+            pace_lap_time(best_lap=-1,   est_lap_time=82.0) >>> 82.0  # unknown
             ```
         Args:
             best_lap: Best lap of the car (CarIdxBestLapTime), -1 when

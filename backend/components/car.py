@@ -86,9 +86,9 @@ class CarComponent:
     def race_cars(
         cls,
         drivers: list[dict[str, Any]],
-        lap_dist_pct: list[float],
+        lap_dist_pcts: list[float],
         est_times: list[float],
-        is_pitroad: list[bool],
+        on_pit_road: list[bool],
     ) -> dict[int, CarContext]:
         """
         Return the race cars of the session keyed by their car index.
@@ -100,9 +100,9 @@ class CarComponent:
         Examples:
             ```
             CarIdx of DriverInfo.Drivers: [0, 2, 3 (pace car)]
-            lap_dist_pct = [0.5, -1, 0.62, 0.1]
+            lap_dist_pcts = [0.5, -1, 0.62, 0.1]
 
-            race_cars(drivers, lap_dist_pct, est_times, is_pitroad) >>> {
+            race_cars(drivers, lap_dist_pcts, est_times, on_pit_road) >>> {
                 0: CarContext(idx=0, lap_dist_pct=0.5, ...),
                 2: CarContext(idx=2, lap_dist_pct=0.62, ...),
             }
@@ -111,9 +111,9 @@ class CarComponent:
             ```
         Args:
             drivers: DriverInfo.Drivers entries.
-            lap_dist_pct: Lap distance by car index (CarIdxLapDistPct).
+            lap_dist_pcts: Lap distance by car index (CarIdxLapDistPct).
             est_times: Estimated time by car index (CarIdxEstTime).
-            is_pitroad: Pit road state by car index (CarIdxOnPitRoad).
+            on_pit_road: Pit road state by car index (CarIdxOnPitRoad).
 
         Returns:
             The cars without the pace car, keyed by CarIdx.
@@ -134,9 +134,9 @@ class CarComponent:
                 class_id=driver["CarClassID"],
                 class_color=driver["CarClassColor"],
                 est_lap_time=driver["CarClassEstLapTime"],
-                lap_dist_pct=lap_dist_pct[idx],
+                lap_dist_pct=lap_dist_pcts[idx],
                 est_time=est_times[idx],
-                is_in_pitroad=is_pitroad[idx],
+                is_in_pitroad=on_pit_road[idx],
             )
 
         return cars

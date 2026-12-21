@@ -81,11 +81,11 @@ def test_time_at_does_not_bridge_wide_holes():
 
 
 @pytest.mark.parametrize(
-    "dist,expected",
+    "lap_dist_pct,expected",
     [(0.9995, 99.95), (0.9998, 99.98), (0.0, 0.0), (0.0002, 0.02), (0.0005, 0.05)],
 )
-def test_time_at_interpolates_across_the_start_finish_line(dist, expected):
-    assert filled_time_line().time_at(dist) == pytest.approx(expected)
+def test_time_at_interpolates_across_the_start_finish_line(lap_dist_pct, expected):
+    assert filled_time_line().time_at(lap_dist_pct) == pytest.approx(expected)
 
 
 def test_time_at_bridges_empty_segments_across_the_start_finish_line():
@@ -105,9 +105,9 @@ def test_time_at_does_not_bridge_wide_holes_across_the_start_finish_line():
     assert time_line.time_at(segment_center(0)) is None
 
 
-@pytest.mark.parametrize("dist", [-1, 1.0])
-def test_time_at_invalid_distance_returns_none(dist):
-    assert filled_time_line().time_at(dist) is None
+@pytest.mark.parametrize("lap_dist_pct", [-1, 1.0])
+def test_time_at_invalid_distance_returns_none(lap_dist_pct):
+    assert filled_time_line().time_at(lap_dist_pct) is None
 
 
 # --- record ---
@@ -133,10 +133,10 @@ def test_record_mixes_car_models_into_one_time_line():
     assert time_line.time_at(0.501) == pytest.approx(50.3)
 
 
-@pytest.mark.parametrize("dist", [-1, 1.0])
-def test_record_ignores_samples_off_the_lap(dist):
+@pytest.mark.parametrize("lap_dist_pct", [-1, 1.0])
+def test_record_ignores_samples_off_the_lap(lap_dist_pct):
     time_line = make_time_line()
-    time_line.record(car(dist, 10.0))
+    time_line.record(car(lap_dist_pct, 10.0))
 
     assert time_line._sample_counts == [0] * SEGMENTS_PER_LAP
 
@@ -145,7 +145,7 @@ def test_record_ignores_samples_off_the_lap(dist):
 
 
 @pytest.mark.parametrize(
-    "reference_dist,target_dist,expected",
+    "reference_dist_pct,target_dist_pct,expected",
     [
         (0.20, 0.25, 5.0),
         (0.25, 0.20, -5.0),
@@ -158,8 +158,8 @@ def test_record_ignores_samples_off_the_lap(dist):
         (0.9998, 0.0002, 0.04),
     ],
 )
-def test_time_between_reads_the_time_line(reference_dist, target_dist, expected):
-    gap = filled_time_line().time_between(reference_dist, target_dist)
+def test_time_between_reads_the_time_line(reference_dist_pct, target_dist_pct, expected):
+    gap = filled_time_line().time_between(reference_dist_pct, target_dist_pct)
 
     assert gap == pytest.approx(expected, abs=0.01)
 

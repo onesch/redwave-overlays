@@ -3,7 +3,6 @@ from typing import Any
 
 from backend.components.car import CarContext
 from backend.components.neighbors import NeighborContext
-from backend.components.session import SessionContext
 
 
 @dataclass(frozen=True)
@@ -18,7 +17,7 @@ class LeaderboardContext:
             (see CarComponent.race_cars).
         multiclass (bool):
             Whether the session has more than one car class.
-        player_idx (int):
+        player_car_idx (int):
             Car index of the player.
         last_lap_times (list[float]):
             Last lap of every car by car index (CarIdxLastLapTime), -1 when
@@ -59,8 +58,8 @@ class LeaderboardContext:
         pit_labels (dict[int, str]):
             Pit label of every car with a pit stop ("IN L5", "OUT L6", "L6"),
             keyed by car index (see PitStopComponent).
-        session (SessionContext):
-            The session of the snapshot, for the current session time.
+        session_time (float):
+            Seconds since the session started (SessionTime).
         current_session (dict[str, Any]):
             Entry of SessionInfo.Sessions that runs now, for its type and
             laps (see SessionComponent.current_session).
@@ -70,7 +69,7 @@ class LeaderboardContext:
 
     cars: dict[int, CarContext]
     multiclass: bool
-    player_idx: int
+    player_car_idx: int
     last_lap_times: list[float]
     best_lap_times: list[float]
     laps_started: list[int]
@@ -84,6 +83,6 @@ class LeaderboardContext:
     neighbors_ahead: list[NeighborContext]
     neighbors_behind: list[NeighborContext]
     pit_labels: dict[int, str]
-    session: SessionContext
+    session_time: float
     current_session: dict[str, Any]
     session_time_total: float

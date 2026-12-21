@@ -14,7 +14,7 @@ class PitStopComponent:
         ```
         pit_stops = PitStopComponent()
 
-        pit_stops.update(laps_started, is_pitroad, now)   # every snapshot
+        pit_stops.update(laps_started, on_pit_road, now)   # every snapshot
         pit_stops.labels(now)                             >>> {3: "IN L5"}
         pit_stops.clear()                                 # a new session
         ```
@@ -41,7 +41,7 @@ class PitStopComponent:
     def update(
         self,
         laps_started: list[int],
-        is_pitroad: list[bool],
+        on_pit_road: list[bool],
         now: float,
     ) -> None:
         """
@@ -60,16 +60,16 @@ class PitStopComponent:
             ```
         Args:
             laps_started: Laps started by car index (normalized CarIdxLap).
-            is_pitroad: Pit road state by car index (CarIdxOnPitRoad).
+            on_pit_road: Pit road state by car index (CarIdxOnPitRoad).
             now: Seconds since the session started (SessionTime).
 
         Returns:
             None. Cars missing from either array are not updated.
         """
-        count = min(len(laps_started), len(is_pitroad))
+        count = min(len(laps_started), len(on_pit_road))
 
         for idx in range(count):
-            if is_pitroad[idx]:
+            if on_pit_road[idx]:
                 self._pit_laps[idx] = laps_started[idx]
                 self._exit_times.pop(idx, None)
             elif idx in self._pit_laps:

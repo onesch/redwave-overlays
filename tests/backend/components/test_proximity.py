@@ -3,7 +3,7 @@ from irsdk import CarLeftRight
 
 from backend.components.proximity import (
     DANGER_M,
-    MAX_SHOW_DIST,
+    MAX_SHOW_DIST_M,
     WARNING_M,
     ProximityComponent,
 )
@@ -14,75 +14,59 @@ from car_factory import make_car, make_cars
 
 
 @pytest.mark.parametrize(
-    "dist,expected",
+    "dist_m,expected",
     [
         (0.0, True),
         (5.0, True),
-        (MAX_SHOW_DIST, True),
-        (MAX_SHOW_DIST + 0.1, False),
+        (MAX_SHOW_DIST_M, True),
+        (MAX_SHOW_DIST_M + 0.1, False),
         (-1.0, False),
     ],
 )
-def test_is_nearby(dist, expected):
-    assert ProximityComponent.is_nearby(dist) is expected
+def test_is_nearby(dist_m, expected):
+    assert ProximityComponent.is_nearby(dist_m) is expected
 
 
 # --- severity ---
 
 
 @pytest.mark.parametrize(
-    "dist,expected",
+    "dist_m,expected",
     [
         (0.0, "danger"),
         (DANGER_M, "danger"),
         (5.0, "warning"),
         (WARNING_M, "warning"),
         (10.0, "clear"),
-        (MAX_SHOW_DIST, "clear"),
+        (MAX_SHOW_DIST_M, "clear"),
     ],
 )
-def test_severity(dist, expected):
-    assert ProximityComponent.severity(dist) == expected
+def test_severity(dist_m, expected):
+    assert ProximityComponent.severity(dist_m) == expected
 
 
-@pytest.mark.parametrize("dist", [MAX_SHOW_DIST + 0.1, -1.0])
-def test_severity_is_none_when_the_car_is_not_nearby(dist):
-    assert ProximityComponent.severity(dist) is None
+@pytest.mark.parametrize("dist_m", [MAX_SHOW_DIST_M + 0.1, -1.0])
+def test_severity_is_none_when_the_car_is_not_nearby(dist_m):
+    assert ProximityComponent.severity(dist_m) is None
 
 
-# --- is_car_left, is_car_right ---
+# --- _car_sides ---
 
 
 @pytest.mark.parametrize(
     "car_left_right,expected",
     [
-        (CarLeftRight.off, False),
-        (CarLeftRight.clear, False),
-        (CarLeftRight.car_left, True),
-        (CarLeftRight.car_right, False),
-        (CarLeftRight.car_left_right, True),
-        (CarLeftRight.two_cars_left, True),
-        (CarLeftRight.two_cars_right, False),
+        (CarLeftRight.off, set()),
+        (CarLeftRight.clear, set()),
+        (CarLeftRight.car_left, {"left"}),
+        (CarLeftRight.two_cars_left, {"left"}),
+        (CarLeftRight.car_right, {"right"}),
+        (CarLeftRight.two_cars_right, {"right"}),
+        (CarLeftRight.car_left_right, {"left", "right"}),
     ],
 )
-def test_is_car_left(car_left_right, expected):
-    assert ProximityComponent.is_car_left(car_left_right) is expected
-
-
-@pytest.mark.parametrize(
-    "car_left_right,expected",
-    [
-        (CarLeftRight.off, False),
-        (CarLeftRight.clear, False),
-        (CarLeftRight.car_left, False),
-        (CarLeftRight.car_right, True),
-        (CarLeftRight.car_left_right, True),
-        (CarLeftRight.two_cars_left, False),
-        (CarLeftRight.two_cars_right, True),
-    ],
-)
-def test_is_car_right(car_left_right, expected):
-    assert ProximityComponent.is_car_right(car_left_right) is expected
+def test_car_sides(car_left_right, expected):
+    assert ProximityComponent._car_sides(car_left_right) == expected
 
 
 # --- side_offsets ---
@@ -184,19 +168,19 @@ def test_side_offset_reads_the_cars_by_car_index():
 
 
 @pytest.mark.parametrize(
-    "is_pitroad",
+    "on_pit_road",
     [
         [False, True, False],   # player on the track, car 1 on pit road
         [True, False, True],    # player on pit road, car 1 on the track
     ],
 )
-def test_side_offset_skips_cars_behind_the_pit_wall(is_pitroad):
+def test_side_offset_skips_cars_behind_the_pit_wall(on_pit_road):
     # Car 1 at 0.5005 is closer, but on the other side of the pit wall.
     # Car 2 at 0.501: 0.001 * 4000 = 4 m -> 4 / 8 = 0.5
     cars = make_cars(
-        make_car(0, lap_dist_pct=0.50, is_in_pitroad=is_pitroad[0]),
-        make_car(1, lap_dist_pct=0.5005, is_in_pitroad=is_pitroad[1]),
-        make_car(2, lap_dist_pct=0.501, is_in_pitroad=is_pitroad[2]),
+        make_car(0, lap_dist_pct=0.50, is_in_pitroad=on_pit_road[0]),
+        make_car(1, lap_dist_pct=0.5005, is_in_pitroad=on_pit_road[1]),
+        make_car(2, lap_dist_pct=0.501, is_in_pitroad=on_pit_road[2]),
     )
 
     offset_ratio = ProximityComponent._side_offset(cars[0], cars, 4000.0)

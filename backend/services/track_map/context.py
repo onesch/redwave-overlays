@@ -15,7 +15,7 @@ class TrackMapContext:
             (see CarComponent.race_cars).
         multiclass (bool):
             Whether the session contains multiple car classes.
-        player_idx (int):
+        player_car_idx (int):
             Car index of the player.
         lap_deltas (dict[int, int]):
             Whole laps each car is ahead (positive) or behind (negative) of
@@ -30,7 +30,7 @@ class TrackMapContext:
 
     cars: dict[int, CarContext]
     multiclass: bool
-    player_idx: int
+    player_car_idx: int
     lap_deltas: dict[int, int]
     is_session_changed: bool
     track: dict[str, Any] | None

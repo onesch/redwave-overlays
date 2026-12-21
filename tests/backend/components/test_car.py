@@ -22,9 +22,9 @@ def test_race_cars_take_the_driver_and_the_telemetry_of_the_car():
 
     cars = CarComponent.race_cars(
         drivers=[driver],
-        lap_dist_pct=[0.5],
+        lap_dist_pcts=[0.5],
         est_times=[115.36],
-        is_pitroad=[True],
+        on_pit_road=[True],
     )
 
     assert cars == {
@@ -48,9 +48,9 @@ def test_race_cars_are_matched_by_car_index_without_the_pace_car():
     # Car index 1 has no driver: the list position is not the car index.
     cars = CarComponent.race_cars(
         drivers=[make_driver(0), make_driver(2), make_pace_car(3)],
-        lap_dist_pct=[0.5, -1, 0.62, 0.1],
+        lap_dist_pcts=[0.5, -1, 0.62, 0.1],
         est_times=[50.0, 0, 62.0, 7.0],
-        is_pitroad=[False, False, True, True],
+        on_pit_road=[False, False, True, True],
     )
 
     assert {
@@ -64,7 +64,7 @@ def test_race_cars_are_matched_by_car_index_without_the_pace_car():
 
 def test_race_cars_of_an_empty_session():
     assert CarComponent.race_cars(
-        drivers=[], lap_dist_pct=[], est_times=[], is_pitroad=[]
+        drivers=[], lap_dist_pcts=[], est_times=[], on_pit_road=[]
     ) == {}
 
 

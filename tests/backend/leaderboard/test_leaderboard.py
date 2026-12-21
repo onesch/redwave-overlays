@@ -29,7 +29,7 @@ def test_get_snapshot_builds_the_leaderboard_from_the_state(mock_service):
 @pytest.mark.parametrize(
     "field,expected",
     [
-        ("player_idx", 0),
+        ("player_car_idx", 0),
         ("multiclass", False),
         ("last_lap_times", [80.0, 81.5, 82.2]),
         ("laps_started", [5, 5, 4]),
@@ -150,7 +150,7 @@ def test_build_context_keeps_the_pit_stops_of_the_same_session(
 ):
     # The mocked session with a pit stop of car 0 on lap 3.
     mock_service._build_context(mock_state())
-    mock_service.pit_stops.update(laps_started=[3], is_pitroad=[True], now=0.0)
+    mock_service.pit_stops.update(laps_started=[3], on_pit_road=[True], now=0.0)
 
     ctx = mock_service._build_context(mock_state(session_time=101.0))
 
@@ -163,7 +163,7 @@ def test_build_context_ends_the_out_label_by_the_session_time(
 ):
     # Car 0 was on the pit road on lap 3 and left it at 101.0 s.
     mock_service._build_context(mock_state())
-    mock_service.pit_stops.update(laps_started=[3], is_pitroad=[True], now=0.0)
+    mock_service.pit_stops.update(laps_started=[3], on_pit_road=[True], now=0.0)
     mock_service._build_context(mock_state(session_time=101.0))
 
     ctx = mock_service._build_context(mock_state(session_time=106.5))
@@ -185,7 +185,7 @@ def test_build_context_clears_the_pit_stops_of_the_previous_session(
 ):
     # The mocked session with a pit stop of car 0 on lap 3.
     mock_service._build_context(mock_state())
-    mock_service.pit_stops.update(laps_started=[3], is_pitroad=[True], now=0.0)
+    mock_service.pit_stops.update(laps_started=[3], on_pit_road=[True], now=0.0)
 
     ctx = mock_service._build_context(mock_state(**changes))
 
@@ -316,8 +316,8 @@ def test_build_snapshot_sends_the_irating_delta_with_every_car(mock_service, moc
     ] == [60, -60, 2]
 
 
-def test_build_snapshot_uses_player_idx_from_context(mock_service, mock_ctx):
-    ctx = mock_ctx(player_idx=1)
+def test_build_snapshot_uses_player_car_idx_from_context(mock_service, mock_ctx):
+    ctx = mock_ctx(player_car_idx=1)
 
     snapshot = mock_service._build_snapshot(ctx)
 
@@ -362,7 +362,7 @@ def test_build_session_progress_uses_the_reference_lap_without_a_best_lap(
 ):
     # Race of 10 laps, the player (car 1) has no best lap yet: the reference
     # lap of its car model is 80.0 s, 10 * 80.0 = 800 s.
-    ctx = mock_ctx(player_idx=1, best_lap_times=[79.5, -1, -1])
+    ctx = mock_ctx(player_car_idx=1, best_lap_times=[79.5, -1, -1])
 
     data = LeaderboardService._build_session_progress(ctx)
 
@@ -538,7 +538,7 @@ def test_track_time_line_records_player_class_cars_off_pit_road(mock_service):
         make_car(3, lap_dist_pct=0.4, est_time=40.0, is_in_pitroad=True),
     )
 
-    mock_service._record_track_time_line(cars, player_idx=0, track_id=123)
+    mock_service._record_track_time_line(cars, player_car_idx=0, track_id=123)
 
     # Another class and pit road are left out; every sample comes with its
     # car's reference lap for rescaling.
@@ -554,6 +554,6 @@ def test_track_time_line_is_bound_to_track_class_and_player_lap_time(
     mock_service.track_time_line = RecordingTimeLine()
     cars = make_cars(make_car(0, class_id=1, est_lap_time=100.0))
 
-    mock_service._record_track_time_line(cars, player_idx=0, track_id=123)
+    mock_service._record_track_time_line(cars, player_car_idx=0, track_id=123)
 
     assert mock_service.track_time_line.bindings == [(123, 1, 100.0)]

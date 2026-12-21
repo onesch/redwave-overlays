@@ -49,10 +49,10 @@ def test_class_fastest_lap_takes_best_laps_of_the_class():
         (-1, 83.0, 83.0),
     ],
 )
-def test_reference_lap_time_returns_best_or_reference_lap(
+def test_pace_lap_time_returns_best_or_reference_lap(
     best_lap, est_lap_time, expected
 ):
-    assert LapTimeComponent.reference_lap_time(best_lap, est_lap_time) == expected
+    assert LapTimeComponent.pace_lap_time(best_lap, est_lap_time) == expected
 
 
 def test_update_best_laps_returns_the_known_best_laps():
