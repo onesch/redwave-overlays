@@ -29,7 +29,7 @@ class TelemetryService(BaseService):
             brake=state.brake,
             gear=state.gear,
             speed_ms=state.speed,
-            is_brake_abs=state.brake_abs_active,
+            is_brake_abs_active=state.is_brake_abs_active,
         )
 
         # Top Speed and Exit Speed are kept for the session.
@@ -58,7 +58,7 @@ class TelemetryService(BaseService):
             "speed_ms": ctx.speed_ms,
             "top_speed_ms": self.top_speed_ms,
             "exit_speed_ms": self.exit_speed_ms,
-            "is_brake_abs": ctx.is_brake_abs,
+            "is_brake_abs_active": ctx.is_brake_abs_active,
         }
 
     def _reset_speed_metrics(self):

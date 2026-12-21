@@ -39,7 +39,7 @@ def make_state(**overrides) -> IRSDKState:
         "car_left_right": CarLeftRight.clear,
         "throttle": 0.0,
         "brake": 0.0,
-        "brake_abs_active": False,
+        "is_brake_abs_active": False,
         "gear": 0,
         "speed": 0.0,
         **overrides,

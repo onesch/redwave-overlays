@@ -17,7 +17,7 @@ class TelemetryContext:
             Current gear (Gear), -1 for reverse, 0 for neutral.
         speed_ms (float):
             Speed of the car in m/s (Speed).
-        is_brake_abs (bool):
+        is_brake_abs_active (bool):
             Whether the ABS is currently reducing the brake pressure
             (BrakeABSactive).
     """
@@ -26,4 +26,4 @@ class TelemetryContext:
     brake: float
     gear: int
     speed_ms: float
-    is_brake_abs: bool
+    is_brake_abs_active: bool

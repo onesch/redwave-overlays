@@ -39,7 +39,7 @@ def test_race_cars_take_the_driver_and_the_telemetry_of_the_car():
             est_lap_time=230.72,
             lap_dist_pct=0.5,
             est_time=115.36,
-            is_in_pitroad=True,
+            is_on_pit_road=True,
         )
     }
 
@@ -54,7 +54,7 @@ def test_race_cars_are_matched_by_car_index_without_the_pace_car():
     )
 
     assert {
-        idx: (car.idx, car.lap_dist_pct, car.est_time, car.is_in_pitroad)
+        idx: (car.idx, car.lap_dist_pct, car.est_time, car.is_on_pit_road)
         for idx, car in cars.items()
     } == {
         0: (0, 0.5, 50.0, False),

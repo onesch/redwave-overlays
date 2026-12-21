@@ -18,7 +18,7 @@ class NeighborContext:
         ```
         Lap of 230.0 s, the player at 0.50 and car 5 at 0.40:
 
-        NeighborContext(idx=5, gap_pct=-0.1, gap_sec=-23.0)
+        NeighborContext(idx=5, gap_pct=-0.1, gap_seconds=-23.0)
         ```
     Attributes:
         idx (int):
@@ -26,14 +26,14 @@ class NeighborContext:
         gap_pct (float):
             Distance gap from the player in laps, positive when the car is
             ahead (see LapDistanceComponent.distance_gap).
-        gap_sec (float):
+        gap_seconds (float):
             Time gap from the player in seconds, positive when the car is
             ahead (see TimeGapComponent.time_gap).
     """
 
     idx: int
     gap_pct: float
-    gap_sec: float
+    gap_seconds: float
 
 
 class NeighborsComponent:
@@ -94,8 +94,8 @@ class NeighborsComponent:
             Lap of 230.0 s. Player at 0.50, car 3 at 0.62, car 5 at 0.40,
             car 7 off the track.
 
-            >>> ahead  [NeighborContext(idx=3, gap_pct=0.12, gap_sec=27.6)]
-                behind [NeighborContext(idx=5, gap_pct=-0.1, gap_sec=-23.0)]
+            >>> ahead  [NeighborContext(idx=3, gap_pct=0.12, gap_seconds=27.6)]
+                behind [NeighborContext(idx=5, gap_pct=-0.1, gap_seconds=-23.0)]
             ```
         Args:
             player: Car of the player.
@@ -123,7 +123,7 @@ class NeighborsComponent:
             neighbor = NeighborContext(
                 idx=idx,
                 gap_pct=gap_pct,
-                gap_sec=TimeGapComponent.time_gap(player, car, time_line),
+                gap_seconds=TimeGapComponent.time_gap(player, car, time_line),
             )
             side = ahead if gap_pct > 0 else behind
             side.append(neighbor)

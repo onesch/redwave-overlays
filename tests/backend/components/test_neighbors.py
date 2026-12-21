@@ -35,7 +35,7 @@ def idxs(neighbors) -> list[int]:
 
 
 def gaps(neighbors) -> dict[int, float]:
-    return {neighbor.idx: neighbor.gap_sec for neighbor in neighbors}
+    return {neighbor.idx: neighbor.gap_seconds for neighbor in neighbors}
 
 
 # --- choice of the cars ---
@@ -74,10 +74,10 @@ def test_closest_across_the_start_finish_line():
 
     assert idxs(ahead) == [1]
     assert ahead[0].gap_pct == pytest.approx(0.04)
-    assert ahead[0].gap_sec == pytest.approx(4.0)
+    assert ahead[0].gap_seconds == pytest.approx(4.0)
     assert idxs(behind) == [2]
     assert behind[0].gap_pct == pytest.approx(-0.03)
-    assert behind[0].gap_sec == pytest.approx(-3.0)
+    assert behind[0].gap_seconds == pytest.approx(-3.0)
 
 
 def test_closest_skips_cars_off_the_track_and_level_with_the_player():

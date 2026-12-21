@@ -145,9 +145,9 @@ def mock_ctx(mock_state) -> Callable[..., LeaderboardContext]:
         "lap_deltas": {},
         # The player (car 0) is at 0.6: car 2 is ahead at 0.9, car 1 behind
         # at 0.3.
-        "neighbors_ahead": [NeighborContext(idx=2, gap_pct=0.3, gap_sec=24.0)],
+        "neighbors_ahead": [NeighborContext(idx=2, gap_pct=0.3, gap_seconds=24.0)],
         "neighbors_behind": [
-            NeighborContext(idx=1, gap_pct=-0.3, gap_sec=-24.0)
+            NeighborContext(idx=1, gap_pct=-0.3, gap_seconds=-24.0)
         ],
         "pit_labels": {},
         "session_time": 100.0,

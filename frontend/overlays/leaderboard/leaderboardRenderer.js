@@ -144,7 +144,7 @@ export class LeaderboardRenderer extends BaseRenderer {
     renderPositionAndCar(rowElement, car) {
         if (!car) return;
         const posElement = rowElement.querySelector('.pos');
-        posElement.textContent = car.pos || '--';
+        posElement.textContent = car.place || '--';
         const numElement = rowElement.querySelector('.num');
         numElement.textContent = car.car_number ? `#${car.car_number}` : '--';
 
@@ -192,7 +192,7 @@ export class LeaderboardRenderer extends BaseRenderer {
         // Ready to show, built by the backend ("IN L5", "OUT PIT", "L6").
         const pitLapText = car.pit_label;
 
-        if (car.is_in_pitroad) {
+        if (car.is_on_pit_road) {
             nameElement.classList.add(
                 'with-flag',
                 'in-pit',
@@ -293,12 +293,12 @@ export class LeaderboardRenderer extends BaseRenderer {
         gapElement.classList.toggle('ahead_lap', car.lap_relation === 'ahead');
         gapElement.classList.toggle('behind_lap', car.lap_relation === 'behind');
 
-        if (car.is_in_pitroad) {
+        if (car.is_on_pit_road) {
             gapElement.classList.add('in-pit');
         }
 
         this.updateLapTime(rowElement, car);
-        this.updateGap(rowElement, car.gap_sec);
+        this.updateGap(rowElement, car.gap_seconds);
     }
 
     updateLapTime(row, car) {
@@ -333,13 +333,13 @@ export class LeaderboardRenderer extends BaseRenderer {
         return null;
     }
 
-    updateGap(row, gapSec) {
+    updateGap(row, gapSeconds) {
         const gapElement = row.querySelector('.gap');
         if (!gapElement) return;
-        if (gapSec === undefined || gapSec === null) {
+        if (gapSeconds === undefined || gapSeconds === null) {
             gapElement.textContent = '--';
         } else {
-            gapElement.textContent = `${gapSec.toFixed(1)}`;
+            gapElement.textContent = `${gapSeconds.toFixed(1)}`;
         }
     }
 

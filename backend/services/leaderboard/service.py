@@ -133,8 +133,8 @@ class LeaderboardService(BaseService):
         Examples:
             ```
             _build_car_data(3, ctx) >>> {
-                "car_number": "12", "is_in_pitroad": False,
-                "pos": 1, "name": "Name",
+                "car_number": "12", "is_on_pit_road": False,
+                "place": 1, "name": "Name",
                 "irating": 2000, "irating_delta": 60, "license": "A 4.99",
                 "is_radio_transmitting": False,
                 "class_color": "#ff0000",        # None in a single-class session
@@ -157,8 +157,8 @@ class LeaderboardService(BaseService):
 
         return {
             "car_number": car.number,
-            "is_in_pitroad": car.is_in_pitroad,
-            "pos": ctx.places[idx],
+            "is_on_pit_road": car.is_on_pit_road,
+            "place": ctx.places[idx],
             "name": DriverComponent.first_name(car.user_name),
             "irating": car.irating,
             "irating_delta": ctx.irating_deltas.get(idx),
@@ -221,9 +221,9 @@ class LeaderboardService(BaseService):
 
         Examples:
             ```
-            NeighborContext(idx=4, gap_pct=-0.12345, gap_sec=-12.3456)
+            NeighborContext(idx=4, gap_pct=-0.12345, gap_seconds=-12.3456)
 
-            >>> {**car data of car 4, "lap_relation": None, "gap_sec": 12.3456}
+            >>> {**car data of car 4, "lap_relation": None, "gap_seconds": 12.3456}
             ```
         Args:
             neighbor: A car ahead of or behind the player
@@ -242,7 +242,7 @@ class LeaderboardService(BaseService):
             "lap_relation": LapRelationComponent.relation(
                 ctx.lap_deltas.get(idx)
             ),
-            "gap_sec": abs(neighbor.gap_sec),
+            "gap_seconds": abs(neighbor.gap_seconds),
         }
 
     @staticmethod
@@ -353,7 +353,7 @@ class LeaderboardService(BaseService):
         for car in cars.values():
             if car.class_id != player.class_id:
                 continue
-            if car.is_in_pitroad:
+            if car.is_on_pit_road:
                 continue
 
             self.track_time_line.record(car)

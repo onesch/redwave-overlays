@@ -164,15 +164,15 @@ test('LeaderboardRenderer shows the pit label of the car as sent by the backend'
   };
 
   assert.deepEqual(
-    pitFlagOf({ pit_label: 'IN PIT', is_in_pitroad: true }),
+    pitFlagOf({ pit_label: 'IN PIT', is_on_pit_road: true }),
     { text: 'IN PIT', display: 'inline-flex', inPit: true },
   );
   assert.deepEqual(
-    pitFlagOf({ pit_label: 'L6', is_in_pitroad: false }),
+    pitFlagOf({ pit_label: 'L6', is_on_pit_road: false }),
     { text: 'L6', display: 'inline-flex', inPit: false },
   );
   // No pit stop: the flag is hidden.
-  assert.equal(pitFlagOf({ pit_label: null, is_in_pitroad: false }).display, 'none');
+  assert.equal(pitFlagOf({ pit_label: null, is_on_pit_road: false }).display, 'none');
 });
 
 test('LeaderboardRenderer draws the class color gradient only when the backend sends a color', async () => {
@@ -186,11 +186,11 @@ test('LeaderboardRenderer draws the class color gradient only when the backend s
   const num = document.createElement('div');
   const row = { querySelector: (selector) => ({ '.pos': pos, '.num': num })[selector] ?? null };
 
-  renderer.renderPositionAndCar(row, { pos: 1, car_number: '12', class_color: '#ff0000' });
+  renderer.renderPositionAndCar(row, { place: 1, car_number: '12', class_color: '#ff0000' });
   assert.match(num.style.backgroundImage, /rgba\(255,0,0,1\)/);
 
   // Single-class session or a class without a color: no gradient.
-  renderer.renderPositionAndCar(row, { pos: 1, car_number: '12', class_color: null });
+  renderer.renderPositionAndCar(row, { place: 1, car_number: '12', class_color: null });
   assert.equal(num.style.backgroundImage, '');
 });
 
@@ -272,7 +272,7 @@ test('LeaderboardRenderer colors the gap by the lap relation of the car', async 
   assert.deepEqual(gapClasses({ lap_relation: null }), ['gap']);
   // A car in the pits keeps its lap color.
   assert.deepEqual(
-    gapClasses({ lap_relation: 'ahead', is_in_pitroad: true }),
+    gapClasses({ lap_relation: 'ahead', is_on_pit_road: true }),
     ['ahead_lap', 'gap', 'in-pit'],
   );
 });

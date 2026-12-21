@@ -82,7 +82,7 @@ class IRSDKState:
             Throttle: throttle pedal from 0 to 1.
         brake (float):
             Brake: brake pedal from 0 to 1.
-        brake_abs_active (bool):
+        is_brake_abs_active (bool):
             BrakeABSactive: whether the ABS is working now.
         gear (int):
             Gear: -1 reverse, 0 neutral, 1 and up the gears.
@@ -125,6 +125,6 @@ class IRSDKState:
     # Player's car
     throttle: float
     brake: float
-    brake_abs_active: bool
+    is_brake_abs_active: bool
     gear: int
     speed: float

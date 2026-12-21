@@ -47,7 +47,7 @@ def make_car(idx: int = 0, **overrides) -> CarContext:
         "est_lap_time": 100.0,
         "lap_dist_pct": 0.5,
         "est_time": 50.0,
-        "is_in_pitroad": False,
+        "is_on_pit_road": False,
         **overrides,
     }
     return CarContext(idx=idx, **values)

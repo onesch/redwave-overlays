@@ -199,7 +199,7 @@ class ProximityComponent:
             car.lap_dist_pct
             for car in cars.values()
             if car.idx != player.idx
-            and car.is_in_pitroad == player.is_in_pitroad
+            and car.is_on_pit_road == player.is_on_pit_road
         ]
 
         delta_pct = LapDistanceComponent.closest_gap(

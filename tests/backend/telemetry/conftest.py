@@ -25,7 +25,7 @@ def mock_state() -> Callable[..., IRSDKState]:
             "brake": 0.11,
             "gear": 4,
             "speed": 246.8,
-            "brake_abs_active": True,
+            "is_brake_abs_active": True,
             **overrides,
         }
         return make_state(**values)
@@ -51,7 +51,7 @@ def mock_ctx() -> Callable[..., TelemetryContext]:
         "brake": 0.11,
         "gear": 4,
         "speed_ms": 246.8,
-        "is_brake_abs": True,
+        "is_brake_abs_active": True,
     }
 
     def _make_ctx(**overrides):

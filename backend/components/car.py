@@ -29,7 +29,7 @@ class CarContext:
             est_lap_time=230.72,       # DriverInfo.Drivers[i].CarClassEstLapTime
             lap_dist_pct=0.5,          # CarIdxLapDistPct
             est_time=115.36,           # CarIdxEstTime
-            is_in_pitroad=False,       # CarIdxOnPitRoad
+            is_on_pit_road=False,      # CarIdxOnPitRoad
         )
         ```
     Attributes:
@@ -60,7 +60,7 @@ class CarContext:
             Time the car's model needs from the S/F line to this point at its
             reference pace (CarIdxEstTime). It depends only on the car model
             and the point.
-        is_in_pitroad (bool):
+        is_on_pit_road (bool):
             Whether the car is on the pit road (CarIdxOnPitRoad).
     """
 
@@ -74,7 +74,7 @@ class CarContext:
     est_lap_time: float
     lap_dist_pct: float
     est_time: float
-    is_in_pitroad: bool
+    is_on_pit_road: bool
 
 
 class CarComponent:
@@ -136,7 +136,7 @@ class CarComponent:
                 est_lap_time=driver["CarClassEstLapTime"],
                 lap_dist_pct=lap_dist_pcts[idx],
                 est_time=est_times[idx],
-                is_in_pitroad=on_pit_road[idx],
+                is_on_pit_road=on_pit_road[idx],
             )
 
         return cars

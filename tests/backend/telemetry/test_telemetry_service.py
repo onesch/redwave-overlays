@@ -15,7 +15,7 @@ def test_get_snapshot_builds_the_telemetry_from_the_state(mock_service):
         "speed_ms",
         "top_speed_ms",
         "exit_speed_ms",
-        "is_brake_abs",
+        "is_brake_abs_active",
         "location",
     }
 
@@ -39,7 +39,7 @@ def test_snapshot_expected_structure(mock_service, mock_ctx):
     assert snapshot["brake"] == pytest.approx(0.11)
     assert snapshot["gear"] == 4
     assert snapshot["speed_ms"] == pytest.approx(246.8)
-    assert snapshot["is_brake_abs"] is True
+    assert snapshot["is_brake_abs_active"] is True
 
 
 # --- Top Speed and Exit Speed ---

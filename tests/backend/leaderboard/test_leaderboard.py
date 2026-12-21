@@ -273,17 +273,17 @@ def test_build_neighbors_builds_the_rows_of_each_side(
 
 
 @pytest.mark.parametrize(
-    "gap_sec,expected",
+    "gap_seconds,expected",
     [(12.3456, 12.3456), (-98.765, 98.765)],
 )
 def test_build_neighbor_row_adds_absolute_time_gap(
-    mock_service, mock_ctx, gap_sec, expected
+    mock_service, mock_ctx, gap_seconds, expected
 ):
-    neighbor = NeighborContext(idx=1, gap_pct=0.1, gap_sec=gap_sec)
+    neighbor = NeighborContext(idx=1, gap_pct=0.1, gap_seconds=gap_seconds)
 
     row = mock_service._build_neighbor_row(neighbor, mock_ctx())
 
-    assert row["gap_sec"] == expected
+    assert row["gap_seconds"] == expected
 
 
 @pytest.mark.parametrize(
@@ -293,7 +293,7 @@ def test_build_neighbor_row_adds_absolute_time_gap(
 def test_build_neighbor_row_takes_lap_relation_from_context(
     mock_service, mock_ctx, lap_deltas, expected
 ):
-    neighbor = NeighborContext(idx=1, gap_pct=0.1, gap_sec=8.0)
+    neighbor = NeighborContext(idx=1, gap_pct=0.1, gap_seconds=8.0)
 
     row = mock_service._build_neighbor_row(neighbor, mock_ctx(lap_deltas=lap_deltas))
 
@@ -434,8 +434,8 @@ def test_build_car_data_returns_the_leaderboard_row(mock_service, mock_ctx):
     # A single-class session: no class color is shown.
     assert mock_service._build_car_data(0, mock_ctx()) == {
         "car_number": "12",
-        "is_in_pitroad": False,
-        "pos": 1,
+        "is_on_pit_road": False,
+        "place": 1,
         "name": "Driver1",
         "irating": 2000,
         "irating_delta": None,
@@ -456,7 +456,7 @@ def test_build_car_data_takes_the_place_from_context(
 ):
     ctx = mock_ctx(places=[7, None, 1])
 
-    assert mock_service._build_car_data(idx, ctx)["pos"] == expected
+    assert mock_service._build_car_data(idx, ctx)["place"] == expected
 
 
 @pytest.mark.parametrize("idx,expected", [(0, 60), (2, None)])
@@ -535,7 +535,7 @@ def test_track_time_line_records_player_class_cars_off_pit_road(mock_service):
         make_car(1, lap_dist_pct=0.2, est_time=20.0, class_id=2),
         # Another car model of the player's class.
         make_car(2, lap_dist_pct=0.3, est_time=30.0, est_lap_time=102.0),
-        make_car(3, lap_dist_pct=0.4, est_time=40.0, is_in_pitroad=True),
+        make_car(3, lap_dist_pct=0.4, est_time=40.0, is_on_pit_road=True),
     )
 
     mock_service._record_track_time_line(cars, player_car_idx=0, track_id=123)

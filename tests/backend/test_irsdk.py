@@ -55,7 +55,7 @@ def test_is_connected_true(mock_irsdk_service):
         ("car_left_right", "CarLeftRight"),
         ("throttle", "Throttle"),
         ("brake", "Brake"),
-        ("brake_abs_active", "BrakeABSactive"),
+        ("is_brake_abs_active", "BrakeABSactive"),
         ("gear", "Gear"),
         ("speed", "Speed"),
     ],

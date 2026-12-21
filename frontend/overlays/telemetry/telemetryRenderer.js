@@ -70,7 +70,7 @@ export class TelemetryRenderer extends BaseRenderer {
 
     const thr = Number.isFinite(thrRaw) ? thrRaw : 0;
     const brk = Number.isFinite(brkRaw) ? brkRaw : 0;
-    const absActive = Boolean(data.is_brake_abs);
+    const absActive = Boolean(data.is_brake_abs_active);
 
     // update sliding history (push new, drop oldest)
     this.thrHistory.push(thr);

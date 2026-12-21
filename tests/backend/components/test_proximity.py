@@ -106,7 +106,7 @@ def test_side_offsets_without_a_car_on_the_players_side_of_the_pit_wall():
     # CarLeftRight sees car 1, but it is on the pit road.
     cars = make_cars(
         make_car(0, lap_dist_pct=0.50),
-        make_car(1, lap_dist_pct=0.501, is_in_pitroad=True),
+        make_car(1, lap_dist_pct=0.501, is_on_pit_road=True),
     )
 
     offsets = ProximityComponent.side_offsets(
@@ -178,9 +178,9 @@ def test_side_offset_skips_cars_behind_the_pit_wall(on_pit_road):
     # Car 1 at 0.5005 is closer, but on the other side of the pit wall.
     # Car 2 at 0.501: 0.001 * 4000 = 4 m -> 4 / 8 = 0.5
     cars = make_cars(
-        make_car(0, lap_dist_pct=0.50, is_in_pitroad=on_pit_road[0]),
-        make_car(1, lap_dist_pct=0.5005, is_in_pitroad=on_pit_road[1]),
-        make_car(2, lap_dist_pct=0.501, is_in_pitroad=on_pit_road[2]),
+        make_car(0, lap_dist_pct=0.50, is_on_pit_road=on_pit_road[0]),
+        make_car(1, lap_dist_pct=0.5005, is_on_pit_road=on_pit_road[1]),
+        make_car(2, lap_dist_pct=0.501, is_on_pit_road=on_pit_road[2]),
     )
 
     offset_ratio = ProximityComponent._side_offset(cars[0], cars, 4000.0)

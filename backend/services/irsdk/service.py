@@ -69,7 +69,7 @@ class IRSDKService():
             car_left_right=self.ir["CarLeftRight"],
             throttle=self.ir["Throttle"],
             brake=self.ir["Brake"],
-            brake_abs_active=self.ir["BrakeABSactive"],
+            is_brake_abs_active=self.ir["BrakeABSactive"],
             gear=self.ir["Gear"],
             speed=self.ir["Speed"],
         )

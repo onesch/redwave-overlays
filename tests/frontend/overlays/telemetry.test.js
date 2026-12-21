@@ -52,7 +52,7 @@ function createTelemetryDocument() {
 const telemetryDto = (speeds = {}) => ({
   throttle: 0.75,
   brake: 0.25,
-  is_brake_abs: true,
+  is_brake_abs_active: true,
   gear: 3,
   speed_ms: 34.4,
   top_speed_ms: null,
