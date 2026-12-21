@@ -20,7 +20,7 @@ class TrackTimeLineComponent:
 
     The time line answers "how long does this car need to get from point A
     to point B of the track", which is the time gap to a car at point B as
-    the in-game timing shows it. It is learned, not calculated:
+    the in-game timing shows it. How it is learned:
 
     1. CarIdxEstTime is the time a car model needs from the S/F line to its
        current point at the model's reference pace. It depends only on the
@@ -36,8 +36,7 @@ class TrackTimeLineComponent:
 
     3. Samples are averaged per lap segment (SEGMENTS_PER_LAP). Cars of
        another class are not recorded: their speed profile over the lap is
-       different and would distort the time line. They are not needed
-       either: the cars of the time line's class cover the whole track.
+       different and would distort the time line.
 
     4. A point between segment centers is interpolated from the nearest
        filled segments on both sides (MAX_INTERPOLATION_SPAN). The lap is

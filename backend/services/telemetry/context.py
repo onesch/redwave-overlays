@@ -20,9 +20,6 @@ class TelemetryContext:
         is_brake_abs (bool):
             Whether the ABS is currently reducing the brake pressure
             (BrakeABSactive).
-
-    Used by TelemetryService to pass pre-fetched, consistent telemetry data
-    into the snapshot.
     """
 
     throttle: float

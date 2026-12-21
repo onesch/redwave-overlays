@@ -8,10 +8,8 @@ class CarContext:
     Data of one race car as iRacing sends it: the car, its driver, its class
     and where it is on the lap.
 
-    Built once per snapshot by CarComponent.race_cars from the driver info
-    and the telemetry arrays (one entry per car index), and passed to the
-    components instead of loose numbers, so a calculation always gets the
-    data of one car together and can not mix up two cars.
+    Built by CarComponent.race_cars from the driver info and the telemetry
+    arrays (one entry per car index).
 
     Only the values of iRacing are stored here. The values calculated by an
     overlay (the place, the gaps, the pit label) stay in its own context.
@@ -61,7 +59,7 @@ class CarContext:
         est_time (float):
             Time the car's model needs from the S/F line to this point at its
             reference pace (CarIdxEstTime). It depends only on the car model
-            and the point, not on how the car is actually driven.
+            and the point.
         is_in_pitroad (bool):
             Whether the car is on the pit road (CarIdxOnPitRoad).
     """
@@ -95,11 +93,9 @@ class CarComponent:
         """
         Return the race cars of the session keyed by their car index.
 
-        The telemetry (CarIdx* arrays) is indexed by CarIdx, not by the place
-        of a driver in DriverInfo.Drivers: the list can skip car indexes, so
-        every car takes its telemetry by its CarIdx. The pace car is left
-        out, it does not race; to show it on the leaderboard or the track
-        map, take it from DriverInfo.Drivers on its own.
+        The telemetry (CarIdx* arrays) is indexed by CarIdx.
+        DriverInfo.Drivers can skip car indexes, so every car takes its
+        telemetry by its CarIdx. The pace car is left out.
 
         Examples:
             ```
@@ -150,9 +146,8 @@ class CarComponent:
         """
         Return True when a DriverInfo.Drivers entry is the pace car.
 
-        iRacing flags the pace car with CarIsPaceCar, for the other cars it
-        sends 0. The pace car is not a racing car, so it is left out of the
-        race cars (see race_cars).
+        iRacing sends CarIsPaceCar 1 for the pace car and 0 for the other
+        cars.
 
         Examples:
             ```

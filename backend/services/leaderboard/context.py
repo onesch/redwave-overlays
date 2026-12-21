@@ -19,7 +19,7 @@ class LeaderboardContext:
         multiclass (bool):
             Whether the session has more than one car class.
         player_idx (int):
-            Car index of the player, read once per snapshot.
+            Car index of the player.
         last_lap_times (list[float]):
             Last lap of every car by car index (CarIdxLastLapTime), -1 when
             unknown (see LapTimeComponent).

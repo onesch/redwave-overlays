@@ -24,8 +24,7 @@ class LeaderboardService(BaseService):
 
     def __init__(self, irsdk_service):
         super().__init__(irsdk_service)
-        # Stateful components: they remember across snapshots, so they live in
-        # the service. Stateless components are called on the class.
+        # Stateful components: they remember across snapshots.
         self.track_time_line = TrackTimeLineComponent()
         self.pit_stops = PitStopComponent()
         self.session = SessionComponent()
@@ -217,9 +216,8 @@ class LeaderboardService(BaseService):
         """
         Build the leaderboard row of one car around the player.
 
-        The car data is extended with the lap relation and the time gap to
-        the player. The distance gap only chooses the neighbors, it is not sent.
-        The gap is sent as it is, the overlay chooses how many decimals to show.
+        The car data is extended with the lap relation and the absolute time
+        gap to the player in seconds.
 
         Examples:
             ```
@@ -437,7 +435,7 @@ class LeaderboardService(BaseService):
         """
         Collect the iRating data of the cars whose driver has an iRating.
 
-        Built once per snapshot for the iRating changes and the SOF.
+        Used for the iRating changes and the SOF.
 
         Examples:
             ```

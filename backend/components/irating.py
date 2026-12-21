@@ -15,8 +15,8 @@ class CarIRatingContext:
     """
     iRating data of one car: its driver's iRating, its class and its place.
 
-    Built once per snapshot by a feature service for the cars whose driver
-    has an iRating (not the pace car, an AI driver or a spectator).
+    Built for the cars whose driver has an iRating (not the pace car, an AI
+    driver or a spectator).
 
     Examples:
         ```

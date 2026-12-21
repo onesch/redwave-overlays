@@ -26,9 +26,6 @@ class TrackMapContext:
         track (dict[str, Any] | None):
             Geometry of the track: its id, points and start/finish line
             (see TrackGeometryLoader.get), None while it is unavailable.
-
-    Used by TrackMapService to pass pre-fetched, consistent telemetry data
-    into the snapshot.
     """
 
     cars: dict[int, CarContext]

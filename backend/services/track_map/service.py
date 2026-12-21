@@ -20,8 +20,7 @@ class TrackMapService(BaseService):
 
     def __init__(self, irsdk_service):
         super().__init__(irsdk_service)
-        # Stateful components: they remember across snapshots, so they live in
-        # the service. Stateless components are called on the class.
+        # Remembers the last session across snapshots.
         self.session = SessionComponent()
 
         # Persistent geometry cache: survives app restarts.

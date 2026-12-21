@@ -166,8 +166,8 @@ def test_time_gap_other_class_uses_distance_at_reference_pace(
 
 
 def test_time_gap_other_class_ignores_estimated_time():
-    # Formation lap snapshot: a car of another class level with the player
-    # had a rescaled CarIdxEstTime gap of 0.32 s.
+    # A car of another class level with the player: their CarIdxEstTime
+    # differ, the distance gap is 0.
     reference, target = make_pair(
         reference_dist=0.06,
         target_dist=0.06,

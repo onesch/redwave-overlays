@@ -103,7 +103,7 @@ class TrackGeometryCache:
             logger.warning("Track cache %s is not an object", self.path)
             return {}
 
-        # A cache of another epoch (or of the older layout) is outdated.
+        # A cache of another epoch is outdated.
         if raw.get("epoch") != self.epoch:
             logger.info("Track cache %s is outdated, ignoring it", self.path)
             return {}

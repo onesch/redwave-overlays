@@ -105,7 +105,7 @@ def test_cache_of_another_epoch_is_ignored(tmp_path):
 
 
 def test_cache_without_epoch_is_ignored(tmp_path):
-    # The first layout stored the tracks at the top level.
+    # The tracks are at the top level, without an epoch.
     path = tmp_path / "cache.json.gz"
     with gzip.open(path, "wt", encoding="utf-8") as f:
         json.dump({"145": GEOMETRY}, f)

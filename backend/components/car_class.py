@@ -66,9 +66,7 @@ class CarClassComponent:
 
         Class colors tell the classes apart, so they are only shown in
         multiclass sessions. iRacing sends white (NO_CLASS_COLOR) for a class
-        without its own color, so white means "no color", not a white class.
-        The overlays draw the color when they get one and the default color
-        otherwise, without checking the session themselves.
+        without its own color.
 
         Examples:
             ```

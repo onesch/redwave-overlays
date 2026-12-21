@@ -43,8 +43,7 @@ class TrackGeometry(BaseModel):
     """
     Track geometry as returned by the Track Map API.
 
-    The points form the track's closed loop. The API also sends a viewBox,
-    which is ignored: the overlay fits the view box to the points itself.
+    The points form the track's closed loop.
     """
 
     model_config = ConfigDict(allow_inf_nan=False)

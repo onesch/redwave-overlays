@@ -34,8 +34,7 @@ const CIRCLE_SEGMENTS = 128;
 // Smaller than half of the view box to leave room for the outline.
 const CIRCLE_RADIUS = 35;
 
-// Tight view box around the track points, so the map fills the window
-// without the empty margins of a fixed canvas.
+// Tight view box around the track points, so the map fills the window.
 // Returns null when the points have no area.
 function getPointsViewBox(points) {
     let minX = Infinity;

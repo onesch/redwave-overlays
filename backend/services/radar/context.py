@@ -20,9 +20,7 @@ class RadarContext:
     Attributes:
         ahead_severity (str | None):
             "danger", "warning" or "clear" for the car ahead (CarDistAhead),
-            None when it is not nearby (see ProximityComponent.severity). The
-            overlay hides the indicator without it and dims or hides the
-            radar while both severities are None.
+            None when it is not nearby (see ProximityComponent.severity).
         behind_severity (str | None):
             The same for the car behind (CarDistBehind).
         left_offset_ratio (float | None):

@@ -40,8 +40,7 @@ class LapTimeComponent:
         """
         Forget the best laps of all cars.
 
-        Called when the session changes or restarts, the best laps of the
-        old session are not shown in the new one.
+        Called when a new session starts or the session restarts.
 
         Returns:
             None.
@@ -52,10 +51,8 @@ class LapTimeComponent:
         """
         Remember the known best laps and return the best lap of every car.
 
-        iRacing sends -1 for a car that is not in the session world (see the
-        class docstring), so the fastest lap would pass to another car until
-        it comes back. Its last known best lap is returned instead, the same
-        time iRacing sends again once the car is back.
+        A car that is not in the session world (iRacing sends -1, see the
+        class docstring) keeps its last known best lap.
 
         Examples:
             ```
