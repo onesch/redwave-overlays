@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from irsdk import SessionState
+
 
 @dataclass(frozen=True)
 class SessionContext:
@@ -40,17 +42,22 @@ class SessionContext:
 class SessionComponent:
     """
     The current session of SessionInfo: which session runs now, whether it
-    has changed, how long it lasts in time and laps and how they are shown.
+    has changed, how long it runs, how long it lasts in time and laps and how
+    they are shown.
 
-    Only is_changed() keeps state (the last session seen), so every service
-    that follows session changes has its own instance; the other methods are
-    static.
+    is_changed() keeps the last session seen and elapsed_time() the start of
+    the race, so every service that uses them has its own instance; the other
+    methods are static.
     """
 
     def __init__(self) -> None:
         # The last (SessionID, SessionNum) and SessionTime seen by is_changed().
         self._last_key: tuple[int, int] | None = None
         self._last_session_time: float | None = None
+        # SessionTime of the green flag and the last time of the race, None
+        # while unknown.
+        self._green_time: float | None = None
+        self._race_time: float | None = None
 
     def is_changed(self, session: SessionContext) -> bool:
         """
@@ -88,6 +95,82 @@ class SessionComponent:
         self._last_key = key
         self._last_session_time = session.session_time
         return changed or restarted
+
+    def elapsed_time(
+        self,
+        is_session_changed: bool,
+        current_session: dict[str, Any],
+        session_state: int,
+        session_time: float,
+        session_time_total: float,
+        session_time_remain: float,
+    ) -> float | None:
+        """
+        Return how long the session runs, a race from its green flag.
+
+        Until the green flag it is the time of the gridding and the parade
+        laps (SessionTime), at the green flag it starts again from 0.
+        SessionTimeRemain counts from the green flag, so the SessionTime of
+        the green flag is found from it:
+
+            green = SessionTime - (SessionTimeTotal - SessionTimeRemain)
+
+        SessionTimeRemain stays 0 when the race goes on after its time is
+        over, so the time is counted from the green flag remembered before.
+        After the finish the last time of the race is kept. A new session
+        forgets the green flag.
+
+        Examples:
+            ```
+            Race of 300 s, the green flag at SessionTime 100.0:
+
+            state        SessionTime  SessionTimeRemain
+            parade_laps   90.0         -1.0              >>> 90.0
+            racing       100.0         -1.0              >>> 0.0    # green flag
+            racing       210.0        190.0              >>> 110.0
+            racing       440.0          0.0              >>> 340.0  # after 300 s
+            cool_down    460.0        604794.0           >>> 340.0  # finished
+            ```
+        Args:
+            is_session_changed: Whether a new session started or the session
+                restarted (see is_changed).
+            current_session: Entry of SessionInfo.Sessions that runs now
+                (see current_session).
+            session_state: Stage of the session (SessionState).
+            session_time: Seconds since the session started (SessionTime).
+            session_time_total: SessionTimeTotal in seconds.
+            session_time_remain: SessionTimeRemain in seconds, -1 when
+                unknown.
+
+        Returns:
+            Seconds since the green flag in a race, since the session
+                started before the green flag and in another session. None
+                when the green flag was not seen and can not be found
+                anymore.
+        """
+        if is_session_changed:
+            self._green_time = None
+            self._race_time = None
+
+        if (
+            current_session["SessionType"] != "Race"
+            or session_state < SessionState.racing
+        ):
+            return session_time
+
+        if session_state == SessionState.racing:
+            if session_time_remain > 0:
+                self._green_time = session_time - (
+                    session_time_total - session_time_remain
+                )
+
+            if self._green_time is not None:
+                self._race_time = session_time - self._green_time
+            elif session_time_remain < 0:
+                # The first moment after the green flag.
+                return 0.0
+
+        return self._race_time
 
     @staticmethod
     def current_session(session_info: dict[str, Any]) -> dict[str, Any]:
@@ -254,16 +337,16 @@ class SessionComponent:
 
     @staticmethod
     def format_session_time(
-        seconds: float,
+        seconds: float | None,
         show_seconds: bool,
         approximate: bool = False,
-    ) -> str:
+    ) -> str | None:
         """
         Format a session time as hours and minutes, with or without seconds.
 
         The time ends with the largest unit it has: "h", "m" or "s". The total
         time without seconds is never shorter than a minute, so it ends with
-        "h" or "m". An estimate has "~" in front.
+        "h" or "m". An estimate has "~" in front. An unknown time stays None.
 
         Examples:
             ```
@@ -273,9 +356,10 @@ class SessionComponent:
             format_session_time(3665, show_seconds=False) >>> "01:01h"    # HH:MM
             format_session_time(3665, show_seconds=True)  >>> "01:01:05h" # HH:MM:SS
             format_session_time(800, show_seconds=False, approximate=True) >>> "~00:13m"
+            format_session_time(None, show_seconds=True) >>> None
             ```
         Args:
-            seconds: Time in seconds.
+            seconds: Time in seconds, None when unknown.
             show_seconds: Whether to show the seconds (the current time) or
                 only hours and minutes (the total time).
             approximate: Whether the time is an estimate (see total_time).
@@ -283,8 +367,11 @@ class SessionComponent:
         Returns:
             The formatted time
                 (`MM:SS`, `HH:MM:SS` or `HH:MM`, with "~" in front for an
-                estimate).
+                estimate), None for an unknown time.
         """
+        if seconds is None:
+            return None
+
         hours = int(seconds // 3600)
         minutes = int((seconds % 3600) // 60)
         secs = int(seconds % 60)

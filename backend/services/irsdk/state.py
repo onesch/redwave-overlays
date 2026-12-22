@@ -35,10 +35,20 @@ class IRSDKState:
             iRacing has no such section.
         session_num (int):
             SessionNum: index of the current session in SessionInfo.Sessions.
+        session_state (int):
+            SessionState: stage of the session, one of the irsdk.SessionState
+            values. A race goes through get_in_car, warmup, parade_laps,
+            racing (from the green flag), checkered and cool_down.
         session_time (float):
             SessionTime: seconds since the session started.
         session_time_total (float):
             SessionTimeTotal: length of the session in seconds.
+        session_time_remain (float):
+            SessionTimeRemain: seconds left in the session, -1 when unknown.
+            In a race it counts from the green flag, also under a caution,
+            and stays 0 when the race goes on after its time is over. Before
+            and after the racing state it is another countdown or -1
+            (see SessionComponent.elapsed_time).
         player_car_idx (int):
             PlayerCarIdx: car index of the player.
         is_on_track (bool):
@@ -98,8 +108,10 @@ class IRSDKState:
 
     # Session
     session_num: int
+    session_state: int
     session_time: float
     session_time_total: float
+    session_time_remain: float
 
     # Player
     player_car_idx: int

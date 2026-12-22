@@ -30,6 +30,8 @@ def test_get_snapshot_builds_the_leaderboard_from_the_state(mock_service):
     "field,expected",
     [
         ("player_car_idx", 0),
+        # SessionTime 100 s, the green flag at 40 s.
+        ("elapsed_time", 60.0),
         ("multiclass", False),
         ("last_lap_times", [80.0, 81.5, 82.2]),
         ("laps_started", [5, 5, 4]),
@@ -355,6 +357,12 @@ def test_build_session_progress_estimates_the_laps_of_a_time_limited_session(
         "time_current": "01:40m",
         "time_total": "00:01m",
     }
+
+
+def test_build_session_progress_without_a_known_time(mock_ctx):
+    data = LeaderboardService._build_session_progress(mock_ctx(elapsed_time=None))
+
+    assert data["time_current"] is None
 
 
 def test_build_session_progress_uses_the_reference_lap_without_a_best_lap(

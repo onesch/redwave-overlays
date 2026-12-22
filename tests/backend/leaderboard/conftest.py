@@ -48,8 +48,8 @@ def make_drivers(car_1_class_id: int = 1) -> list[dict]:
 def mock_state() -> Callable[..., IRSDKState]:
     """
     Returns a factory of the IRSDKState of the mocked session: the race of
-    10 laps, 100 s in, three cars; the player is car 0. The overrides are
-    named like the IRSDKState fields.
+    10 laps, 100 s in and 60 s after the green flag, three cars; the player
+    is car 0. The overrides are named like the IRSDKState fields.
     """
 
     def _make_state(**overrides) -> IRSDKState:
@@ -73,6 +73,7 @@ def mock_state() -> Callable[..., IRSDKState]:
             "session_num": 1,
             "session_time": 100.0,
             "session_time_total": 100.0,
+            "session_time_remain": 40.0,
             "player_car_idx": 0,
             "car_idx_lap_dist_pct": [0.6, 0.3, 0.9],
             "car_idx_est_time": [48.0, 24.0, 72.0],
@@ -150,7 +151,7 @@ def mock_ctx(mock_state) -> Callable[..., LeaderboardContext]:
             NeighborContext(idx=1, gap_pct=-0.3, gap_seconds=-24.0)
         ],
         "pit_labels": {},
-        "session_time": 100.0,
+        "elapsed_time": 100.0,
         "current_session": state.session_info["Sessions"][1],
         "session_time_total": state.session_time_total,
     }

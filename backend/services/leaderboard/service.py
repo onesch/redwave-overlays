@@ -56,6 +56,7 @@ class LeaderboardService(BaseService):
             session_time=state.session_time,
         )
         is_session_changed = self.session.is_changed(session)
+        current_session = SessionComponent.current_session(state.session_info)
 
         # Session data
         cars = CarComponent.race_cars(
@@ -117,8 +118,15 @@ class LeaderboardService(BaseService):
                 state.car_idx_on_pit_road,
                 state.session_time,
             ),
-            session_time=state.session_time,
-            current_session=SessionComponent.current_session(state.session_info),
+            elapsed_time=self.session.elapsed_time(
+                is_session_changed=is_session_changed,
+                current_session=current_session,
+                session_state=state.session_state,
+                session_time=state.session_time,
+                session_time_total=state.session_time_total,
+                session_time_remain=state.session_time_remain,
+            ),
+            current_session=current_session,
             session_time_total=state.session_time_total,
         )
 
@@ -528,7 +536,8 @@ class LeaderboardService(BaseService):
             ctx: Leaderboard context of the current snapshot.
 
         Returns:
-            The laps started and the formatted laps and times.
+            The laps started and the formatted laps and times. The current
+                time is None when it is unknown.
         """
         lap_time = LapTimeComponent.pace_lap_time(
             best_lap=ctx.best_lap_times[ctx.player_car_idx],
@@ -549,7 +558,7 @@ class LeaderboardService(BaseService):
                 laps_total, approximate=laps_is_estimate,
             ),
             "time_current": SessionComponent.format_session_time(
-                ctx.session_time, show_seconds=True,
+                ctx.elapsed_time, show_seconds=True,
             ),
             "time_total": SessionComponent.format_session_time(
                 time_total, show_seconds=False, approximate=time_is_estimate,

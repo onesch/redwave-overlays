@@ -58,8 +58,9 @@ class LeaderboardContext:
         pit_labels (dict[int, str]):
             Pit label of every car with a pit stop ("IN L5", "OUT L6", "L6"),
             keyed by car index (see PitStopComponent).
-        session_time (float):
-            Seconds since the session started (SessionTime).
+        elapsed_time (float | None):
+            Seconds the session runs, starts again from 0 at the green flag
+            of a race, None when unknown (see SessionComponent.elapsed_time).
         current_session (dict[str, Any]):
             Entry of SessionInfo.Sessions that runs now, for its type and
             laps (see SessionComponent.current_session).
@@ -83,6 +84,6 @@ class LeaderboardContext:
     neighbors_ahead: list[NeighborContext]
     neighbors_behind: list[NeighborContext]
     pit_labels: dict[int, str]
-    session_time: float
+    elapsed_time: float | None
     current_session: dict[str, Any]
     session_time_total: float

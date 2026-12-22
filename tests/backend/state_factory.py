@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock
 
-from irsdk import CarLeftRight
+from irsdk import CarLeftRight, SessionState
 
 from backend.services.irsdk.state import IRSDKState
 
@@ -21,8 +21,10 @@ def make_state(**overrides) -> IRSDKState:
         },
         "qualify_results_info": None,
         "session_num": 0,
+        "session_state": SessionState.racing,
         "session_time": 0.0,
         "session_time_total": 0.0,
+        "session_time_remain": 0.0,
         "player_car_idx": 0,
         "is_on_track": True,
         "car_idx_lap_dist_pct": [],
