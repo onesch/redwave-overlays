@@ -1,9 +1,13 @@
-"""States of iRacing for the tests, with every field IRSDKState has."""
+"""
+States of iRacing and sessions for the tests, with every field IRSDKState
+and SessionContext have.
+"""
 
 from unittest.mock import MagicMock
 
 from irsdk import CarLeftRight, SessionState
 
+from backend.components.session import SessionContext
 from backend.services.irsdk.state import IRSDKState
 
 
@@ -47,6 +51,24 @@ def make_state(**overrides) -> IRSDKState:
         **overrides,
     }
     return IRSDKState(**values)
+
+
+def make_session(**overrides) -> SessionContext:
+    """
+    A SessionContext of the race of make_state, without a lap limit; the
+    overrides are named like its fields.
+    """
+    values = {
+        "session_id": 1,
+        "session_num": 0,
+        "current_session": {"SessionType": "Race", "SessionLaps": "unlimited"},
+        "session_state": SessionState.racing,
+        "session_time": 0.0,
+        "session_time_total": 0.0,
+        "session_time_remain": 0.0,
+        **overrides,
+    }
+    return SessionContext(**values)
 
 
 def make_irsdk(state: IRSDKState) -> MagicMock:

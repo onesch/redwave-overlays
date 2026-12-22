@@ -1,8 +1,8 @@
 from dataclasses import dataclass
-from typing import Any
 
 from backend.components.car import CarContext
 from backend.components.neighbors import NeighborContext
+from backend.components.session import SessionContext
 
 
 @dataclass(frozen=True)
@@ -61,11 +61,9 @@ class LeaderboardContext:
         elapsed_time (float | None):
             Seconds the session runs, starts again from 0 at the green flag
             of a race, None when unknown (see SessionComponent.elapsed_time).
-        current_session (dict[str, Any]):
-            Entry of SessionInfo.Sessions that runs now, for its type and
-            laps (see SessionComponent.current_session).
-        session_time_total (float):
-            Length of the session in seconds (SessionTimeTotal).
+        session (SessionContext):
+            The session of the snapshot, for its type, laps and length
+            (see SessionComponent.session).
     """
 
     cars: dict[int, CarContext]
@@ -85,5 +83,4 @@ class LeaderboardContext:
     neighbors_behind: list[NeighborContext]
     pit_labels: dict[int, str]
     elapsed_time: float | None
-    current_session: dict[str, Any]
-    session_time_total: float
+    session: SessionContext

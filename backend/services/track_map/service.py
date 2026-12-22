@@ -3,7 +3,7 @@ from typing import Any
 from backend.components.car import CarComponent
 from backend.components.car_class import CarClassComponent
 from backend.components.lap_relation import LapRelationComponent
-from backend.components.session import SessionComponent, SessionContext
+from backend.components.session import SessionComponent
 from backend.services.base import BaseService
 from backend.services.irsdk.state import IRSDKState
 from backend.services.track_map.context import TrackMapContext
@@ -39,12 +39,9 @@ class TrackMapService(BaseService):
             est_times=state.car_idx_est_time,
             on_pit_road=state.car_idx_on_pit_road,
         )
-        session = SessionContext(
-            session_id=state.weekend_info["SessionID"],
-            session_num=state.session_num,
-            session_time=state.session_time,
+        is_session_changed = self.session.is_changed(
+            SessionComponent.session(state)
         )
-        is_session_changed = self.session.is_changed(session)
 
         return TrackMapContext(
             cars=cars,

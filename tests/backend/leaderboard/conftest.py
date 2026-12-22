@@ -3,6 +3,7 @@ from typing import Callable
 
 from backend.components.car import CarComponent
 from backend.components.neighbors import NeighborContext
+from backend.components.session import SessionComponent
 from backend.services.irsdk.state import IRSDKState
 from backend.services.leaderboard.context import LeaderboardContext
 from backend.services.leaderboard.service import LeaderboardService
@@ -152,8 +153,7 @@ def mock_ctx(mock_state) -> Callable[..., LeaderboardContext]:
         ],
         "pit_labels": {},
         "elapsed_time": 100.0,
-        "current_session": state.session_info["Sessions"][1],
-        "session_time_total": state.session_time_total,
+        "session": SessionComponent.session(state),
     }
 
     def _make_ctx(**overrides):

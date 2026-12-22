@@ -1,6 +1,6 @@
 from typing import Any
 
-from backend.components.session import SessionComponent, SessionContext
+from backend.components.session import SessionComponent
 from backend.services.base import BaseService
 from backend.services.irsdk.state import IRSDKState
 from backend.services.telemetry.context import TelemetryContext
@@ -33,13 +33,7 @@ class TelemetryService(BaseService):
         )
 
         # Top Speed and Exit Speed are kept for the session.
-        if self.session.is_changed(
-            SessionContext(
-                session_id=state.weekend_info["SessionID"],
-                session_num=state.session_num,
-                session_time=state.session_time,
-            )
-        ):
+        if self.session.is_changed(SessionComponent.session(state)):
             self._reset_speed_metrics()
 
         self._track_speed_metrics(ctx)

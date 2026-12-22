@@ -3,24 +3,32 @@ from typing import Any, Literal
 
 from irsdk import SessionState
 
+from backend.services.irsdk.state import IRSDKState
+
 
 @dataclass(frozen=True)
 class SessionContext:
     """
-    The session a snapshot belongs to: the event, the session of the event
-    and how long it runs.
+    The session a snapshot belongs to: the event, the session of the event,
+    its stage and its times.
 
-    Read once per snapshot by every service that follows the session
-    changes (see SessionComponent.is_changed).
+    Built once per snapshot from the state (see SessionComponent.session).
 
     Examples:
         ```
-        The race of an offline event, 70 minutes in:
+        The race of 5 minutes of an offline event, 110 s after the green
+        flag:
 
         SessionContext(
-            session_id=0,         # WeekendInfo.SessionID
-            session_num=2,        # SessionNum
-            session_time=4204.5,  # SessionTime
+            session_id=0,                 # WeekendInfo.SessionID
+            session_num=2,                # SessionNum
+            current_session={             # SessionInfo.Sessions[2]
+                "SessionType": "Race", "SessionLaps": "unlimited", ...
+            },
+            session_state=4,              # SessionState: racing
+            session_time=210.6,           # SessionTime
+            session_time_total=300.0,     # SessionTimeTotal
+            session_time_remain=190.0,    # SessionTimeRemain
         )
         ```
     Attributes:
@@ -30,13 +38,27 @@ class SessionContext:
         session_num (int):
             Session of the event (SessionNum): the index of the practice,
             the qualify or the race in SessionInfo.Sessions.
+        current_session (dict[str, Any]):
+            Entry of SessionInfo.Sessions that runs now, for its type and
+            laps (see SessionComponent.current_session).
+        session_state (int):
+            Stage of the session (SessionState), one of the
+            irsdk.SessionState values.
         session_time (float):
             Seconds since the session started (SessionTime).
+        session_time_total (float):
+            Length of the session in seconds (SessionTimeTotal).
+        session_time_remain (float):
+            Seconds left in the session (SessionTimeRemain), -1 when unknown.
     """
 
     session_id: int
     session_num: int
+    current_session: dict[str, Any]
+    session_state: int
     session_time: float
+    session_time_total: float
+    session_time_remain: float
 
 
 class SessionComponent:
@@ -59,6 +81,40 @@ class SessionComponent:
         self._green_time: float | None = None
         self._race_time: float | None = None
 
+    @classmethod
+    def session(cls, state: IRSDKState) -> SessionContext:
+        """
+        Return the session of the snapshot from the state of iRacing.
+
+        Examples:
+            ```
+            state.weekend_info["SessionID"] = 0
+            state.session_num                = 2
+            state.session_info               = {"CurrentSessionNum": 2, "Sessions": [..., race]}
+
+            session(state) >>> SessionContext(
+                session_id=0, session_num=2, current_session=race,
+                session_state=state.session_state, session_time=state.session_time,
+                session_time_total=state.session_time_total,
+                session_time_remain=state.session_time_remain,
+            )
+            ```
+        Args:
+            state: State of iRacing of the snapshot.
+
+        Returns:
+            The session of the snapshot.
+        """
+        return SessionContext(
+            session_id=state.weekend_info["SessionID"],
+            session_num=state.session_num,
+            current_session=cls.current_session(state.session_info),
+            session_state=state.session_state,
+            session_time=state.session_time,
+            session_time_total=state.session_time_total,
+            session_time_remain=state.session_time_remain,
+        )
+
     def is_changed(self, session: SessionContext) -> bool:
         """
         Return True when a new session starts, so its state can be reset.
@@ -71,13 +127,13 @@ class SessionComponent:
 
         Examples:
             ```
-            SessionContext(session_id, session_num, session_time):
+            SessionID, SessionNum, SessionTime of the sessions one by one:
 
-            is_changed(SessionContext(0, 2, 4204.5))  >>> True   # first session seen
-            is_changed(SessionContext(0, 2, 4205.5))  >>> False  # same session, time goes forward
-            is_changed(SessionContext(0, 2, 0.1))     >>> True   # race restarted
-            is_changed(SessionContext(0, 1, 0.2))     >>> True   # race -> qualify
-            is_changed(SessionContext(7, 1, 30.0))    >>> True   # another event
+            0, 2, 4204.5  >>> True   # first session seen
+            0, 2, 4205.5  >>> False  # same session, time goes forward
+            0, 2, 0.1     >>> True   # race restarted
+            0, 1, 0.2     >>> True   # race -> qualify
+            7, 1, 30.0    >>> True   # another event
             ```
         Args:
             session: The session of the snapshot.
@@ -99,11 +155,7 @@ class SessionComponent:
     def elapsed_time(
         self,
         is_session_changed: bool,
-        current_session: dict[str, Any],
-        session_state: int,
-        session_time: float,
-        session_time_total: float,
-        session_time_remain: float,
+        session: SessionContext,
     ) -> float | None:
         """
         Return how long the session runs, a race from its green flag.
@@ -134,13 +186,7 @@ class SessionComponent:
         Args:
             is_session_changed: Whether a new session started or the session
                 restarted (see is_changed).
-            current_session: Entry of SessionInfo.Sessions that runs now
-                (see current_session).
-            session_state: Stage of the session (SessionState).
-            session_time: Seconds since the session started (SessionTime).
-            session_time_total: SessionTimeTotal in seconds.
-            session_time_remain: SessionTimeRemain in seconds, -1 when
-                unknown.
+            session: The session of the snapshot.
 
         Returns:
             Seconds since the green flag in a race, since the session
@@ -153,20 +199,20 @@ class SessionComponent:
             self._race_time = None
 
         if (
-            current_session["SessionType"] != "Race"
-            or session_state < SessionState.racing
+            session.current_session["SessionType"] != "Race"
+            or session.session_state < SessionState.racing
         ):
-            return session_time
+            return session.session_time
 
-        if session_state == SessionState.racing:
-            if session_time_remain > 0:
-                self._green_time = session_time - (
-                    session_time_total - session_time_remain
+        if session.session_state == SessionState.racing:
+            if session.session_time_remain > 0:
+                self._green_time = session.session_time - (
+                    session.session_time_total - session.session_time_remain
                 )
 
             if self._green_time is not None:
-                self._race_time = session_time - self._green_time
-            elif session_time_remain < 0:
+                self._race_time = session.session_time - self._green_time
+            elif session.session_time_remain < 0:
                 # The first moment after the green flag.
                 return 0.0
 
@@ -204,7 +250,7 @@ class SessionComponent:
 
     @staticmethod
     def race_time_by_laps(
-        current_session: dict[str, Any],
+        session: SessionContext,
         lap_time: float,
     ) -> float | None:
         """
@@ -215,21 +261,20 @@ class SessionComponent:
 
         Examples:
             ```
-            current_session = {"SessionType": "Race", "SessionLaps": 10}
-            lap_time        = 80.0
+            Lap time 80.0, session.current_session:
 
-            race_time_by_laps(current_session, 80.0)                   >>> 800.0
-            race_time_by_laps({..., "SessionLaps": "unlimited"}, 80.0) >>> None
-            race_time_by_laps({"SessionType": "Practice", ...}, 80.0)  >>> None
+            {"SessionType": "Race", "SessionLaps": 10}               >>> 800.0
+            {"SessionType": "Race", "SessionLaps": "unlimited"}      >>> None
+            {"SessionType": "Practice", "SessionLaps": 10}           >>> None
             ```
         Args:
-            current_session: Entry of SessionInfo.Sessions that runs now
-                (see current_session).
+            session: The session of the snapshot.
             lap_time: Lap time of the player's car in seconds.
 
         Returns:
             The race time in seconds, or None when it is not estimated.
         """
+        current_session = session.current_session
         session_laps: int | Literal["unlimited"] = current_session["SessionLaps"]
 
         if session_laps != "unlimited" and current_session["SessionType"] == "Race":
@@ -239,9 +284,8 @@ class SessionComponent:
     @classmethod
     def total_time(
         cls,
-        current_session: dict[str, Any],
+        session: SessionContext,
         lap_time: float,
-        session_time_total: float,
     ) -> tuple[float, bool]:
         """
         Return the total time of the session and whether it is an estimate.
@@ -252,32 +296,29 @@ class SessionComponent:
 
         Examples:
             ```
-            session_time_total = 3600.0
+            SessionTimeTotal 3600.0, lap time 80.0:
 
-            Race of 10 laps, lap time 80.0  >>> (800.0, True)
+            Race of 10 laps                 >>> (800.0, True)
             Race of unlimited laps          >>> (3600.0, False)
             Practice                        >>> (3600.0, False)
             ```
         Args:
-            current_session: Entry of SessionInfo.Sessions that runs now
-                (see current_session).
+            session: The session of the snapshot.
             lap_time: Lap time of the player's car in seconds
                 (see LapTimeComponent.pace_lap_time).
-            session_time_total: SessionTimeTotal in seconds.
 
         Returns:
             (session time in seconds, True when estimated from the laps).
         """
-        race_time = cls.race_time_by_laps(current_session, lap_time)
+        race_time = cls.race_time_by_laps(session, lap_time)
         if race_time is not None:
             return race_time, True
-        return session_time_total, False
+        return session.session_time_total, False
 
     @staticmethod
     def total_laps(
-        current_session: dict[str, Any],
+        session: SessionContext,
         lap_time: float,
-        session_time_total: float,
     ) -> tuple[float, bool]:
         """
         Return the total laps of the session and whether it is an estimate.
@@ -289,27 +330,26 @@ class SessionComponent:
 
         Examples:
             ```
-            session_time_total = 1200.0    # 20 min
-            lap_time           = 80.0
+            SessionTimeTotal 1200.0 (20 min), lap time 80.0:
 
             Race of 10 laps                 >>> (10, False)
             Race of unlimited laps          >>> (15.0, True)
             ```
         Args:
-            current_session: Entry of SessionInfo.Sessions that runs now
-                (see current_session).
+            session: The session of the snapshot.
             lap_time: Lap time of the player's car in seconds
                 (see LapTimeComponent.pace_lap_time).
-            session_time_total: SessionTimeTotal in seconds.
 
         Returns:
             (laps, True when estimated from the time).
         """
-        session_laps: int | Literal["unlimited"] = current_session["SessionLaps"]
+        session_laps: int | Literal["unlimited"] = (
+            session.current_session["SessionLaps"]
+        )
         if session_laps != "unlimited":
             return session_laps, False
 
-        return session_time_total / lap_time, True
+        return session.session_time_total / lap_time, True
 
     @staticmethod
     def format_laps(laps: float, approximate: bool = False) -> str:

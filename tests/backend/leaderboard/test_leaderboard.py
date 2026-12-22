@@ -4,7 +4,7 @@ from backend.components.irating import CarIRatingContext
 from backend.components.neighbors import NeighborContext
 from backend.services.leaderboard.service import LeaderboardService
 from car_factory import make_car, make_cars, make_driver, make_pace_car
-from state_factory import make_state
+from state_factory import make_session, make_state
 
 
 # --- get_snapshot ---
@@ -345,7 +345,10 @@ def test_build_session_progress_estimates_the_laps_of_a_time_limited_session(
     mock_ctx,
 ):
     ctx = mock_ctx(
-        current_session={"SessionType": "Race", "SessionLaps": "unlimited"}
+        session=make_session(
+            current_session={"SessionType": "Race", "SessionLaps": "unlimited"},
+            session_time_total=100.0,
+        )
     )
 
     data = LeaderboardService._build_session_progress(ctx)

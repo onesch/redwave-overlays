@@ -9,7 +9,7 @@ from backend.components.lap_time import LapTimeComponent
 from backend.components.neighbors import NeighborContext, NeighborsComponent
 from backend.components.pit_stop import PitStopComponent
 from backend.components.position import PositionComponent
-from backend.components.session import SessionComponent, SessionContext
+from backend.components.session import SessionComponent
 from backend.components.track_time_line import TrackTimeLineComponent
 from backend.services.base import BaseService
 from backend.services.irsdk.state import IRSDKState
@@ -50,13 +50,8 @@ class LeaderboardService(BaseService):
         player_car_idx = state.player_car_idx
 
         # Detecting session changes once per snapshot.
-        session = SessionContext(
-            session_id=state.weekend_info["SessionID"],
-            session_num=state.session_num,
-            session_time=state.session_time,
-        )
+        session = SessionComponent.session(state)
         is_session_changed = self.session.is_changed(session)
-        current_session = SessionComponent.current_session(state.session_info)
 
         # Session data
         cars = CarComponent.race_cars(
@@ -118,16 +113,8 @@ class LeaderboardService(BaseService):
                 state.car_idx_on_pit_road,
                 state.session_time,
             ),
-            elapsed_time=self.session.elapsed_time(
-                is_session_changed=is_session_changed,
-                current_session=current_session,
-                session_state=state.session_state,
-                session_time=state.session_time,
-                session_time_total=state.session_time_total,
-                session_time_remain=state.session_time_remain,
-            ),
-            current_session=current_session,
-            session_time_total=state.session_time_total,
+            elapsed_time=self.session.elapsed_time(is_session_changed, session),
+            session=session,
         )
 
     @staticmethod
@@ -546,10 +533,10 @@ class LeaderboardService(BaseService):
 
         # One of the totals is the limit, the other one is estimated.
         time_total, time_is_estimate = SessionComponent.total_time(
-            ctx.current_session, lap_time, ctx.session_time_total,
+            ctx.session, lap_time
         )
         laps_total, laps_is_estimate = SessionComponent.total_laps(
-            ctx.current_session, lap_time, ctx.session_time_total,
+            ctx.session, lap_time
         )
 
         return {
