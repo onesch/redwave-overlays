@@ -21,7 +21,13 @@ def make_state(**overrides) -> IRSDKState:
         "weekend_info": {"SessionID": 1, "TrackID": 1, "TrackLength": "4.0 km"},
         "session_info": {
             "CurrentSessionNum": 0,
-            "Sessions": [{"SessionType": "Race", "SessionLaps": "unlimited"}],
+            "Sessions": [
+                {
+                    "SessionType": "Race",
+                    "SessionLaps": "unlimited",
+                    "SessionTime": "0.0000 sec",
+                },
+            ],
         },
         "qualify_results_info": None,
         "session_num": 0,
@@ -61,7 +67,11 @@ def make_session(**overrides) -> SessionContext:
     values = {
         "session_id": 1,
         "session_num": 0,
-        "current_session": {"SessionType": "Race", "SessionLaps": "unlimited"},
+        "current_session": {
+            "SessionType": "Race",
+            "SessionLaps": "unlimited",
+            "SessionTime": "0.0000 sec",
+        },
         "session_state": SessionState.racing,
         "session_time": 0.0,
         "session_time_total": 0.0,

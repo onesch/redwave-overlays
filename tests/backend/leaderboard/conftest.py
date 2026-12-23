@@ -61,7 +61,11 @@ def mock_state() -> Callable[..., IRSDKState]:
                 "CurrentSessionNum": 1,
                 "Sessions": [
                     {"SessionType": "Lone Qualify", "SessionLaps": 2},
-                    {"SessionType": "Race", "SessionLaps": 10},
+                    {
+                        "SessionType": "Race",
+                        "SessionLaps": 10,
+                        "SessionTime": "100.0000 sec",
+                    },
                 ],
             },
             "qualify_results_info": {

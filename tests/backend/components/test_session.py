@@ -5,8 +5,15 @@ from backend.components.session import SessionComponent
 from state_factory import make_session, make_state
 
 
-RACE = {"SessionType": "Race", "SessionLaps": "unlimited"}
-RACE_OF_LAPS = {"SessionType": "Race", "SessionLaps": 50}
+RACE = {
+    "SessionType": "Race", "SessionLaps": "unlimited", "SessionTime": "300.0000 sec"
+}
+RACE_OF_LAPS = {
+    "SessionType": "Race", "SessionLaps": 50, "SessionTime": "86400.0000 sec"
+}
+RACE_WITHOUT_TIME_LIMIT = {
+    "SessionType": "Race", "SessionLaps": 25, "SessionTime": "unlimited"
+}
 
 
 # --- session ---
@@ -305,27 +312,33 @@ def test_elapsed_time_is_the_session_time_until_the_green_flag(
     assert elapsed_time == session_time
 
 
-def test_elapsed_time_starts_from_zero_at_the_green_flag():
+@pytest.mark.parametrize(
+    "current_session,session_time_total,session_time_remain",
+    [(RACE, 300.0, -1.0), (RACE_WITHOUT_TIME_LIMIT, 604800.0, 604800.0)],
+)
+def test_elapsed_time_starts_from_zero_at_the_green_flag(
+    current_session, session_time_total, session_time_remain
+):
     component = SessionComponent()
     component.elapsed_time(
         False,
         make_session(
-            current_session=RACE,
+            current_session=current_session,
             session_state=SessionState.parade_laps,
             session_time=100.6,
-            session_time_total=300.0,
-            session_time_remain=-1.0,
+            session_time_total=session_time_total,
+            session_time_remain=session_time_remain,
         ),
     )
 
     elapsed_time = component.elapsed_time(
         False,
         make_session(
-            current_session=RACE,
+            current_session=current_session,
             session_state=SessionState.racing,
             session_time=100.7,
-            session_time_total=300.0,
-            session_time_remain=-1.0,
+            session_time_total=session_time_total,
+            session_time_remain=session_time_remain,
         ),
     )
 
@@ -439,7 +452,7 @@ def test_elapsed_time_is_unknown_when_the_app_starts_after_the_green_flag_is_los
 def test_elapsed_time_forgets_the_green_flag_of_a_restarted_race(green_flag_seen):
     session = make_session(
         current_session=RACE,
-        session_state=SessionState.racing,
+        session_state=SessionState.checkered,
         session_time=80.0,
         session_time_total=300.0,
         session_time_remain=-1.0,
@@ -447,4 +460,128 @@ def test_elapsed_time_forgets_the_green_flag_of_a_restarted_race(green_flag_seen
 
     elapsed_time = green_flag_seen.elapsed_time(True, session)
 
-    assert elapsed_time == 0.0
+    assert elapsed_time is None
+
+
+@pytest.fixture
+def green_flag_seen_without_time_limit() -> SessionComponent:
+    """
+    A component that has seen the race without a time limit end its parade
+    laps and get the green flag at SessionTime 205.0.
+    """
+    component = SessionComponent()
+    component.elapsed_time(
+        False,
+        make_session(
+            current_session=RACE_WITHOUT_TIME_LIMIT,
+            session_state=SessionState.parade_laps,
+            session_time=204.9,
+            session_time_total=604800.0,
+            session_time_remain=604800.0,
+        ),
+    )
+    component.elapsed_time(
+        False,
+        make_session(
+            current_session=RACE_WITHOUT_TIME_LIMIT,
+            session_state=SessionState.racing,
+            session_time=205.0,
+            session_time_total=604800.0,
+            session_time_remain=604800.0,
+        ),
+    )
+    return component
+
+
+def test_elapsed_time_of_a_race_without_a_time_limit_counts_from_the_green_flag(
+    green_flag_seen_without_time_limit,
+):
+    session = make_session(
+        current_session=RACE_WITHOUT_TIME_LIMIT,
+        session_state=SessionState.racing,
+        session_time=1183.0,
+        session_time_total=604800.0,
+        session_time_remain=604800.0,
+    )
+
+    elapsed_time = green_flag_seen_without_time_limit.elapsed_time(False, session)
+
+    assert elapsed_time == pytest.approx(978.0)
+
+
+@pytest.mark.parametrize(
+    "session_state", [SessionState.checkered, SessionState.cool_down]
+)
+def test_elapsed_time_of_a_race_without_a_time_limit_is_kept_after_the_finish(
+    green_flag_seen_without_time_limit, session_state
+):
+    green_flag_seen_without_time_limit.elapsed_time(
+        False,
+        make_session(
+            current_session=RACE_WITHOUT_TIME_LIMIT,
+            session_state=SessionState.racing,
+            session_time=1183.0,
+            session_time_total=604800.0,
+            session_time_remain=604800.0,
+        ),
+    )
+    session = make_session(
+        current_session=RACE_WITHOUT_TIME_LIMIT,
+        session_state=session_state,
+        session_time=1224.0,
+        session_time_total=604800.0,
+        session_time_remain=604800.0,
+    )
+
+    elapsed_time = green_flag_seen_without_time_limit.elapsed_time(False, session)
+
+    # The last time of the race: 1183.0 - 205.0.
+    assert elapsed_time == pytest.approx(978.0)
+
+
+@pytest.mark.parametrize(
+    "session_state",
+    [SessionState.racing, SessionState.checkered, SessionState.cool_down],
+)
+def test_elapsed_time_of_a_race_without_a_time_limit_is_the_session_time_when_the_green_flag_was_missed(
+    session_state,
+):
+    # A new component: the app was started during the race.
+    session = make_session(
+        current_session=RACE_WITHOUT_TIME_LIMIT,
+        session_state=session_state,
+        session_time=1183.0,
+        session_time_total=604800.0,
+        session_time_remain=604800.0,
+    )
+
+    elapsed_time = SessionComponent().elapsed_time(False, session)
+
+    assert elapsed_time == 1183.0
+
+
+def test_elapsed_time_forgets_the_parade_laps_of_another_session():
+    component = SessionComponent()
+    component.elapsed_time(
+        False,
+        make_session(
+            current_session=RACE_WITHOUT_TIME_LIMIT,
+            session_state=SessionState.parade_laps,
+            session_time=204.9,
+            session_time_total=604800.0,
+            session_time_remain=604800.0,
+        ),
+    )
+    # Another event, joined during its race.
+    session = make_session(
+        session_id=7,
+        current_session=RACE_WITHOUT_TIME_LIMIT,
+        session_state=SessionState.racing,
+        session_time=1183.0,
+        session_time_total=604800.0,
+        session_time_remain=604800.0,
+    )
+
+    elapsed_time = component.elapsed_time(True, session)
+
+    assert elapsed_time == 1183.0

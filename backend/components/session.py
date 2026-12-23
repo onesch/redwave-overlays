@@ -23,7 +23,8 @@ class SessionContext:
             session_id=0,                 # WeekendInfo.SessionID
             session_num=2,                # SessionNum
             current_session={             # SessionInfo.Sessions[2]
-                "SessionType": "Race", "SessionLaps": "unlimited", ...
+                "SessionType": "Race", "SessionLaps": "unlimited",
+                "SessionTime": "300.0000 sec", ...
             },
             session_state=4,              # SessionState: racing
             session_time=210.6,           # SessionTime
@@ -39,8 +40,8 @@ class SessionContext:
             Session of the event (SessionNum): the index of the practice,
             the qualify or the race in SessionInfo.Sessions.
         current_session (dict[str, Any]):
-            Entry of SessionInfo.Sessions that runs now, for its type and
-            laps (see SessionComponent.current_session).
+            Entry of SessionInfo.Sessions that runs now, for its type, laps
+            and time limit (see SessionComponent.current_session).
         session_state (int):
             Stage of the session (SessionState), one of the
             irsdk.SessionState values.
@@ -80,6 +81,9 @@ class SessionComponent:
         # while unknown.
         self._green_time: float | None = None
         self._race_time: float | None = None
+        # Whether the race was seen before its green flag, so its first moment
+        # of racing is the green flag.
+        self._is_green_awaited = False
 
     @classmethod
     def session(cls, state: IRSDKState) -> SessionContext:
@@ -160,28 +164,19 @@ class SessionComponent:
         """
         Return how long the session runs, a race from its green flag.
 
-        Until the green flag it is the time of the gridding and the parade
-        laps (SessionTime), at the green flag it starts again from 0.
-        SessionTimeRemain counts from the green flag, so the SessionTime of
-        the green flag is found from it:
-
-            green = SessionTime - (SessionTimeTotal - SessionTimeRemain)
-
-        SessionTimeRemain stays 0 when the race goes on after its time is
-        over, so the time is counted from the green flag remembered before.
-        After the finish the last time of the race is kept. A new session
-        forgets the green flag.
+        Before the green flag it is SessionTime, at the green flag it starts
+        again from 0, after the finish it is kept.
 
         Examples:
             ```
             Race of 300 s, the green flag at SessionTime 100.0:
 
             state        SessionTime  SessionTimeRemain
-            parade_laps   90.0         -1.0              >>> 90.0
-            racing       100.0         -1.0              >>> 0.0    # green flag
-            racing       210.0        190.0              >>> 110.0
-            racing       440.0          0.0              >>> 340.0  # after 300 s
-            cool_down    460.0        604794.0           >>> 340.0  # finished
+            parade_laps   90.0         -1.0     >>> 90.0
+            racing       100.0         -1.0     >>> 0.0    # green flag
+            racing       210.0        190.0     >>> 110.0
+            racing       440.0          0.0     >>> 340.0  # after 300 s
+            cool_down    460.0     604794.0     >>> 340.0  # finished
             ```
         Args:
             is_session_changed: Whether a new session started or the session
@@ -189,33 +184,50 @@ class SessionComponent:
             session: The session of the snapshot.
 
         Returns:
-            Seconds since the green flag in a race, since the session
-                started before the green flag and in another session. None
-                when the green flag was not seen and can not be found
-                anymore.
+            Seconds since the green flag in a race, SessionTime otherwise and
+                when the green flag of a race without a time limit was missed.
+                None when the green flag of a race with a time limit is lost.
         """
+        # a new session forgets the green flag.
         if is_session_changed:
             self._green_time = None
             self._race_time = None
+            self._is_green_awaited = False
 
-        if (
-            session.current_session["SessionType"] != "Race"
-            or session.session_state < SessionState.racing
-        ):
+        # practice and qualify return full session time.
+        if session.current_session["SessionType"] != "Race":
             return session.session_time
 
+        # the race before the green flag: gridding, warmup, parade laps,
+        # return full session time.
+        if session.session_state < SessionState.racing:
+            self._is_green_awaited = True
+            return session.session_time
+
+        # without a time limit SessionTimeRemain stays at SessionTimeTotal.
+        is_time_limited = session.current_session["SessionTime"] != "unlimited"
+
+        # the race runs: find its green flag and count from it.
         if session.session_state == SessionState.racing:
-            if session.session_time_remain > 0:
+            # SessionTimeRemain counts from the green flag:
+            # green = SessionTime - (SessionTimeTotal - SessionTimeRemain).
+            if is_time_limited and session.session_time_remain > 0:
                 self._green_time = session.session_time - (
                     session.session_time_total - session.session_time_remain
                 )
+            # without a time limit the first moment of racing after the
+            # parade laps is the green flag.
+            elif self._is_green_awaited:
+                self._green_time = session.session_time
+                self._is_green_awaited = False
 
             if self._green_time is not None:
                 self._race_time = session.session_time - self._green_time
-            elif session.session_time_remain < 0:
-                # The first moment after the green flag.
-                return 0.0
 
+        # the time of the race, kept after the finish; SessionTime when the
+        # green flag of a race without a time limit was missed.
+        if self._race_time is None and not is_time_limited:
+            return session.session_time
         return self._race_time
 
     @staticmethod
