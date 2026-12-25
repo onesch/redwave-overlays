@@ -10,9 +10,10 @@ class BaseService(ABC):
     Base service implementing the snapshot lifecycle.
 
     Template method pattern:
-        - return an empty snapshot while iRacing is not connected
         - read the state of iRacing once (IRSDKService.read_state)
-        - build context from the state
+        - return an empty snapshot while iRacing is not connected
+        - build context from the state, return an empty snapshot when there
+          is none
         - build snapshot from the context
         - add the parts every overlay has: the status and where the player
           is, the overlays are shown by it
@@ -27,11 +28,15 @@ class BaseService(ABC):
         """
         Public entry point for retrieving service data.
         """
-        if not self.irsdk.connect():
+        state = self.irsdk.read_state()
+        if state is None:
             return self._empty_snapshot()
 
-        state = self.irsdk.read_state()
-        snapshot = self._build_snapshot(self._build_context(state))
+        ctx = self._build_context(state)
+        if ctx is None:
+            return self._empty_snapshot()
+
+        snapshot = self._build_snapshot(ctx)
 
         return {
             "status": "ok",
@@ -40,9 +45,10 @@ class BaseService(ABC):
         }
 
     @abstractmethod
-    def _build_context(self, state: IRSDKState) -> Any:
+    def _build_context(self, state: IRSDKState) -> Any | None:
         """
-        Calculate the data of the overlay from the state of iRacing.
+        Calculate the data of the overlay from the state of iRacing, None
+        when the state does not have the data the overlay needs.
         """
 
     @abstractmethod
@@ -54,7 +60,7 @@ class BaseService(ABC):
 
     def _empty_snapshot(self) -> dict:
         """
-        Return a default snapshot while iRacing is not connected.
+        Return a default snapshot while there is no data for the overlay.
 
         The frontend hides the overlay on a waiting snapshot without a
         location (BaseUpdater), so no feature data is sent with it.

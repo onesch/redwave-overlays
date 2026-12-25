@@ -1,6 +1,7 @@
 import logging
 import time
 import httpx
+from threading import Thread
 from typing import TYPE_CHECKING, Any, Literal
 from pydantic import (
     BaseModel,
@@ -57,8 +58,9 @@ class TrackGeometryLoader:
     Loads the geometry of the current track: from the persistent cache first,
     then from the Track Map API, whose answer is saved to the cache.
 
-    A failed request is repeated once, `RETRY_DELAY_S` later. The result is then
-    kept until the track changes, even without a geometry.
+    The API is requested in the background, the geometry is None until it
+    answers. A failed request is repeated once, `RETRY_DELAY_S` later. The
+    result is then kept until the track changes, even without a geometry.
     """
 
     def __init__(self, cache: "TrackGeometryCache"):
@@ -75,24 +77,20 @@ class TrackGeometryLoader:
         Called for every snapshot; the cache and the API are used only for
         a new track and for the repeat of a failed request.
 
-        The snapshots are requested in parallel: the state is updated before
-        the API request, so the other snapshots get None instead of waiting
-        for it or sending their own.
-
         Examples:
             ```
             get(252)  >>> {"id": 252, "points": [...], "start_finish": {...}}
             get(252)  >>> the same geometry, without the cache and the API
-            get(341)  >>> None    # another track, but the API request failed
-            get(341)  >>> {"id": 341, ...}    # 30 s later, repeated
+            get(341)  >>> None    # not in the cache, the API is requested
+            get(341)  >>> {"id": 341, ...}    # the API has answered
             ```
         Args:
             track_id: Track of the session (WeekendInfo.TrackID).
 
         Returns:
             The track id with the points and the start/finish line of the
-                track (see TrackGeometry), None when the geometry is
-                unavailable.
+                track (see TrackGeometry), None while the geometry is
+                loading or when it is unavailable.
         """
         is_new_track = track_id != self._track_id
         is_retry_due = (
@@ -106,19 +104,49 @@ class TrackGeometryLoader:
         self._retry_at = None
 
         geometry = self._cache.get(track_id)
-        if geometry is None:
-            geometry = self._request(track_id)
+        if geometry is not None:
+            self._track = {"id": track_id, **geometry}
+        else:
+            Thread(
+                target=self._load_from_api,
+                args=(track_id, is_new_track),
+                daemon=True,
+            ).start()
 
-            if geometry is not None:
-                self._cache.put(track_id, geometry)
+        return self._track
+
+    def _load_from_api(self, track_id: int, is_new_track: bool) -> None:
+        """
+        Request the geometry of a track and keep it for the next snapshots.
+
+        Runs in its own thread. The track can change before the API answers:
+        the geometry is still saved to the cache, but is not shown.
+
+        Examples:
+            ```
+            _load_from_api(252, True)   >>> get(252) returns the geometry
+            _load_from_api(1, True)     >>> failed, repeated in 30 s
+            _load_from_api(1, False)    >>> failed again, not repeated
+            ```
+        Args:
+            track_id: Track of the session (WeekendInfo.TrackID).
+            is_new_track: Whether this is the first request for the track,
+                the only one that is repeated after a failure.
+
+        Returns:
+            None.
+        """
+        geometry = self._request(track_id)
+        if geometry is not None:
+            self._cache.put(track_id, geometry)
+
+        if track_id != self._track_id:
+            return
 
         if geometry is not None:
             self._track = {"id": track_id, **geometry}
         elif is_new_track:
-            # if the request failed for a new track, retry once after a delay.
             self._retry_at = time.monotonic() + RETRY_DELAY_S
-
-        return self._track
 
     @staticmethod
     def _request(track_id: int) -> dict[str, Any] | None:

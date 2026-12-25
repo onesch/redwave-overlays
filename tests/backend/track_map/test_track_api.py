@@ -1,5 +1,6 @@
 import httpx
 import pytest
+import threading
 from types import SimpleNamespace
 
 from backend.services.track_map import track_api
@@ -269,3 +270,43 @@ def test_get_does_not_return_the_previous_track_while_loading(
     loader.get(456)
 
     assert during_request == [None]
+
+
+def test_get_does_not_wait_for_the_api(loader, fake_fetch, monkeypatch):
+    threads = []
+    is_answered = threading.Event()
+
+    def start_thread(**kwargs):
+        threads.append(threading.Thread(**kwargs))
+        return threads[0]
+
+    def slow_request(track_id):
+        is_answered.wait(timeout=5)
+        return fake_fetch.geometry
+
+    monkeypatch.setattr(track_api, "Thread", start_thread)
+    monkeypatch.setattr(loader, "_request", slow_request)
+
+    assert loader.get(123) is None
+
+    is_answered.set()
+    threads[0].join()
+    assert loader.get(123)["id"] == 123
+
+
+def test_get_ignores_the_answer_for_the_previous_track(
+    loader, fake_fetch, monkeypatch
+):
+    geometry = fake_fetch.geometry
+
+    def request(track_id):
+        if track_id == 123:
+            # The track changes before the API answers.
+            loader.get(456)
+            return geometry
+        return None
+
+    monkeypatch.setattr(loader, "_request", request)
+    loader.get(123)
+
+    assert loader.get(456) is None

@@ -84,6 +84,5 @@ def make_session(**overrides) -> SessionContext:
 def make_irsdk(state: IRSDKState) -> MagicMock:
     """An IRSDKService connected to iRacing that reads the given state."""
     irsdk = MagicMock()
-    irsdk.connect.return_value = True
     irsdk.read_state.return_value = state
     return irsdk

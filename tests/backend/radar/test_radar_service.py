@@ -113,3 +113,11 @@ def test_build_context_leaves_out_the_pace_car(mock_service, mock_state):
 
     # Car 1: 0.01 * 3992.7 = 39.9 m, limited to 8 m.
     assert ctx.left_offset_ratio == pytest.approx(1.0)
+
+
+def test_build_context_returns_none_while_the_player_is_not_a_driver(
+    mock_service, mock_state
+):
+    state = mock_state(driver_info={"Drivers": [make_driver(1)]})
+
+    assert mock_service._build_context(state) is None

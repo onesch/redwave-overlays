@@ -114,3 +114,17 @@ def fake_fetch(monkeypatch) -> SimpleNamespace:
 
     monkeypatch.setattr(track_api.httpx, "get", _get)
     return fake
+
+
+@pytest.fixture(autouse=True)
+def instant_thread(monkeypatch):
+    """
+    Runs the background request of the track geometry at once, so its result
+    is ready when TrackGeometryLoader.get returns.
+    """
+
+    class InstantThread:
+        def __init__(self, target, args, daemon):
+            self.start = lambda: target(*args)
+
+    monkeypatch.setattr(track_api, "Thread", InstantThread)

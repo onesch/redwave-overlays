@@ -1,9 +1,9 @@
-import { RadarApi } from './radarApi.js';
+import { SnapshotStream } from '../shared/snapshotStream.js';
 import { RadarRenderer } from './radarRenderer.js';
 import { RadarUpdater } from './radarUpdater.js';
 
-const api = new RadarApi();
+const stream = new SnapshotStream('/ws/radar');
 const renderer = new RadarRenderer(document);
-const updater = new RadarUpdater(api, renderer);
+const updater = new RadarUpdater(stream, renderer);
 
 updater.start();

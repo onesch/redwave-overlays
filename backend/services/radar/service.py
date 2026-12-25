@@ -11,9 +11,10 @@ from backend.services.radar.context import RadarContext
 class RadarService(BaseService):
     """Business logic service working with radar data."""
 
-    def _build_context(self, state: IRSDKState) -> RadarContext:
+    def _build_context(self, state: IRSDKState) -> RadarContext | None:
         """
-        Returns RadarContext with up-to-date radar data.
+        Returns RadarContext with up-to-date radar data, None while the
+        player is not in the driver list yet.
         Overridden method from BaseService.
         """
         cars = CarComponent.race_cars(
@@ -22,6 +23,9 @@ class RadarService(BaseService):
             est_times=state.car_idx_est_time,
             on_pit_road=state.car_idx_on_pit_road,
         )
+        if state.player_car_idx not in cars:
+            return None
+
         left_offset_ratio, right_offset_ratio = ProximityComponent.side_offsets(
             car_left_right=state.car_left_right,
             player=cars[state.player_car_idx],

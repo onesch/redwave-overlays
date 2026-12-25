@@ -2,19 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { FakeDocument } = require('../helpers/dom');
-const { describeApiContract } = require('../helpers/api_contract');
 const { BASE_UPDATER } = require('../helpers/modules');
 
-const RADAR_API = '../../../frontend/overlays/radar/radarApi.js';
 const RADAR_UPDATER = '../../../frontend/overlays/radar/radarUpdater.js';
 const RADAR_RENDERER = '../../../frontend/overlays/radar/radarRenderer.js';
-
-describeApiContract({
-  title: 'RadarApi',
-  loadApi: async () => (await import(RADAR_API)).RadarApi,
-  method: 'getRadar',
-  endpoint: '/api/radar',
-});
 
 // Radar overlay markup: container plus the ahead/behind and side indicators.
 function createRadarDocument() {
@@ -36,15 +27,14 @@ const noCarsNearby = () => ({
   right: null,
 });
 
-test('RadarUpdater delegates loading and radar visibility settings', async () => {
+test('RadarUpdater loads the radar visibility and follows runtime changes', async () => {
   const { BaseUpdater } = await import(BASE_UPDATER);
   const { RadarUpdater } = await import(RADAR_UPDATER);
-  const dto = { status: 'ok' };
   const modes = [];
   let visibilityListener;
 
   const updater = new RadarUpdater(
-    { getRadar: async () => dto },
+    {},
     { setRadarMode: (mode) => modes.push(mode) },
     {
       electronAPI: {
@@ -55,7 +45,7 @@ test('RadarUpdater delegates loading and radar visibility settings', async () =>
   );
 
   assert.ok(updater instanceof BaseUpdater);
-  assert.equal(await updater.getDto(), dto);
+  assert.equal(updater.overlayName, 'radar');
 
   await updater.initFeature();
   visibilityListener('show');

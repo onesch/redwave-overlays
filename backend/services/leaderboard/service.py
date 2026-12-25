@@ -42,24 +42,28 @@ class LeaderboardService(BaseService):
             "sof": ctx.sof,
         }
 
-    def _build_context(self, state: IRSDKState) -> LeaderboardContext:
+    def _build_context(self, state: IRSDKState) -> LeaderboardContext | None:
         """
-        Returns LeaderboardContext with up-to-date leaderboard data.
+        Returns LeaderboardContext with up-to-date leaderboard data, None
+        while the player is not in the driver list yet.
         Overridden method from BaseService.
         """
         player_car_idx = state.player_car_idx
 
-        # Detecting session changes once per snapshot.
-        session = SessionComponent.session(state)
-        is_session_changed = self.session.is_changed(session)
-
-        # Session data
         cars = CarComponent.race_cars(
             drivers=state.driver_info["Drivers"],
             lap_dist_pcts=state.car_idx_lap_dist_pct,
             est_times=state.car_idx_est_time,
             on_pit_road=state.car_idx_on_pit_road,
         )
+        # Checked before the session: a session change is reported only once,
+        # and the first snapshot with the player needs it.
+        if player_car_idx not in cars:
+            return None
+
+        # Detecting session changes once per snapshot.
+        session = SessionComponent.session(state)
+        is_session_changed = self.session.is_changed(session)
 
         multiclass = CarClassComponent.is_multiclass(cars)
         places = self._build_places(

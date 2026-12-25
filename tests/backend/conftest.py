@@ -16,8 +16,9 @@ def irsdk_mock_factory():
         mock_ir = MagicMock()
         mock_ir.is_initialized = True
         mock_ir.is_connected = is_connected
+        mock_ir.session_info_update = 1
+        mock_ir.last_session_info_update = 1
         mock_ir.__getitem__.side_effect = lambda key: base_values.get(key)
-        mock_ir.connect = lambda: is_connected
 
         mock_ir.startup = MagicMock()
 
@@ -32,6 +33,6 @@ def mock_irsdk_service(irsdk_mock_factory):
     Returns the IRSDKService initialized with mock irsdk.
     """
     irsdk = IRSDKService()
-    irsdk.ir = irsdk_mock_factory()
+    irsdk.ir = irsdk_mock_factory({"SessionTick": 100})
     irsdk.started = True
     return irsdk

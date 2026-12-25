@@ -11,7 +11,7 @@ The project is structured to clearly separate frontend and backend logic, making
 │   │   ├── card_desc_database.json  # Card descriptions.
 │   │   ├── data_loader.py           # JSON loader utils.
 │   │   └── metadata.json            # General metadata.
-│   ├── routers/                     # JSON endpoints and HTML routes.
+│   ├── routers/                     # Overlay WebSocket streams and HTML routes.
 │   ├── services/                    # Business logic modules.
 │   ├── utils/                       # Backend utilities.
 │   └── main.py                      # FastAPI entrypoint.

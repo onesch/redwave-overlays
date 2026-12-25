@@ -2,20 +2,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { FakeDocument, FakeWindow } = require('../helpers/dom');
-const { describeApiContract } = require('../helpers/api_contract');
 const { BASE_UPDATER } = require('../helpers/modules');
 
-const TELEMETRY_API = '../../../frontend/overlays/telemetry/telemetryApi.js';
 const TELEMETRY_UPDATER = '../../../frontend/overlays/telemetry/telemetryUpdater.js';
 const TELEMETRY_RENDERER = '../../../frontend/overlays/telemetry/telemetryRenderer.js';
 const SPEED_UNIT = '../../../frontend/overlays/telemetry/speedUnit.js';
-
-describeApiContract({
-  title: 'TelemetryApi',
-  loadApi: async () => (await import(TELEMETRY_API)).TelemetryApi,
-  method: 'getTelemetry',
-  endpoint: '/api/telemetry',
-});
 
 // Telemetry overlay markup: scope canvas plus pedal, gear and speed readouts.
 function createTelemetryDocument() {
@@ -60,30 +51,14 @@ const telemetryDto = (speeds = {}) => ({
   ...speeds,
 });
 
-test('TelemetryUpdater polls telemetry data on its own interval', async () => {
-  const { BaseUpdater } = await import(BASE_UPDATER);
-  const { TelemetryUpdater } = await import(TELEMETRY_UPDATER);
-  const dto = { status: 'ok' };
-
-  const updater = new TelemetryUpdater(
-    { getTelemetry: async () => dto },
-    {},
-    { electronAPI: {} },
-  );
-
-  assert.ok(updater instanceof BaseUpdater);
-  assert.equal(updater.overlayName, 'telemetry');
-  assert.equal(updater.updateInterval, 50);
-  assert.equal(await updater.getDto(), dto);
-});
-
 test('TelemetryUpdater loads the speed unit and follows runtime changes', async () => {
+  const { BaseUpdater } = await import(BASE_UPDATER);
   const { TelemetryUpdater } = await import(TELEMETRY_UPDATER);
   const units = [];
   let unitListener;
 
   const updater = new TelemetryUpdater(
-    { getTelemetry: async () => ({ status: 'ok' }) },
+    {},
     { setSpeedUnit: (unit) => units.push(unit) },
     {
       electronAPI: {
@@ -92,6 +67,9 @@ test('TelemetryUpdater loads the speed unit and follows runtime changes', async 
       },
     },
   );
+
+  assert.ok(updater instanceof BaseUpdater);
+  assert.equal(updater.overlayName, 'telemetry');
 
   await updater.initFeature();
   unitListener('kmh');
@@ -204,36 +182,32 @@ test('TelemetryRenderer refreshes latched speeds on a unit change without new da
   assert.equal(document.getElementById('exit-speed-header').textContent, 152);
 });
 
-test('A speed unit change refreshes latched readouts without another fetch', async () => {
+test('A speed unit change refreshes latched readouts without another snapshot', async () => {
   const { TelemetryRenderer } = await import(TELEMETRY_RENDERER);
   const { TelemetryUpdater } = await import(TELEMETRY_UPDATER);
   const document = createTelemetryDocument();
   const renderer = new TelemetryRenderer(document, new FakeWindow());
   const dto = telemetryDto({ top_speed_ms: 79.9, exit_speed_ms: 42.3 });
-  let fetches = 0;
   let unitListener;
 
   const updater = new TelemetryUpdater(
-    { getTelemetry: async () => { fetches += 1; return dto; } },
+    { connect: (onSnapshot) => onSnapshot(dto) },
     renderer,
     {
       electronAPI: {
         getSpeedUnit: async () => 'kmh',
         onSpeedUnitUpdate: (listener) => { unitListener = listener; },
       },
-      timer: { setInterval: () => {} },
     },
   );
 
   await updater.start();
-  assert.equal(fetches, 1);
   assert.equal(document.getElementById('top-speed-header').textContent, 288);
   assert.equal(document.getElementById('exit-speed-header').textContent, 152);
 
   // The settings page pushed a new unit; the already latched values change
-  // immediately, without waiting for the next 50 ms telemetry poll.
+  // immediately, without waiting for the next telemetry snapshot.
   unitListener('mph');
-  assert.equal(fetches, 1);
   assert.equal(document.getElementById('speed-unit-label').textContent, 'MPH');
   assert.equal(document.getElementById('top-speed-header').textContent, 179);
   assert.equal(document.getElementById('exit-speed-header').textContent, 95);

@@ -21,9 +21,10 @@ class IRSDKState:
         ```
     Attributes:
         driver_info (dict[str, Any]):
-            DriverInfo. Drivers always has the race cars and the player, also
-            right after the connection; it can skip car indexes and has the
-            pace car (CarIsPaceCar 1, see CarComponent.race_cars).
+            DriverInfo. Drivers has the race cars and the pace cars
+            (CarIsPaceCar 1, see CarComponent.race_cars). It can skip car
+            indexes, and the player can be missing for a while when a
+            session is loaded.
         weekend_info (dict[str, Any]):
             WeekendInfo: the event (SessionID, 0 in offline sessions), the
             track (TrackID, TrackLength such as "4.0 km").

@@ -1,9 +1,9 @@
-import { TrackMapApi } from './track-mapApi.js';
+import { SnapshotStream } from '../shared/snapshotStream.js';
 import { TrackMapRenderer } from './track-mapRenderer.js';
 import { TrackMapUpdater } from './track-mapUpdater.js';
 
-const api = new TrackMapApi();
+const stream = new SnapshotStream('/ws/track-map');
 const renderer = new TrackMapRenderer(document);
-const updater = new TrackMapUpdater(api, renderer);
+const updater = new TrackMapUpdater(stream, renderer);
 
 updater.start();

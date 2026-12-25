@@ -1,30 +1,20 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { describeApiContract } = require('../helpers/api_contract');
 const { BASE_UPDATER } = require('../helpers/modules');
 
-const LEADERBOARD_API = '../../../frontend/overlays/leaderboard/leaderboardApi.js';
 const LEADERBOARD_UPDATER = '../../../frontend/overlays/leaderboard/leaderboardUpdater.js';
 const LAST_LAP_TIME = '../../../frontend/overlays/leaderboard/lastLapTime.js';
 const LEADERBOARD_RENDERER = '../../../frontend/overlays/leaderboard/leaderboardRenderer.js';
 
-describeApiContract({
-  title: 'LeaderboardApi',
-  loadApi: async () => (await import(LEADERBOARD_API)).LeaderboardApi,
-  method: 'getLeaderboard',
-  endpoint: '/api/leaderboard',
-});
-
-test('LeaderboardUpdater delegates loading and Last Lap format settings', async () => {
+test('LeaderboardUpdater loads the Last Lap format and follows runtime changes', async () => {
   const { BaseUpdater } = await import(BASE_UPDATER);
   const { LeaderboardUpdater } = await import(LEADERBOARD_UPDATER);
-  const dto = { status: 'ok' };
   const formats = [];
   let formatListener;
 
   const updater = new LeaderboardUpdater(
-    { getLeaderboard: async () => dto },
+    {},
     { setLastLapFormat: (format) => formats.push(format) },
     {
       electronAPI: {
@@ -35,7 +25,7 @@ test('LeaderboardUpdater delegates loading and Last Lap format settings', async 
   );
 
   assert.ok(updater instanceof BaseUpdater);
-  assert.equal(await updater.getDto(), dto);
+  assert.equal(updater.overlayName, 'leaderboard');
 
   await updater.initFeature();
   formatListener('MM:SS.ss');

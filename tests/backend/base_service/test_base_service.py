@@ -47,10 +47,14 @@ def test_empty_snapshot_returns_correct_structure(mock_service):
 # --- Negative tests ---
 
 
-def test_get_snapshot_returns_empty_when_not_connected(
-    mock_service, irsdk_mock_factory
-):
-    mock_service.irsdk = irsdk_mock_factory(is_connected=False)
+def test_get_snapshot_returns_empty_when_not_connected(mock_service):
+    mock_service.irsdk.read_state = lambda: None
+
+    assert mock_service.get_snapshot() == {"status": "waiting"}
+
+
+def test_get_snapshot_returns_empty_without_a_context(mock_service):
+    mock_service._build_context = lambda state: None
 
     assert mock_service.get_snapshot() == {"status": "waiting"}
 

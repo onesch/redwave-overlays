@@ -568,3 +568,29 @@ def test_track_time_line_is_bound_to_track_class_and_player_lap_time(
     mock_service._record_track_time_line(cars, player_car_idx=0, track_id=123)
 
     assert mock_service.track_time_line.bindings == [(123, 1, 100.0)]
+
+
+# --- the player is not in the driver list yet ---
+
+
+def test_build_context_returns_none_while_the_player_is_not_a_driver(
+    mock_service, mock_state
+):
+    state = mock_state(driver_info={"Drivers": [make_driver(1), make_driver(2)]})
+
+    assert mock_service._build_context(state) is None
+
+
+def test_build_context_keeps_the_session_change_until_the_player_is_a_driver(
+    mock_service, mock_state
+):
+    """The best laps of the previous session do not stay in the new one."""
+    mock_service._build_context(mock_state())
+    no_laps = {"session_num": 0, "car_idx_best_lap_time": [-1, -1, -1]}
+    mock_service._build_context(
+        mock_state(driver_info={"Drivers": [make_driver(1)]}, **no_laps)
+    )
+
+    ctx = mock_service._build_context(mock_state(**no_laps))
+
+    assert ctx.best_lap_times == [-1, -1, -1]

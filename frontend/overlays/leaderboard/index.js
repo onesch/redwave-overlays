@@ -1,9 +1,9 @@
-import { LeaderboardApi } from './leaderboardApi.js';
+import { SnapshotStream } from '../shared/snapshotStream.js';
 import { LeaderboardRenderer } from './leaderboardRenderer.js';
 import { LeaderboardUpdater } from './leaderboardUpdater.js';
 
-const api = new LeaderboardApi();
+const stream = new SnapshotStream('/ws/leaderboard');
 const renderer = new LeaderboardRenderer(document);
-const updater = new LeaderboardUpdater(api, renderer);
+const updater = new LeaderboardUpdater(stream, renderer);
 
 updater.start();

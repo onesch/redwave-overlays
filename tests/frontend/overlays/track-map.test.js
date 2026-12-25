@@ -2,19 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { FakeDocument } = require('../helpers/dom');
-const { describeApiContract } = require('../helpers/api_contract');
 const { BASE_UPDATER } = require('../helpers/modules');
 
-const TRACK_MAP_API = '../../../frontend/overlays/track-map/track-mapApi.js';
 const TRACK_MAP_UPDATER = '../../../frontend/overlays/track-map/track-mapUpdater.js';
 const TRACK_MAP_RENDERER = '../../../frontend/overlays/track-map/track-mapRenderer.js';
-
-describeApiContract({
-  title: 'TrackMapApi',
-  loadApi: async () => (await import(TRACK_MAP_API)).TrackMapApi,
-  method: 'getTrackMap',
-  endpoint: '/api/track-map',
-});
 
 // Track-map overlay markup: the map container and the track line.
 function createTrackMapDocument() {
@@ -23,15 +14,14 @@ function createTrackMapDocument() {
   return document;
 }
 
-test('TrackMapUpdater delegates loading and track type settings', async () => {
+test('TrackMapUpdater loads the track type and follows runtime changes', async () => {
   const { BaseUpdater } = await import(BASE_UPDATER);
   const { TrackMapUpdater } = await import(TRACK_MAP_UPDATER);
-  const dto = { status: 'ok' };
   const types = [];
   let typeListener;
 
   const updater = new TrackMapUpdater(
-    { getTrackMap: async () => dto },
+    {},
     { setTrackType: (type) => types.push(type) },
     {
       electronAPI: {
@@ -42,7 +32,7 @@ test('TrackMapUpdater delegates loading and track type settings', async () => {
   );
 
   assert.ok(updater instanceof BaseUpdater);
-  assert.equal(await updater.getDto(), dto);
+  assert.equal(updater.overlayName, 'track-map');
 
   await updater.initFeature();
   typeListener('linear');
