@@ -15,58 +15,21 @@ MAX_INTERPOLATION_SPAN = 5
 
 class TrackTimeLineComponent:
     """
-    Time line of the lap for one car: lap distance -> seconds from the S/F
-    line at that car's reference pace, learned from the cars of its class.
+    Time line of the lap for one car, built from the cars of its class.
 
-    The time line answers "how long does this car need to get from point A
-    to point B of the track", which is the time gap to a car at point B as
-    the in-game timing shows it. How it is learned:
+    For each point of the track, the time line gives the time that the car
+    needs to get there from the S/F line.
 
-    1. CarIdxEstTime is the time a car model needs from the S/F line to its
-       current point at the model's reference pace. It depends only on the
-       model and the point, so every car on the track shows one point of
-       its model's time line at every sample.
+    How to use the component:
 
-    2. A class can mix car models (GT3, GT4) whose reference laps
-       (CarClassEstLapTime) differ by a second or two, and CarIdxEstTime of
-       each model runs on its own time scale. The models of one class share
-       the speed profile over the lap, only the scale differs, so a sample
-       is rescaled to the time line's car:
-       est_time * time line lap / model lap.
-
-    3. Samples are averaged per lap segment (SEGMENTS_PER_LAP). Cars of
-       another class are not recorded: their speed profile over the lap is
-       different and would distort the time line.
-
-    4. A point between segment centers is interpolated from the nearest
-       filled segments on both sides (MAX_INTERPOLATION_SPAN). The lap is
-       a ring: across the S/F line the last segment is next to the first
-       one. Where the time line has no data yet (the first lap) it returns
-       None and the caller uses a fallback.
-
-    The time line only grows with the lap distance, so the time gaps it
-    gives are always ordered like the cars on the track, for cars of any
-    class.
-
-    It belongs to one track, class and car and is kept across snapshots by
-    the service that owns it; `bind()` clears it when any of them changes.
-    Sessions of the same track (practice, qualifying, race) share the time
-    line.
-
-    Example:
-
-        Ferrari 296 GT3 at Le Mans, reference lap 230.72 s. One snapshot
-        records three cars of the class:
-
-            Ferrari at 0.5003, est_time 115.40, model lap 230.72
-                -> segment 500, 115.40 * 230.72 / 230.72 = 115.40
-            BMW at 0.5007, est_time 116.43, model lap 232.76
-                -> segment 500, 116.43 * 230.72 / 232.76 = 115.41
-            Porsche at 0.5014, est_time 115.81, model lap 231.15
-                -> segment 501, 115.81 * 230.72 / 231.15 = 115.59
-
-        Segment 500 (0.500-0.501) is 115.405 s, the average of two samples,
-        and segment 501 (0.501-0.502) is 115.59 s.
+    1. bind() sets the track, the class and the car.
+       All sessions on the same track use the same time line.
+    2. record() adds the CarIdxEstTime of a car as a sample.
+       The lap has SEGMENTS_PER_LAP segments. The time of a segment is the
+       average of its samples.
+    3. time_between() gives the time between two points of the track.
+       It has data only for the parts of the lap that cars of the class
+       drove.
     """
 
     def __init__(self, segments: int = SEGMENTS_PER_LAP):
@@ -74,28 +37,26 @@ class TrackTimeLineComponent:
         self._track_id: int | None = None
         self._class_id: int | None = None
         self._est_lap_time: float | None = None
-        self.clear()
+        self._clear()
 
-    def clear(self) -> None:
+    def _clear(self) -> None:
         """
-        Forget all samples; the binding to the track, class and car is kept.
+        Remove all samples.
 
-        Each segment keeps the sum of its rescaled samples and their count,
-        so its value is the average and memory does not grow over a session.
+        The track, the class and the car of the time line do not change.
+
+        Returns:
+            None.
         """
         self._time_sums = [0.0] * self._segments
         self._sample_counts = [0] * self._segments
 
     def bind(self, track_id: int, class_id: int, est_lap_time: float) -> None:
         """
-        Set the track, the class and the car the time line is learned for.
+        Set the track, the class and the car of the time line.
 
-        The samples are only good for one track, class and car model, so they
-        are cleared when any of them changes. Called on every snapshot before
-        `record`, with the same values it changes nothing.
-
-        The car model is told by its reference lap: it is different for every
-        model of the class, and the times of the time line are in its scale.
+        The method removes all samples if one of the three values changes.
+        The reference lap time identifies the car model.
 
         Examples:
             ```
@@ -108,7 +69,8 @@ class TrackTimeLineComponent:
         Args:
             track_id: Track of the session (WeekendInfo.TrackID).
             class_id: Car class of the time line's car (CarClassID).
-            est_lap_time: Reference lap of the time line's car (CarClassEstLapTime).
+            est_lap_time: Reference lap time of the time line's car
+                (CarClassEstLapTime).
 
         Returns:
             None.
@@ -117,34 +79,35 @@ class TrackTimeLineComponent:
 
         if binding != (self._track_id, self._class_id, self._est_lap_time):
             self._track_id, self._class_id, self._est_lap_time = binding
-            self.clear()
+            self._clear()
 
     def record(self, car: CarContext) -> None:
         """
-        Record one sample of a car of the time line's class.
+        Add one sample of a car to the segment of its lap distance.
 
-        The car's CarIdxEstTime is rescaled from its model's reference lap
-        to the time line's lap and added to the segment of its lap distance.
-        Choosing which cars to record (the time line's class, not in the pits,
-        not the pace car) is up to the caller, who calls `bind` first.
+        The method converts the CarIdxEstTime of the car to the reference lap
+        time of the time line's car.
 
-        Example:
+        Call bind() first. Record only cars of the time line's class that are
+        not on the pit road.
 
-            Time line lap 230.72 s (Ferrari), a BMW of the class records:
+        Examples:
+            ```
+            Time line of a Ferrari, reference lap 230.72 s:
 
-                lap_dist_pct = 0.5007, est_time = 116.43, est_lap_time = 232.76
+            Ferrari at 0.5003, est_time 115.40, reference lap 230.72 s:
+                115.40 * 230.72 / 230.72    >>> 115.40 in segment 500
 
-                segment = int(0.5007 * 1000) = 500
-                sample  = 116.43 * 230.72 / 232.76 = 115.41
+            BMW at 0.5007, est_time 116.43, reference lap 232.76 s:
+                116.43 * 230.72 / 232.76    >>> 115.41 in segment 500
 
-                segment 500 gets +115.41 s and one more sample.
-
+            The time of segment 500 is the average, 115.405 s.
+            ```
         Args:
-            car: Lap distance, CarIdxEstTime and the reference lap of the
-                car's model.
+            car: Car of the time line's class.
 
         Returns:
-            None. A sample of a car off the track is ignored.
+            None. The method ignores a car that is not on the track.
         """
         if (
             not LapDistanceComponent.is_valid_lap_dist(car.lap_dist_pct)
@@ -158,39 +121,38 @@ class TrackTimeLineComponent:
         )
         self._sample_counts[segment] += 1
 
-    def time_at(self, lap_dist_pct: float) -> float | None:
+    def _time_at(self, lap_dist_pct: float) -> float | None:
         """
-        Return the time from the S/F line to a point of the track at the
-        time line's car pace.
+        Return the time from the S/F line to a point of the track.
 
-        A segment's value belongs to its center. The point is interpolated
-        linearly between the nearest filled segments on both sides, at most
-        MAX_INTERPOLATION_SPAN segments apart, also across the S/F line.
+        The time of a segment is the time at its center. Between the centers,
+        the method interpolates the time from the nearest segments with data.
+        The two segments can be on different sides of the S/F line. They must
+        not be more than MAX_INTERPOLATION_SPAN segments apart.
 
-        Example:
+        Examples:
+            ```
+            Segment 500 (center 0.5005) is 50.0 s, segment 501 is empty,
+            segment 502 (center 0.5025) is 51.0 s:
 
-            Segment 500 (center 0.5005) = 50.0 s
-            Segment 501                 = empty
-            Segment 502 (center 0.5025) = 51.0 s
+            _time_at(0.5015) >>> 50.5     # halfway between the two centers
+            _time_at(0.5005) >>> 50.0     # at the center of segment 500
 
-            time_at(0.5015) -> 50.5     # halfway between the two centers
-            time_at(0.5005) -> 50.0     # on the center of segment 500
+            Segments 498 and 499 have data, the next segments are empty:
 
-            Segments 498 and 499 filled, nothing after them:
-            time_at(0.5015) -> None     # data on one side only
+            _time_at(0.5015) >>> None     # data on one side only
 
-            Across the S/F line, time line lap 100.0 s:
-            Segment 999 (center 0.9995) = 99.95 s
-            Segment 0   (center 0.0005) = 0.05 s, one lap later 100.05 s
+            Reference lap 100.0 s, segment 999 (center 0.9995) is 99.95 s,
+            segment 0 (center 0.0005) is 0.05 s:
 
-            time_at(0.9998) -> 99.98    # between 99.95 and 100.05
-
+            _time_at(0.9998) >>> 99.98    # between 99.95 and 100.05
+            ```
         Args:
             lap_dist_pct: Point of the track (CarIdxLapDistPct).
 
         Returns:
-            Seconds from the S/F line, or None for an invalid point or when
-            the time line has no data close around it.
+            The time in seconds.
+            None if the point is not valid or the time line has no data near it.
         """
         if (
             not LapDistanceComponent.is_valid_lap_dist(lap_dist_pct)
@@ -225,38 +187,28 @@ class TrackTimeLineComponent:
         target_dist_pct: float,
     ) -> float | None:
         """
-        Return the time the time line's car needs from the reference point to the
-        target point: the time gap to a car at the target point.
+        Return the time from the reference point to the target point.
 
-        The difference of the two times is wrapped across the S/F line
-        by the time line's lap (see LapDistanceComponent.wrap_to_nearest_lap).
+        Examples:
+            ```
+            Reference lap 100.0 s, a slow chicane between 0.20 and 0.25:
 
-        Example:
-
-            Time line lap 100.0 s:
-
-            reference = 0.20 -> time_at = 20.0
-            target    = 0.25 -> time_at = 26.0  (a slow chicane)
-            26.0 - 20.0 = 6.0                    -> 6.0 s ahead
-
-            reference = 0.98 -> time_at = 98.0
-            target    = 0.02 -> time_at =  2.0
-            2.0 - 98.0 = -96.0, wrapped          -> 4.0 s ahead
-
-            reference = 0.25, target = 0.20      -> -6.0 s (behind)
-
+            time_between(0.20, 0.25) >>> 6.0     # 26.0 - 20.0
+            time_between(0.25, 0.20) >>> -6.0    # 20.0 - 26.0
+            time_between(0.98, 0.02) >>> 4.0     # 2.0 - 98.0 + 100.0
+            ```
         Args:
-            reference_dist_pct: Lap distance of the reference car, usually
-                the player (CarIdxLapDistPct).
+            reference_dist_pct: Lap distance of the reference car, usually the
+                player's car (CarIdxLapDistPct).
             target_dist_pct: Lap distance of the target car (CarIdxLapDistPct).
 
         Returns:
-            Seconds, positive when the target is ahead, negative when it is
-            behind, within half a lap. None when the time line has no data at
-            either point.
+            The time in seconds, positive if the target car is ahead,
+            negative if it is behind.
+            None if the time line has no data at one of the points.
         """
-        reference_time = self.time_at(reference_dist_pct)
-        target_time = self.time_at(target_dist_pct)
+        reference_time = self._time_at(reference_dist_pct)
+        target_time = self._time_at(target_dist_pct)
 
         if reference_time is None or target_time is None:
             return None
@@ -268,12 +220,18 @@ class TrackTimeLineComponent:
 
     def _nearest_filled(self, start: int, step: int) -> int | None:
         """
-        Return the nearest filled segment from `start` in the `step`
-        direction (-1 back, +1 forward), within MAX_INTERPOLATION_SPAN.
+        Return the nearest segment with data in one direction.
 
-        The search goes on across the S/F line and the number is not wrapped:
-        with 1000 segments, -1 is segment 999 of the previous lap and 1000 is
-        segment 0 of the next lap.
+        The search can cross the S/F line. With 1000 segments, -1 is segment
+        999 of the previous lap and 1000 is segment 0 of the next lap.
+
+        Args:
+            start: Segment where the search starts.
+            step: Direction of the search, -1 for back and 1 for forward.
+
+        Returns:
+            The number of the segment.
+            None if there is no data within MAX_INTERPOLATION_SPAN segments.
         """
         for i in range(MAX_INTERPOLATION_SPAN + 1):
             segment = start + i * step
@@ -285,8 +243,24 @@ class TrackTimeLineComponent:
 
     def _segment_time(self, segment: int) -> float:
         """
-        Return the average rescaled time of a filled segment, shifted by a lap
-        for a segment across the S/F line (see _nearest_filled).
+        Return the average time of a segment with data.
+
+        The method adds one lap for a segment of the next lap and subtracts
+        one lap for a segment of the previous lap.
+
+        Examples:
+            ```
+            Reference lap 100.0 s, segment 999 is 99.95 s, segment 0 is 0.05 s:
+
+            _segment_time(999)  >>> 99.95
+            _segment_time(1000) >>> 100.05    # segment 0 of the next lap
+            _segment_time(-1)   >>> -0.05     # segment 999 of the previous lap
+            ```
+        Args:
+            segment: Number of the segment (see _nearest_filled).
+
+        Returns:
+            The time in seconds.
         """
         lap, index = divmod(segment, self._segments)
         average = self._time_sums[index] / self._sample_counts[index]

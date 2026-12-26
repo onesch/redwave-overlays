@@ -8,25 +8,19 @@ class TimeGapComponent:
     """
     Time gap between two cars on the track, in seconds.
 
-    Answers the question "how long does the reference car (usually the
-    player) need to get to the place where the target car is now". The gap is
-    positive when the target is ahead and negative when it is behind. It is
-    measured the shortest way around the lap, also across the S/F line, so
-    it is never longer than half a lap.
+    The gap is the time that the reference car needs to get to the
+    current point of the target car. It uses the shortest way around the lap.
 
-    iRacing does not send this gap, so it is calculated from one of three
-    sources. The first one that fits is used:
+    The component uses the first source that has data:
 
-    1. Time line of the reference car (TrackTimeLineComponent), for a target
-       of any class. The most accurate, but it is learned while driving and
-       is empty on the first lap.
-    2. CarIdxEstTime of both cars, for a target of the same class. Cars of
-       one class are fast and slow in the same places of the lap.
-    3. Distance between the cars, for a target of another class. Its
-       CarIdxEstTime can not be used: an LMP2 loses and gains time in other
-       places than a GT3, so the gap would be wrong even side by side. The
-       distance counts every part of the lap at the average speed, so it is
-       good for close cars and less accurate for far ones.
+    1. The time line of the reference car (TrackTimeLineComponent).
+       This source is the most accurate, and the target car can be of any
+       class. It has data only for the parts of the lap that cars of the
+       reference car's class drove.
+    2. CarIdxEstTime, if the two cars are in the same class.
+       Cars of one class gain and lose time at the same points of the lap.
+    3. The distance between the cars and the reference lap time.
+       This source is less accurate for cars that are far apart.
     """
 
     @classmethod
@@ -38,11 +32,6 @@ class TimeGapComponent:
     ) -> float | None:
         """
         Return the time gap from the reference car to the target car.
-
-        Both cars must be on the track. Takes the time line when it has data
-        at both cars. Otherwise the class of the target decides:
-        CarIdxEstTime for the same class (see _est_time_gap), the distance in
-        laps times the reference lap for another one.
 
         Examples:
             ```
@@ -61,15 +50,15 @@ class TimeGapComponent:
             Target in the garage (lap_dist_pct -1) >>> None
             ```
         Args:
-            reference: Car the gap is measured from, usually the player.
-            target: Car the gap is measured to.
-            time_line: Time line of the reference car, None when the caller
-                does not keep one.
+            reference: Car at the start of the gap, usually the player's car.
+            target: Car at the end of the gap.
+            time_line: Time line of the reference car, None if the caller
+                does not have one.
 
         Returns:
-            The gap in seconds, positive when the target is ahead, negative
-                when it is behind. None when one of the cars is not on the
-                track.
+            The gap in seconds, positive if the target car is ahead,
+            negative if it is behind.
+            None if one of the cars is not on the track.
         """
         # No gap to or from a car off the track.
         distance = LapDistanceComponent.distance_gap(
@@ -102,34 +91,35 @@ class TimeGapComponent:
         target: CarContext,
     ) -> float:
         """
-        Return the time gap from CarIdxEstTime of two cars of the same class.
+        Return the time gap between two cars of the same class.
 
-        CarIdxEstTime is the time a car model needs from the S/F line to its
-        place on the lap, so the difference of two cars is the gap. Two
-        corrections are made:
+        The gap is the difference between the CarIdxEstTime values of the two
+        cars, with two corrections:
 
-        - Car models of one class have different reference laps, so the time
-          of the target is rescaled to the reference car's model.
-        - CarIdxEstTime starts from 0 at the S/F line, so a whole lap is
-          removed from the gap when the cars are on both sides of the line.
+        1. Car models of one class can have different reference lap times.
+           The method converts the time of the target car to the reference
+           lap time of the reference car.
+        2. CarIdxEstTime starts from 0 at the S/F line.
+           If the line is between the cars, the method corrects the gap by
+           one lap.
 
         Examples:
             ```
             Side by side, Ferrari (lap 230.0 s) and BMW (lap 232.3 s):
                 reference 115.0, target 116.15
-                116.15 * 230.0 / 232.3 - 115.0 >>> 0.0    # 1.15 if not rescaled
+                116.15 * 230.0 / 232.3 - 115.0 >>> 0.0
 
-            The target is past the S/F line, both laps 100.0 s:
+            The S/F line is between the cars, both laps 100.0 s:
                 reference 98.0, target 2.0
-                2.0 - 98.0 + 100.0             >>> 4.0    # -96.0 if not corrected
+                2.0 - 98.0 + 100.0             >>> 4.0
             ```
         Args:
-            reference: Car the gap is measured from, on the track.
-            target: Car of the same class the gap is measured to, on the
-                track.
+            reference: Car at the start of the gap, on the track.
+            target: Car at the end of the gap, on the track.
 
         Returns:
-            The gap in seconds, positive when the target is ahead.
+            The gap in seconds, positive if the target car is ahead,
+            negative if it is behind.
         """
         # Rescale the target's time to the reference car's model.
         target_est_time = (
