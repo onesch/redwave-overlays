@@ -30,6 +30,7 @@ class CarContext:
             lap_dist_pct=0.5,          # CarIdxLapDistPct
             est_time=115.36,           # CarIdxEstTime
             is_on_pit_road=False,      # CarIdxOnPitRoad
+            is_ai=False,               # DriverInfo.Drivers[i].CarIsAI
         )
         ```
     Attributes:
@@ -62,6 +63,8 @@ class CarContext:
             and the point.
         is_on_pit_road (bool):
             Whether the car is on the pit road (CarIdxOnPitRoad).
+        is_ai (bool):
+            Whether an AI driver drives the car (CarIsAI).
     """
 
     idx: int
@@ -75,11 +78,13 @@ class CarContext:
     lap_dist_pct: float
     est_time: float
     is_on_pit_road: bool
+    is_ai: bool
 
 
 class CarComponent:
     """
-    Cars of a session: the race cars by car index and the pace car.
+    Cars of a session: the race cars by car index, the pace car and the AI
+    drivers.
     """
 
     @classmethod
@@ -137,9 +142,30 @@ class CarComponent:
                 lap_dist_pct=lap_dist_pcts[idx],
                 est_time=est_times[idx],
                 is_on_pit_road=on_pit_road[idx],
+                is_ai=driver["CarIsAI"] == 1,
             )
 
         return cars
+
+    @staticmethod
+    def has_ai_drivers(cars: dict[int, CarContext]) -> bool:
+        """
+        Return True if at least one race car has an AI driver.
+
+        Examples:
+            ```
+            CarIsAI of the race cars:
+
+            [0, 0, 0]    >>> False
+            [0, 1, 1]    >>> True     # the player against AI drivers
+            ```
+        Args:
+            cars: Race cars keyed by car index (see race_cars).
+
+        Returns:
+            True if CarIsAI is set for any car.
+        """
+        return any(car.is_ai for car in cars.values())
 
     @staticmethod
     def is_pace_car(driver: dict[str, Any]) -> bool:

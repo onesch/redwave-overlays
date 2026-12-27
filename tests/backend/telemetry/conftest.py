@@ -18,7 +18,7 @@ def mock_state() -> Callable[..., IRSDKState]:
 
     def _make_state(**overrides) -> IRSDKState:
         values = {
-            "weekend_info": {"SessionID": 1},
+            "weekend_info": {"SessionID": 1, "Official": 1},
             "session_num": 0,
             "session_time": 100.0,
             "throttle": 0.73,

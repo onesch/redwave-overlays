@@ -1,6 +1,8 @@
 import pytest
 
 from backend.components.irating import CarIRatingContext, IRatingComponent
+from car_factory import make_car, make_cars
+from state_factory import make_session
 
 
 # --- _win_probability ---
@@ -54,7 +56,7 @@ def test_deltas_calculate_every_class_by_its_places():
     ]
 
     # Class 1: car 2 (1700) beats car 0 (2000); class 2: car 1 alone.
-    assert IRatingComponent.deltas(cars) == {2: 56, 0: -55, 1: 1}
+    assert IRatingComponent.deltas(cars, make_session()) == {2: 56, 0: -55, 1: 1}
 
 
 def test_deltas_leave_out_cars_without_a_place():
@@ -63,23 +65,101 @@ def test_deltas_leave_out_cars_without_a_place():
         CarIRatingContext(1, 1800, class_id=1, place=None),
     ]
 
-    assert IRatingComponent.deltas(cars) == {0: 1}
+    assert IRatingComponent.deltas(cars, make_session()) == {0: 1}
 
 
 def test_deltas_are_empty_without_cars():
-    assert IRatingComponent.deltas([]) == {}
+    assert IRatingComponent.deltas([], make_session()) == {}
+
+
+@pytest.mark.parametrize(
+    "is_official,session_type",
+    [
+        (True, "Practice"),
+        # A hosted or an offline race.
+        (False, "Race"),
+    ],
+)
+def test_deltas_are_empty_in_practice_and_unofficial_races(
+    is_official, session_type
+):
+    session = make_session(
+        is_official=is_official, current_session={"SessionType": session_type}
+    )
+    cars = [
+        CarIRatingContext(0, 2000, class_id=1, place=1),
+        CarIRatingContext(1, 1800, class_id=1, place=2),
+    ]
+
+    deltas = IRatingComponent.deltas(cars, session)
+
+    assert deltas == {}
 
 
 # --- sof ---
 
 
-@pytest.mark.parametrize(
-    "iratings,expected",
-    [
-        ([2000, 1800, 1700], 1829),
-        ([1000, 2000], 1446),
-        ([], 0),
-    ],
-)
-def test_sof(iratings, expected):
-    assert IRatingComponent.sof(iratings) == expected
+def test_sof_of_one_class():
+    cars = make_cars(
+        make_car(0, irating=2000),
+        make_car(1, irating=1800),
+        make_car(2, irating=1700),
+    )
+
+    sof = IRatingComponent.sof(cars, class_id=1)
+
+    assert sof == 1829
+
+
+def test_sof_of_an_uneven_field():
+    cars = make_cars(
+        make_car(0, irating=1000),
+        make_car(1, irating=2000),
+    )
+
+    sof = IRatingComponent.sof(cars, class_id=1)
+
+    assert sof == 1446
+
+
+def test_sof_leaves_out_the_other_classes():
+    cars = make_cars(
+        make_car(0, irating=2000, class_id=1),
+        make_car(1, irating=1800, class_id=2),
+        make_car(2, irating=1700, class_id=1),
+    )
+
+    sof = IRatingComponent.sof(cars, class_id=1)
+
+    assert sof == 1845
+
+
+def test_sof_leaves_out_drivers_without_an_irating():
+    cars = make_cars(
+        make_car(0, irating=2000),
+        make_car(1, irating=1700),
+        make_car(2, irating=0),
+    )
+
+    sof = IRatingComponent.sof(cars, class_id=1)
+
+    assert sof == 1845
+
+
+def test_sof_is_zero_if_no_driver_has_an_irating():
+    cars = make_cars(make_car(0, irating=0))
+
+    sof = IRatingComponent.sof(cars, class_id=1)
+
+    assert sof == 0
+
+
+def test_sof_is_none_with_an_ai_driver():
+    cars = make_cars(
+        make_car(0, irating=2000),
+        make_car(1, irating=0, is_ai=True),
+    )
+
+    sof = IRatingComponent.sof(cars, class_id=1)
+
+    assert sof is None

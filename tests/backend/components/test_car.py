@@ -1,7 +1,7 @@
 import pytest
 
 from backend.components.car import CarComponent, CarContext
-from car_factory import make_driver, make_pace_car
+from car_factory import make_car, make_cars, make_driver, make_pace_car
 
 
 # --- race_cars ---
@@ -11,6 +11,7 @@ def test_race_cars_take_the_driver_and_the_telemetry_of_the_car():
     driver = {
         "CarIdx": 0,
         "CarIsPaceCar": 0,
+        "CarIsAI": 1,
         "CarNumber": "07",
         "UserName": "Name Lastname",
         "IRating": 2000,
@@ -40,6 +41,7 @@ def test_race_cars_take_the_driver_and_the_telemetry_of_the_car():
             lap_dist_pct=0.5,
             est_time=115.36,
             is_on_pit_road=True,
+            is_ai=True,
         )
     }
 
@@ -66,6 +68,31 @@ def test_race_cars_of_an_empty_session():
     assert CarComponent.race_cars(
         drivers=[], lap_dist_pcts=[], est_times=[], on_pit_road=[]
     ) == {}
+
+
+# --- has_ai_drivers ---
+
+
+def test_has_ai_drivers_with_an_ai_driver():
+    cars = make_cars(
+        make_car(0, is_ai=False),
+        make_car(1, is_ai=True),
+    )
+
+    result = CarComponent.has_ai_drivers(cars)
+
+    assert result is True
+
+
+def test_has_ai_drivers_without_ai_drivers():
+    cars = make_cars(
+        make_car(0, is_ai=False),
+        make_car(1, is_ai=False),
+    )
+
+    result = CarComponent.has_ai_drivers(cars)
+
+    assert result is False
 
 
 # --- is_pace_car ---

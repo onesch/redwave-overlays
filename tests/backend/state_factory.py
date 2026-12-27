@@ -18,7 +18,12 @@ def make_state(**overrides) -> IRSDKState:
     """
     values = {
         "driver_info": {"Drivers": []},
-        "weekend_info": {"SessionID": 1, "TrackID": 1, "TrackLength": "4.0 km"},
+        "weekend_info": {
+            "SessionID": 1,
+            "Official": 1,
+            "TrackID": 1,
+            "TrackLength": "4.0 km",
+        },
         "session_info": {
             "CurrentSessionNum": 0,
             "Sessions": [
@@ -66,6 +71,7 @@ def make_session(**overrides) -> SessionContext:
     """
     values = {
         "session_id": 1,
+        "is_official": True,
         "session_num": 0,
         "current_session": {
             "SessionType": "Race",

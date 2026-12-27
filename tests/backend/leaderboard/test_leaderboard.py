@@ -90,7 +90,7 @@ def car_index_state():
                 make_pace_car(3),
             ],
         },
-        weekend_info={"SessionID": 1, "TrackID": 123},
+        weekend_info={"SessionID": 1, "Official": 1, "TrackID": 123},
         player_car_idx=2,
         session_time=100.0,
         session_time_total=1800.0,
@@ -136,6 +136,45 @@ def test_build_context_takes_the_sof_of_the_player_class(
     assert ctx.sof == 1700
 
 
+def test_build_context_has_no_irating_deltas_in_an_unofficial_race(
+    mock_service, mock_state
+):
+    state = mock_state(
+        weekend_info={"SessionID": 1, "Official": 0, "TrackID": 123}
+    )
+
+    ctx = mock_service._build_context(state)
+
+    assert ctx.irating_deltas == {}
+
+
+def test_build_context_keeps_the_sof_in_an_unofficial_race(
+    mock_service, mock_state
+):
+    state = mock_state(
+        weekend_info={"SessionID": 1, "Official": 0, "TrackID": 123}
+    )
+
+    ctx = mock_service._build_context(state)
+
+    assert ctx.sof == 1829
+
+
+def test_build_context_has_no_sof_with_ai_drivers(mock_service, mock_state):
+    state = mock_state(
+        driver_info={
+            "Drivers": [
+                make_driver(0, IRating=2000),
+                make_driver(1, IRating=0, CarIsAI=1),
+            ],
+        },
+    )
+
+    ctx = mock_service._build_context(state)
+
+    assert ctx.sof is None
+
+
 def test_build_context_binds_the_time_line_to_the_player_class(
     mock_service, car_index_state
 ):
@@ -178,7 +217,8 @@ def test_build_context_ends_the_out_label_by_the_session_time(
     "changes",
     [
         {"session_num": 2},                                   # another session
-        {"weekend_info": {"SessionID": 2, "TrackID": 123}},   # another event
+        # another event
+        {"weekend_info": {"SessionID": 2, "Official": 1, "TrackID": 123}},
         {"session_time": 0.5},                                # restart
     ],
 )
@@ -226,7 +266,8 @@ def test_build_context_keeps_the_fastest_lap_of_a_car_that_left(
     "changes",
     [
         {"session_num": 2},                                   # another session
-        {"weekend_info": {"SessionID": 2, "TrackID": 123}},   # another event
+        # another event
+        {"weekend_info": {"SessionID": 2, "Official": 1, "TrackID": 123}},
         {"session_time": 0.5},                                # restart
     ],
 )
@@ -380,7 +421,7 @@ def test_build_session_progress_uses_the_reference_lap_without_a_best_lap(
     assert data["time_total"] == "~00:13m"
 
 
-# --- _build_irating_cars, _calculate_sof ---
+# --- _build_irating_cars ---
 
 
 def test_build_irating_cars_skip_drivers_without_irating():
@@ -403,39 +444,6 @@ def test_build_irating_cars_keep_cars_without_a_place():
     )
 
     assert cars == [CarIRatingContext(0, 2000, class_id=1, place=None)]
-
-
-IRATING_CARS = [
-    CarIRatingContext(0, 2000, class_id=1, place=1),
-    CarIRatingContext(1, 1800, class_id=2, place=1),
-    CarIRatingContext(2, 1700, class_id=1, place=None),
-]
-
-
-def test_calculate_sof_counts_every_car_in_a_single_class_session():
-    # The cars without a place are counted too.
-    sof = LeaderboardService._calculate_sof(
-        IRATING_CARS, player_class_id=1, multiclass=False
-    )
-
-    assert sof == 1829
-
-
-def test_calculate_sof_counts_the_player_class_in_multiclass():
-    # The player is in class 1: cars 0 and 2.
-    sof = LeaderboardService._calculate_sof(
-        IRATING_CARS, player_class_id=1, multiclass=True
-    )
-
-    assert sof == 1845
-
-
-def test_calculate_sof_is_zero_without_cars():
-    sof = LeaderboardService._calculate_sof(
-        [], player_class_id=1, multiclass=False
-    )
-
-    assert sof == 0
 
 
 # --- _build_car_data ---

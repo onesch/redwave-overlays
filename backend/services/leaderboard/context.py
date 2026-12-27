@@ -44,9 +44,9 @@ class LeaderboardContext:
             iRating change of every car if the race ended now, keyed by car
             index; only the placed cars with an iRating
             (see IRatingComponent.deltas).
-        sof (int):
-            Strength of Field of the player's race, of the player's class in
-            a multiclass session.
+        sof (int | None):
+            Strength of Field of the player's car class, None if the session
+            has AI drivers (see IRatingComponent.sof).
         lap_deltas (dict[int, int]):
             Whole laps every car is ahead (positive) or behind (negative) of
             the player, keyed by car index (see LapRelationComponent).
@@ -77,7 +77,7 @@ class LeaderboardContext:
     session_fastest_lap: float | None
     class_fastest_laps: dict[int, float | None]
     irating_deltas: dict[int, int]
-    sof: int
+    sof: int | None
     lap_deltas: dict[int, int]
     neighbors_ahead: list[NeighborContext]
     neighbors_behind: list[NeighborContext]

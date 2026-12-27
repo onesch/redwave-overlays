@@ -354,7 +354,8 @@ export class LeaderboardRenderer extends BaseRenderer {
 
     updateStrengthOfField(sof) {
         const sofElement = this.document.getElementById('sof');
-        sofElement.textContent = sof || '--';
+        // Null in a session with AI drivers, 0 without drivers with an iRating.
+        sofElement.textContent = sof || '----';
     }
 
     updateSessionTime(current_time, total_time) {

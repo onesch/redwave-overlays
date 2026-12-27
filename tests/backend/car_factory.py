@@ -10,6 +10,7 @@ def make_driver(idx: int, **overrides) -> dict[str, Any]:
     return {
         "CarIdx": idx,
         "CarIsPaceCar": 0,
+        "CarIsAI": 0,
         "CarNumber": str(idx),
         "UserName": f"Driver{idx}",
         "IRating": 2000,
@@ -48,6 +49,7 @@ def make_car(idx: int = 0, **overrides) -> CarContext:
         "lap_dist_pct": 0.5,
         "est_time": 50.0,
         "is_on_pit_road": False,
+        "is_ai": False,
         **overrides,
     }
     return CarContext(idx=idx, **values)

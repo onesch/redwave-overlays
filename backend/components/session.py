@@ -21,6 +21,7 @@ class SessionContext:
 
         SessionContext(
             session_id=0,                 # WeekendInfo.SessionID
+            is_official=False,            # WeekendInfo.Official
             session_num=2,                # SessionNum
             current_session={             # SessionInfo.Sessions[2]
                 "SessionType": "Race", "SessionLaps": "unlimited",
@@ -36,6 +37,9 @@ class SessionContext:
         session_id (int):
             Event of the session (WeekendInfo.SessionID), 0 in offline
             sessions.
+        is_official (bool):
+            Whether the event is official (WeekendInfo.Official). The
+            practice of an official series is official too.
         session_num (int):
             Session of the event (SessionNum): the index of the practice,
             the qualify or the race in SessionInfo.Sessions.
@@ -54,6 +58,7 @@ class SessionContext:
     """
 
     session_id: int
+    is_official: bool
     session_num: int
     current_session: dict[str, Any]
     session_state: int
@@ -65,8 +70,8 @@ class SessionContext:
 class SessionComponent:
     """
     The current session of SessionInfo: which session runs now, whether it
-    has changed, how long it runs, how long it lasts in time and laps and how
-    they are shown.
+    has changed, whether it counts for iRating, how long it runs, how long it
+    lasts in time and laps and how they are shown.
 
     is_changed() keeps the last session seen and elapsed_time() the start of
     the race, so every service that uses them has its own instance; the other
@@ -93,11 +98,13 @@ class SessionComponent:
         Examples:
             ```
             state.weekend_info["SessionID"] = 0
+            state.weekend_info["Official"]   = 0
             state.session_num                = 2
             state.session_info               = {"CurrentSessionNum": 2, "Sessions": [..., race]}
 
             session(state) >>> SessionContext(
-                session_id=0, session_num=2, current_session=race,
+                session_id=0, is_official=False, session_num=2,
+                current_session=race,
                 session_state=state.session_state, session_time=state.session_time,
                 session_time_total=state.session_time_total,
                 session_time_remain=state.session_time_remain,
@@ -111,6 +118,7 @@ class SessionComponent:
         """
         return SessionContext(
             session_id=state.weekend_info["SessionID"],
+            is_official=state.weekend_info["Official"] == 1,
             session_num=state.session_num,
             current_session=cls.current_session(state.session_info),
             session_state=state.session_state,
@@ -259,6 +267,39 @@ class SessionComponent:
             The current session.
         """
         return session_info["Sessions"][session_info["CurrentSessionNum"]]
+
+    @staticmethod
+    def is_irating_session(session: SessionContext) -> bool:
+        """
+        Return True if the session is eligible for iRating calculation.
+
+        Only official races, qualifying sessions, and warmups count.
+
+        Examples:
+            ```
+            Official, SessionType:
+
+            1, "Race"            >>> True
+            1, "Lone Qualify"    >>> True
+            1, "Open Qualify"    >>> True
+            1, "Warmup"          >>> True
+            1, "Practice"        >>> False
+            0, "Race"            >>> False  # Hosted or offline session
+            ```
+        Args:
+            session: The session of the snapshot.
+
+        Returns:
+            True if the session is official and has an eligible session type.
+        """
+        session_type = session.current_session["SessionType"]
+
+        return session.is_official and session_type in {
+            "Race",
+            "Lone Qualify",
+            "Open Qualify",
+            "Warmup",
+        }
 
     @staticmethod
     def race_time_by_laps(

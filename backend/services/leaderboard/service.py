@@ -100,10 +100,8 @@ class LeaderboardService(BaseService):
             places=places,
             session_fastest_lap=LapTimeComponent.fastest_lap(best_lap_times),
             class_fastest_laps=self._class_fastest_laps(best_lap_times, cars),
-            irating_deltas=IRatingComponent.deltas(irating_cars),
-            sof=self._calculate_sof(
-                irating_cars, cars[player_car_idx].class_id, multiclass
-            ),
+            irating_deltas=IRatingComponent.deltas(irating_cars, session),
+            sof=IRatingComponent.sof(cars, cars[player_car_idx].class_id),
             lap_deltas=LapRelationComponent.compute(
                 laps=laps_started,
                 lap_dist_pcts=state.car_idx_lap_dist_pct,
@@ -434,7 +432,7 @@ class LeaderboardService(BaseService):
         """
         Collect the iRating data of the cars whose driver has an iRating.
 
-        Used for the iRating changes and the SOF.
+        The result is the input of IRatingComponent.deltas.
 
         Examples:
             ```
@@ -469,37 +467,6 @@ class LeaderboardService(BaseService):
             )
 
         return irating_cars
-
-    @staticmethod
-    def _calculate_sof(
-        cars: list[CarIRatingContext],
-        player_class_id: int,
-        multiclass: bool,
-    ) -> int:
-        """
-        Return the Strength of Field of the player's race.
-
-        In a multiclass session only the player's class is counted. Cars
-        without a place are counted too.
-
-        Examples:
-            ```
-            Single class:  2000, 1800, 2500                >>> 2081
-            Multiclass:    GT3 (player) 2000, 1800,
-                           LMP2 2500                       >>> 1897  # GT3 only
-            ```
-        Args:
-            cars: iRating data of the cars (see _build_irating_cars).
-            player_class_id: Car class of the player (CarClassID).
-            multiclass: Whether the session has more than one car class.
-
-        Returns:
-            The SOF, 0 without drivers with an iRating.
-        """
-        if multiclass:
-            cars = [car for car in cars if car.class_id == player_class_id]
-
-        return IRatingComponent.sof([car.irating for car in cars])
 
     @staticmethod
     def _build_session_progress(ctx: LeaderboardContext) -> dict[str, Any]:

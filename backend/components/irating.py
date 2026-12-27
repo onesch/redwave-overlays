@@ -1,6 +1,9 @@
 import math
 from dataclasses import dataclass
 
+from backend.components.car import CarComponent, CarContext
+from backend.components.session import SessionComponent, SessionContext
+
 # The iRacing rating formula, after:
 # https://github.com/arrecio/ircalculator
 # https://github.com/Turbo87/irating-rs
@@ -46,8 +49,8 @@ class CarIRatingContext:
 
 class IRatingComponent:
     """
-    iRating of the drivers: the change if the race ended now and the
-    Strength of Field.
+    iRating calculations: the iRating change of every driver if the race
+    ended now and the Strength of Field (SOF).
     """
 
     @staticmethod
@@ -113,7 +116,11 @@ class IRatingComponent:
         return deltas
 
     @classmethod
-    def deltas(cls, cars: list[CarIRatingContext]) -> dict[int, int]:
+    def deltas(
+        cls,
+        cars: list[CarIRatingContext],
+        session: SessionContext,
+    ) -> dict[int, int]:
         """
         Return the iRating change of every car if the race ended now.
 
@@ -128,14 +135,23 @@ class IRatingComponent:
                 CarIRatingContext(3, 1600, class_id=2, place=None),
             ]
 
-            deltas(cars) >>> {2: 56, 0: -55, 1: 1}
+            deltas(cars, official_race)     >>> {2: 56, 0: -55, 1: 1}
+            deltas(cars, official_practice) >>> {}
+            deltas(cars, hosted_race)       >>> {}
             ```
         Args:
             cars: iRating data of the cars (see CarIRatingContext).
+            session: The session of the snapshot.
 
         Returns:
-            The iRating change keyed by car index.
+            The iRating points gained (positive) or lost (negative), keyed by
+                car index.
+            Empty if the session does not count for iRating
+                (see SessionComponent.is_irating_session).
         """
+        if not SessionComponent.is_irating_session(session):
+            return {}
+
         placed = sorted(
             (car for car in cars if car.place is not None),
             key=lambda car: car.place,
@@ -155,22 +171,38 @@ class IRatingComponent:
         return deltas
 
     @staticmethod
-    def sof(iratings: list[int]) -> int:
+    def sof(cars: dict[int, CarContext], class_id: int) -> int | None:
         """
-        Return the Strength of Field of a race.
+        Return the Strength of Field (SOF) of one car class.
+
+        The SOF is calculated from the iRatings of all drivers of the class.
+        Drivers without an iRating are left out.
 
         Examples:
             ```
-            sof([2000, 1800, 1700]) >>> 1829
-            sof([1000, 2000])       >>> 1446
-            sof([])                 >>> 0
+            iRatings of the race cars, class_id=4074:
+
+            4074: 2000, 1800, 1700             >>> 1829
+            4074: 2000, 1800    2523: 2500     >>> 1897    # class 4074 only
+            4074: 2000, 0 (AI driver)          >>> None
             ```
         Args:
-            iratings: iRatings of the drivers of the race.
+            cars: Race cars keyed by car index (see CarComponent.race_cars).
+            class_id: Car class to calculate the SOF for (CarClassID).
 
         Returns:
-            The SOF, 0 for a race without drivers.
+            The SOF in iRating points, or 0 if no class driver has an iRating.
+            None if the session has AI drivers.
         """
+        if CarComponent.has_ai_drivers(cars):
+            return None
+
+        # iRacing sends 0 for a driver without an iRating.
+        iratings = [
+            car.irating
+            for car in cars.values()
+            if car.class_id == class_id and car.irating > 0
+        ]
         if not iratings:
             return 0
 

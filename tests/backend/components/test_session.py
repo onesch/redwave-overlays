@@ -26,7 +26,7 @@ def race_state():
     green flag.
     """
     return make_state(
-        weekend_info={"SessionID": 0, "TrackID": 1},
+        weekend_info={"SessionID": 0, "Official": 0, "TrackID": 1},
         session_info={
             "CurrentSessionNum": 2,
             "Sessions": [
@@ -47,6 +47,7 @@ def test_session_is_read_from_the_state(race_state):
     session = SessionComponent.session(race_state)
 
     assert session.session_id == 0
+    assert session.is_official is False
     assert session.session_num == 2
     assert session.current_session == RACE
     assert session.session_state == SessionState.racing
@@ -65,6 +66,33 @@ def test_current_session_returns_the_session_by_current_session_num():
     }
 
     assert SessionComponent.current_session(session_info) == {"SessionType": "Race"}
+
+
+# --- is_irating_session ---
+
+
+@pytest.mark.parametrize(
+    "is_official,session_type,expected",
+    [
+        (True, "Race", True),
+        (True, "Lone Qualify", True),
+        (True, "Open Qualify", True),
+        # The practice of an official series is official too.
+        (True, "Practice", False),
+        (True, "Warmup", True),
+        # Hosted and offline events.
+        (False, "Race", False),
+        (False, "Lone Qualify", False),
+    ],
+)
+def test_is_irating_session(is_official, session_type, expected):
+    session = make_session(
+        is_official=is_official, current_session={"SessionType": session_type}
+    )
+
+    result = SessionComponent.is_irating_session(session)
+
+    assert result is expected
 
 
 # --- race_time_by_laps, total_time, total_laps ---

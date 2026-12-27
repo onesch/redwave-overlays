@@ -49,7 +49,9 @@ def test_build_context_new_session_id_is_new(mock_service, mock_state):
     mock_service._build_context(mock_state())
 
     ctx = mock_service._build_context(
-        mock_state(weekend_info={"SessionID": 999999999, "TrackID": 123})
+        mock_state(
+            weekend_info={"SessionID": 999999999, "Official": 1, "TrackID": 123}
+        )
     )
 
     assert ctx.is_session_changed is True

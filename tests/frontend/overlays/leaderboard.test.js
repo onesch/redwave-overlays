@@ -218,6 +218,25 @@ test('LeaderboardRenderer shows the session laps as sent by the backend', async 
   assert.equal(document.getElementById('laps-total').textContent, '--');
 });
 
+test('LeaderboardRenderer shows the SOF, the placeholder without one', async () => {
+  const { FakeDocument } = require('../helpers/dom');
+  const { LeaderboardRenderer } = await import(LEADERBOARD_RENDERER);
+
+  const document = new FakeDocument({ sof: '' });
+  const renderer = new LeaderboardRenderer(document);
+
+  renderer.updateStrengthOfField(1829);
+  assert.equal(document.getElementById('sof').textContent, 1829);
+
+  // The backend sends null in a session with AI drivers.
+  renderer.updateStrengthOfField(null);
+  assert.equal(document.getElementById('sof').textContent, '----');
+
+  // No drivers with an iRating.
+  renderer.updateStrengthOfField(0);
+  assert.equal(document.getElementById('sof').textContent, '----');
+});
+
 test('LeaderboardRenderer shows the iRating delta sent with the car', async () => {
   const { FakeDocument } = require('../helpers/dom');
   const { LeaderboardRenderer } = await import(LEADERBOARD_RENDERER);

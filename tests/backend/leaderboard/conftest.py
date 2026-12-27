@@ -48,15 +48,15 @@ def make_drivers(car_1_class_id: int = 1) -> list[dict]:
 @pytest.fixture
 def mock_state() -> Callable[..., IRSDKState]:
     """
-    Returns a factory of the IRSDKState of the mocked session: the race of
-    10 laps, 100 s in and 60 s after the green flag, three cars; the player
-    is car 0. The overrides are named like the IRSDKState fields.
+    Returns a factory of the IRSDKState of the mocked session: the official
+    race of 10 laps, 100 s in and 60 s after the green flag, three cars; the
+    player is car 0. The overrides are named like the IRSDKState fields.
     """
 
     def _make_state(**overrides) -> IRSDKState:
         values = {
             "driver_info": {"Drivers": make_drivers()},
-            "weekend_info": {"SessionID": 1, "TrackID": 123},
+            "weekend_info": {"SessionID": 1, "Official": 1, "TrackID": 123},
             "session_info": {
                 "CurrentSessionNum": 1,
                 "Sessions": [

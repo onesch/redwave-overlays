@@ -30,7 +30,11 @@ def mock_state() -> Callable[..., IRSDKState]:
                     make_driver(1, CarNumber="8"),
                 ]
             },
-            "weekend_info": {"SessionID": 1234567890, "TrackID": 123},
+            "weekend_info": {
+                "SessionID": 1234567890,
+                "Official": 1,
+                "TrackID": 123,
+            },
             "session_num": 0,
             "session_time": 100.0,
             "player_car_idx": 0,
