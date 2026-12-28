@@ -68,6 +68,26 @@ def test_current_session_returns_the_session_by_current_session_num():
     assert SessionComponent.current_session(session_info) == {"SessionType": "Race"}
 
 
+# --- is_lone_qualify ---
+
+
+@pytest.mark.parametrize(
+    "session_type,expected",
+    [
+        ("Lone Qualify", True),
+        ("Open Qualify", False),
+        ("Practice", False),
+        ("Race", False),
+    ],
+)
+def test_is_lone_qualify(session_type, expected):
+    session = make_session(current_session={"SessionType": session_type})
+
+    result = SessionComponent.is_lone_qualify(session)
+
+    assert result is expected
+
+
 # --- is_irating_session ---
 
 

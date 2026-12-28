@@ -70,8 +70,9 @@ class SessionContext:
 class SessionComponent:
     """
     The current session of SessionInfo: which session runs now, whether it
-    has changed, whether it counts for iRating, how long it runs, how long it
-    lasts in time and laps and how they are shown.
+    has changed, whether it is a lone qualify, whether it counts for iRating,
+    how long it runs, how long it lasts in time and laps and how they are
+    shown.
 
     is_changed() keeps the last session seen and elapsed_time() the start of
     the race, so every service that uses them has its own instance; the other
@@ -252,6 +253,19 @@ class SessionComponent:
             The current session.
         """
         return session_info["Sessions"][session_info["CurrentSessionNum"]]
+
+    @staticmethod
+    def is_lone_qualify(session: SessionContext) -> bool:
+        """
+        Return True if every driver qualifies alone on the track.
+
+        Args:
+            session: The session of the snapshot.
+
+        Returns:
+            True for the SessionType "Lone Qualify".
+        """
+        return session.current_session["SessionType"] == "Lone Qualify"
 
     @staticmethod
     def is_irating_session(session: SessionContext) -> bool:

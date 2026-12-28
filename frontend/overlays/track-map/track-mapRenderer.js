@@ -332,6 +332,8 @@ export class TrackMapRenderer extends BaseRenderer {
             return;
         }
 
+        this._removeMissingCars(cars ?? []);
+
         for (const car of cars ?? []) {
             if (this._isCarInactiveAndRemove(car)) {
                 continue;
@@ -350,6 +352,17 @@ export class TrackMapRenderer extends BaseRenderer {
 
     // Remove cars that are no longer on the track
     // (lap_dist_pct is -1 for a car that is not on the track).
+    _removeMissingCars(cars) {
+        const sentIdxs = new Set(cars.map(car => String(car.car_idx)));
+
+        for (const [idx, carDiv] of Object.entries(this.cars)) {
+            if (!sentIdxs.has(idx)) {
+                carDiv.remove();
+                delete this.cars[idx];
+            }
+        }
+    }
+
     _isCarInactiveAndRemove(car) {
         if (car.lap_dist_pct === -1) {
             const carDiv = this.cars[car.car_idx];

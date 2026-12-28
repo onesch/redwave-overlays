@@ -39,13 +39,22 @@ class TrackMapService(BaseService):
             est_times=state.car_idx_est_time,
             on_pit_road=state.car_idx_on_pit_road,
         )
-        is_session_changed = self.session.is_changed(
-            SessionComponent.session(state)
-        )
+        session = SessionComponent.session(state)
+        is_session_changed = self.session.is_changed(session)
+        multiclass = CarClassComponent.is_multiclass(cars)
+
+        # The player is alone on the track in a lone qualify.
+        # Only the player's car is sent to the frontend.
+        if SessionComponent.is_lone_qualify(session):
+            cars = {
+                idx: car
+                for idx, car in cars.items()
+                if idx == state.player_car_idx
+            }
 
         return TrackMapContext(
             cars=cars,
-            multiclass=CarClassComponent.is_multiclass(cars),
+            multiclass=multiclass,
             player_car_idx=state.player_car_idx,
             lap_deltas=LapRelationComponent.compute(
                 laps=LapRelationComponent.normalize_laps(state.car_idx_lap),

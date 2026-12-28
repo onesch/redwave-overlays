@@ -19,7 +19,11 @@ def mock_state() -> Callable[..., IRSDKState]:
     def _make_state(**overrides) -> IRSDKState:
         values = {
             "driver_info": {"Drivers": [make_driver(0), make_driver(1)]},
-            "weekend_info": {"TrackLength": "3.9927 km"},
+            "weekend_info": {
+                "SessionID": 1,
+                "Official": 1,
+                "TrackLength": "3.9927 km",
+            },
             "player_car_idx": 0,
             "car_idx_lap_dist_pct": [0.50, 0.51],
             "car_idx_est_time": [50.0, 51.0],

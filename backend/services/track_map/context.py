@@ -12,7 +12,8 @@ class TrackMapContext:
     Attributes:
         cars (dict[int, CarContext]):
             Race cars keyed by car index, without the pace car
-            (see CarComponent.race_cars).
+            (see CarComponent.race_cars). Only the player's car in a lone
+            qualify.
         multiclass (bool):
             Whether the session contains multiple car classes.
         player_car_idx (int):

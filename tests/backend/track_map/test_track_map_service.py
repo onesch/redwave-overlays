@@ -84,6 +84,21 @@ def test_build_context_ignores_pace_car_class(mock_service, mock_state):
     assert list(ctx.cars) == [0, 1]
 
 
+def test_build_context_has_only_the_player_in_a_lone_qualify(
+    mock_service, mock_state
+):
+    state = mock_state(
+        session_info={
+            "CurrentSessionNum": 0,
+            "Sessions": [{"SessionType": "Lone Qualify"}],
+        },
+    )
+
+    ctx = mock_service._build_context(state)
+
+    assert list(ctx.cars) == [0]
+
+
 # --- _build_car_data ---
 
 

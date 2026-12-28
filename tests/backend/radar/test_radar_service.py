@@ -97,6 +97,19 @@ def test_build_context_has_no_severity_for_the_cars_out_of_range(
     assert (ctx.ahead_severity, ctx.behind_severity) == (None, None)
 
 
+def test_build_context_returns_none_in_a_lone_qualify(mock_service, mock_state):
+    state = mock_state(
+        session_info={
+            "CurrentSessionNum": 0,
+            "Sessions": [{"SessionType": "Lone Qualify"}],
+        },
+    )
+
+    ctx = mock_service._build_context(state)
+
+    assert ctx is None
+
+
 def test_build_context_leaves_out_the_pace_car(mock_service, mock_state):
     # The pace car at 0.5005 is closer than car 1 at 0.51.
     state = mock_state(

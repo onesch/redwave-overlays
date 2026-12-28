@@ -3,6 +3,7 @@ from typing import Any
 from backend.components.car import CarComponent
 from backend.components.lap_distance import LapDistanceComponent
 from backend.components.proximity import ProximityComponent
+from backend.components.session import SessionComponent
 from backend.services.base import BaseService
 from backend.services.irsdk.state import IRSDKState
 from backend.services.radar.context import RadarContext
@@ -14,7 +15,7 @@ class RadarService(BaseService):
     def _build_context(self, state: IRSDKState) -> RadarContext | None:
         """
         Returns RadarContext with up-to-date radar data, None while the
-        player is not in the driver list yet.
+        player is not in the driver list yet and in a lone qualify.
         Overridden method from BaseService.
         """
         cars = CarComponent.race_cars(
@@ -23,7 +24,13 @@ class RadarService(BaseService):
             est_times=state.car_idx_est_time,
             on_pit_road=state.car_idx_on_pit_road,
         )
-        if state.player_car_idx not in cars:
+        session = SessionComponent.session(state)
+
+        # Nothing to show without the player or in a lone qualify.
+        if (
+            state.player_car_idx not in cars
+            or SessionComponent.is_lone_qualify(session)
+        ):
             return None
 
         left_offset_ratio, right_offset_ratio = ProximityComponent.side_offsets(

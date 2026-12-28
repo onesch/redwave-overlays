@@ -117,6 +117,19 @@ test('TrackMapRenderer positions cars and removes them when they leave the track
   assert.equal(car.removed, true);
 });
 
+test('TrackMapRenderer removes the cars missing from the snapshot', async () => {
+  const { TrackMapRenderer } = await import(TRACK_MAP_RENDERER);
+  const renderer = new TrackMapRenderer(createTrackMapDocument());
+  renderer.setTrackType('linear');
+  const player = { car_idx: 0, car_number: '12', lap_dist_pct: 0.3, class_id: 1 };
+  const other = { car_idx: 1, car_number: '8', lap_dist_pct: 0.2, class_id: 1 };
+  renderer.renderCars([player, other], 0, false);
+
+  renderer.renderCars([player], 0, false);
+
+  assert.deepEqual(Object.keys(renderer.cars), ['0']);
+});
+
 test('TrackMapRenderer styles cars by class only in multiclass sessions', async () => {
   const { TrackMapRenderer } = await import(TRACK_MAP_RENDERER);
   const document = createTrackMapDocument();
