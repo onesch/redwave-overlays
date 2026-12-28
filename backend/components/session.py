@@ -95,21 +95,6 @@ class SessionComponent:
         """
         Return the session of the snapshot from the state of iRacing.
 
-        Examples:
-            ```
-            state.weekend_info["SessionID"] = 0
-            state.weekend_info["Official"]   = 0
-            state.session_num                = 2
-            state.session_info               = {"CurrentSessionNum": 2, "Sessions": [..., race]}
-
-            session(state) >>> SessionContext(
-                session_id=0, is_official=False, session_num=2,
-                current_session=race,
-                session_state=state.session_state, session_time=state.session_time,
-                session_time_total=state.session_time_total,
-                session_time_remain=state.session_time_remain,
-            )
-            ```
         Args:
             state: State of iRacing of the snapshot.
 
