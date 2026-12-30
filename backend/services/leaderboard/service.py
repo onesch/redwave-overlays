@@ -177,23 +177,7 @@ class LeaderboardService(BaseService):
         self,
         ctx: LeaderboardContext,
     ) -> dict[str, list[dict[str, Any]]]:
-        """
-        Build the leaderboard rows of the cars ahead of and behind the player.
-
-        Examples:
-            ```
-            ctx.neighbors_ahead  = [NeighborContext(idx=2, ...)]
-            ctx.neighbors_behind = [NeighborContext(idx=1, ...)]
-
-            >>> {"ahead": [row of car 2], "behind": [row of car 1]}
-            ```
-        Args:
-            ctx: Leaderboard context of the current snapshot.
-
-        Returns:
-            The rows of each side, the closest first
-                (see _build_neighbor_row).
-        """
+        """Build the rows of the cars around the player, the closest first."""
         return {
             "ahead": [
                 self._build_neighbor_row(neighbor, ctx)
@@ -281,24 +265,7 @@ class LeaderboardService(BaseService):
         best_lap_times: list[float],
         cars: dict[int, CarContext],
     ) -> dict[int, float | None]:
-        """
-        Return the fastest best lap of every car class of the session.
-
-        Examples:
-            ```
-            best_lap_times = [82.0, 79.5, 90.0, -1]
-            CarClassID     = [4074, 4074, 2523, 2523]
-
-            >>> {4074: 79.5, 2523: 90.0}
-            ```
-        Args:
-            best_lap_times: Best lap by car index (CarIdxBestLapTime).
-            cars: Race cars keyed by car index (see CarComponent.race_cars).
-
-        Returns:
-            The fastest best lap keyed by CarClassID, None for a class
-                without a known lap (see LapTimeComponent.class_fastest_lap).
-        """
+        """Return the fastest known lap of every car class by CarClassID."""
         return {
             class_id: LapTimeComponent.class_fastest_lap(
                 best_lap_times=best_lap_times,

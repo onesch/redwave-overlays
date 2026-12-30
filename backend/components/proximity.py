@@ -28,22 +28,7 @@ class ProximityComponent:
 
     @staticmethod
     def is_nearby(dist_m: float) -> bool:
-        """
-        Return whether a car is close enough to show on the radar.
-
-        Examples:
-            ```
-            is_nearby(10.0) >>> True
-            is_nearby(15.0) >>> True     # MAX_SHOW_DIST_M is included
-            is_nearby(15.1) >>> False
-            is_nearby(-1.0) >>> False
-            ```
-        Args:
-            dist_m: Distance to the car in meters.
-
-        Returns:
-            True when the distance is between 0 and MAX_SHOW_DIST_M meters.
-        """
+        """Return True if a car is close enough to show on the radar."""
         return 0 <= dist_m <= MAX_SHOW_DIST_M
 
     @classmethod

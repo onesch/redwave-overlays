@@ -11,14 +11,6 @@ class IRSDKState:
     The values are raw, as iRacing sends them; the calculations over them
     are in the components.
 
-    Examples:
-        ```
-        state = irsdk_service.read_state()
-
-        state.player_car_idx                           >>> 3
-        state.car_idx_lap_dist_pct[3]                  >>> 0.42
-        state.driver_info["Drivers"][0]["UserName"]    >>> "Name"
-        ```
     Attributes:
         driver_info (dict[str, Any]):
             DriverInfo. Drivers has the race cars and the pace cars

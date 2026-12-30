@@ -7,16 +7,6 @@ class RadarContext:
     Data of one radar snapshot: the cars ahead, behind and beside the
     player, calculated in RadarService._build_context.
 
-    Examples:
-        ```
-        A car 5 m ahead, nothing behind or beside:
-
-        RadarContext(
-            ahead_severity="warning",
-            behind_severity=None,
-            left_offset_ratio=None, right_offset_ratio=None,
-        )
-        ```
     Attributes:
         ahead_severity (str | None):
             "danger", "warning" or "clear" for the car ahead (CarDistAhead),

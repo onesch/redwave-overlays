@@ -14,12 +14,6 @@ class NeighborContext:
     Built by NeighborsComponent. The car itself is read by `idx` from the
     cars of the snapshot (see CarComponent.race_cars).
 
-    Examples:
-        ```
-        Lap of 230.0 s, the player at 0.50 and car 5 at 0.40:
-
-        NeighborContext(idx=5, gap_pct=-0.1, gap_seconds=-23.0)
-        ```
     Attributes:
         idx (int):
             Car index of the car (CarIdx).
@@ -52,24 +46,9 @@ class NeighborsComponent:
         per_side: int,
     ) -> tuple[list[NeighborContext], list[NeighborContext]]:
         """
-        Return the closest cars ahead of and behind the player.
+        Return the cars ahead of and behind the player, the closest first.
 
-        Examples:
-            ```
-            20 cars in the race, the player is one of them, per_side = 3.
-
-            collect  >>> 11 ahead, 8 behind
-            sort     >>> the closest first
-            choose   >>> 3 ahead, 3 behind
-            ```
-        Args:
-            player: Car of the player.
-            cars: Race cars keyed by car index (see CarComponent.race_cars).
-            time_line: Time line of the player's car, for the time gaps.
-            per_side: How many cars to return on each side at most.
-
-        Returns:
-            Neighbors ahead and behind, the closest first.
+        Each side has at most `per_side` cars.
         """
         ahead, behind = cls._collect(player, cars, time_line)
 

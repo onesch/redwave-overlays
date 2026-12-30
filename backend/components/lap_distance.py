@@ -8,24 +8,10 @@ class LapDistanceComponent:
     @staticmethod
     def is_valid_lap_dist(lap_dist_pct: float) -> bool:
         """
-        Return True when a lap distance can be used for distance math.
+        Return True if a lap distance can be used for distance math.
 
-        iRacing sends a negative CarIdxLapDistPct (usually -1) for a car
-        that is not on the track: in the garage, being towed or disconnected.
-        Not the same as IsOnTrack, which tells whether the player is in the
-        car.
-
-        Examples:
-            ```
-            is_valid_lap_dist(0.0)   >>> True     # on the S/F line
-            is_valid_lap_dist(0.73)  >>> True
-            is_valid_lap_dist(-1)    >>> False    # not on the track
-            ```
-        Args:
-            lap_dist_pct: Lap distance of a car (CarIdxLapDistPct).
-
-        Returns:
-            True from 0.0 up, False for a car off the track.
+        iRacing sends a negative CarIdxLapDistPct (usually -1) for a car that
+        is not on the track: in the garage, being towed or disconnected.
         """
         return lap_dist_pct >= 0
 

@@ -14,25 +14,6 @@ class CarContext:
     Only the values of iRacing are stored here. The values calculated by an
     overlay (the place, the gaps, the pit label) stay in its own context.
 
-    Examples:
-        ```
-        A GT3 Ferrari halfway around Le Mans:
-
-        CarContext(
-            idx=3,                     # DriverInfo.Drivers[i].CarIdx
-            number="12",               # DriverInfo.Drivers[i].CarNumber
-            user_name="Name Lastname", # DriverInfo.Drivers[i].UserName
-            irating=2000,              # DriverInfo.Drivers[i].IRating
-            license="A 4.99",          # DriverInfo.Drivers[i].LicString
-            class_id=4074,             # DriverInfo.Drivers[i].CarClassID
-            class_color=0xFF0000,      # DriverInfo.Drivers[i].CarClassColor
-            est_lap_time=230.72,       # DriverInfo.Drivers[i].CarClassEstLapTime
-            lap_dist_pct=0.5,          # CarIdxLapDistPct
-            est_time=115.36,           # CarIdxEstTime
-            is_on_pit_road=False,      # CarIdxOnPitRoad
-            is_ai=False,               # DriverInfo.Drivers[i].CarIsAI
-        )
-        ```
     Attributes:
         idx (int):
             Car index of the car (CarIdx), its place in the CarIdx* arrays.
@@ -149,41 +130,10 @@ class CarComponent:
 
     @staticmethod
     def has_ai_drivers(cars: dict[int, CarContext]) -> bool:
-        """
-        Return True if at least one race car has an AI driver.
-
-        Examples:
-            ```
-            CarIsAI of the race cars:
-
-            [0, 0, 0]    >>> False
-            [0, 1, 1]    >>> True     # the player against AI drivers
-            ```
-        Args:
-            cars: Race cars keyed by car index (see race_cars).
-
-        Returns:
-            True if CarIsAI is set for any car.
-        """
+        """Return True if at least one race car has an AI driver."""
         return any(car.is_ai for car in cars.values())
 
     @staticmethod
     def is_pace_car(driver: dict[str, Any]) -> bool:
-        """
-        Return True when a DriverInfo.Drivers entry is the pace car.
-
-        iRacing sends CarIsPaceCar 1 for the pace car and 0 for the other
-        cars.
-
-        Examples:
-            ```
-            is_pace_car({"UserName": "Pace Car", "CarIsPaceCar": 1})      >>> True
-            is_pace_car({"UserName": "Name Lastname", "CarIsPaceCar": 0}) >>> False
-            ```
-        Args:
-            driver: A DriverInfo.Drivers entry.
-
-        Returns:
-            True when flagged by CarIsPaceCar.
-        """
+        """Return True if a DriverInfo.Drivers entry is the pace car."""
         return driver["CarIsPaceCar"] == 1

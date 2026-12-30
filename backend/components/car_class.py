@@ -14,49 +14,16 @@ class CarClassComponent:
     @staticmethod
     def is_multiclass(cars: dict[int, CarContext]) -> bool:
         """
-        Return True when the session has more than one car class.
+        Return True if the session has more than one car class.
 
-        Only the race cars are counted, without the pace car. Class 0
-        counts as a class too: every car of an AI session without classes has it.
-
-        Examples:
-            ```
-            CarClassID of the race cars:
-
-            [4074, 4074, 4074]    >>> False    # GT3 only
-            [4074, 4074, 2523]    >>> True     # GT3 and LMP2
-            [0, 0]                >>> False    # AI session
-            ```
-        Args:
-            cars: Race cars keyed by car index (see CarComponent.race_cars).
-
-        Returns:
-            True if more than one CarClassID is present.
+        Class 0 counts too: every car of an AI session without classes has it.
         """
         class_ids = {car.class_id for car in cars.values()}
         return len(class_ids) > 1
 
     @staticmethod
     def is_same_class(reference_class_id: int, target_class_id: int) -> bool:
-        """
-        Return True when two cars race in the same car class.
-
-        Calculations that rely on cars sharing the class (TimeGapComponent)
-        use it to choose how to compare the cars.
-
-        Examples:
-            ```
-            is_same_class(4074, 4074) >>> True
-            is_same_class(4074, 2523) >>> False    # GT3 and LMP2
-            is_same_class(0, 0)       >>> True     # one car without classes
-            ```
-        Args:
-            reference_class_id: Car class of the reference car (CarClassID).
-            target_class_id: Car class of the target car (CarClassID).
-
-        Returns:
-            True when the class ids are equal.
-        """
+        """Return True if two cars race in the same car class."""
         return reference_class_id == target_class_id
 
     @staticmethod

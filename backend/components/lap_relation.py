@@ -21,18 +21,7 @@ class LapRelationComponent:
         Return the lap counts by car index with -1 replaced by 0.
 
         iRacing sends -1 in CarIdxLap for a car that is not in the session
-        world; it counts as on lap 0. A car that is not on the track is left
-        out of the lap relations by its lap distance (see compute).
-
-        Examples:
-            ```
-            normalize_laps([5, -1, 3])  >>> [5, 0, 3]
-            ```
-        Args:
-            raw_laps: Lap counts by car index (CarIdxLap).
-
-        Returns:
-            Lap counts from 0 up, one per car index.
+        world.
         """
         return [max(lap, 0) for lap in raw_laps]
 

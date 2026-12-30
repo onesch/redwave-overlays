@@ -14,25 +14,6 @@ class SessionContext:
 
     Built once per snapshot from the state (see SessionComponent.session).
 
-    Examples:
-        ```
-        The race of 5 minutes of an offline event, 110 s after the green
-        flag:
-
-        SessionContext(
-            session_id=0,                 # WeekendInfo.SessionID
-            is_official=False,            # WeekendInfo.Official
-            session_num=2,                # SessionNum
-            current_session={             # SessionInfo.Sessions[2]
-                "SessionType": "Race", "SessionLaps": "unlimited",
-                "SessionTime": "300.0000 sec", ...
-            },
-            session_state=4,              # SessionState: racing
-            session_time=210.6,           # SessionTime
-            session_time_total=300.0,     # SessionTimeTotal
-            session_time_remain=190.0,    # SessionTimeRemain
-        )
-        ```
     Attributes:
         session_id (int):
             Event of the session (WeekendInfo.SessionID), 0 in offline
@@ -226,32 +207,7 @@ class SessionComponent:
 
     @staticmethod
     def current_session(session_info: dict[str, Any]) -> dict[str, Any]:
-        """
-        Return the entry of SessionInfo.Sessions that runs now.
-
-        A weekend has several sessions (practice, qualify, race);
-        CurrentSessionNum is the index of the current one.
-
-        Examples:
-            ```
-            session_info = {
-                "CurrentSessionNum": 1,
-                "Sessions": [
-                    {"SessionNum": 0, "SessionType": "Practice", ...},
-                    {"SessionNum": 1, "SessionType": "Race", ...},
-                    ...,
-                ],
-                ...,
-            }
-
-            current_session(session_info) >>> {"SessionNum": 1, "SessionType": "Race", ...}
-            ```
-        Args:
-            session_info: SessionInfo from iRacing.
-
-        Returns:
-            The current session.
-        """
+        """Return the entry of SessionInfo.Sessions that runs now."""
         return session_info["Sessions"][session_info["CurrentSessionNum"]]
 
     @staticmethod

@@ -21,15 +21,6 @@ class CarIRatingContext:
     Built for the cars whose driver has an iRating (not the pace car, an AI
     driver or a spectator).
 
-    Examples:
-        ```
-        CarIRatingContext(
-            car_idx=3,          # DriverInfo.Drivers[i].CarIdx
-            irating=2150,       # DriverInfo.Drivers[i].IRating
-            class_id=4074,      # DriverInfo.Drivers[i].CarClassID
-            place=5,            # see PositionComponent.places
-        )
-        ```
     Attributes:
         car_idx (int):
             Car index of the car (CarIdx).
@@ -38,7 +29,8 @@ class CarIRatingContext:
         class_id (int):
             Car class of the car (CarClassID).
         place (int | None):
-            Place of the car in its race, None for a car without one.
+            Place of the car in its race, None for a car without one
+            (see PositionComponent.places).
     """
 
     car_idx: int

@@ -153,17 +153,7 @@ class TrackGeometryLoader:
         """
         Request the geometry from the Track Map API and validate it.
 
-        Examples:
-            ```
-            _request(252)  >>> {"points": [...], "start_finish": {...}}
-            _request(1)    >>> None    # HTTP 404, logged as a warning
-            ```
-        Args:
-            track_id: Track of the session (WeekendInfo.TrackID).
-
-        Returns:
-            The points and the start/finish line of the track, None when the
-                track is unavailable or the response is malformed.
+        Return None if the track is unavailable or the response is malformed.
         """
         url = TRACK_API_URL.format(track_id=track_id)
         try:

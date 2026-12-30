@@ -63,21 +63,7 @@ class RadarService(BaseService):
 
     @staticmethod
     def _build_side_data(offset_ratio: float | None) -> dict[str, float] | None:
-        """
-        Build the data of one side indicator.
-
-        Examples:
-            ```
-            _build_side_data(0.5)   >>> {"offset_ratio": 0.5}
-            _build_side_data(None)  >>> None    # no car on this side
-            ```
-        Args:
-            offset_ratio: Offset of the car beside the player
-                (see ProximityComponent.side_offsets), None without one.
-
-        Returns:
-            The indicator data, None for a side without a car.
-        """
+        """Build the data of one side indicator, None without a car there."""
         if offset_ratio is None:
             return None
 
