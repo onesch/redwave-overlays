@@ -57,12 +57,20 @@ def test_load_cards_data(fake_cards_file):
 
 def test_get_card_data_by_key(fake_cards_file):
     card = data_loader.get_card_data_by_key("card1")
+
     assert card["value"] == 10
-    assert data_loader.get_card_data_by_key("no_card") is None
+
+
+def test_get_card_data_by_an_unknown_key(fake_cards_file):
+    card = data_loader.get_card_data_by_key("no_card")
+
+    assert card is None
 
 
 def test_get_app_version(fake_metadata_file):
-    assert data_loader.get_app_version() == "1.0.0"
+    version = data_loader.get_app_version()
+
+    assert version == "1.0.0"
 
 
 def test_get_overlays_card_data_with_selection(fake_cards_file):

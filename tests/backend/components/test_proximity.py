@@ -24,7 +24,9 @@ from car_factory import make_car, make_cars
     ],
 )
 def test_is_nearby(dist_m, expected):
-    assert ProximityComponent.is_nearby(dist_m) is expected
+    is_nearby = ProximityComponent.is_nearby(dist_m)
+
+    assert is_nearby is expected
 
 
 # --- severity ---
@@ -42,12 +44,16 @@ def test_is_nearby(dist_m, expected):
     ],
 )
 def test_severity(dist_m, expected):
-    assert ProximityComponent.severity(dist_m) == expected
+    severity = ProximityComponent.severity(dist_m)
+
+    assert severity == expected
 
 
 @pytest.mark.parametrize("dist_m", [MAX_SHOW_DIST_M + 0.1, -1.0])
 def test_severity_is_none_when_the_car_is_not_nearby(dist_m):
-    assert ProximityComponent.severity(dist_m) is None
+    severity = ProximityComponent.severity(dist_m)
+
+    assert severity is None
 
 
 # --- _car_sides ---
@@ -66,7 +72,9 @@ def test_severity_is_none_when_the_car_is_not_nearby(dist_m):
     ],
 )
 def test_car_sides(car_left_right, expected):
-    assert ProximityComponent._car_sides(car_left_right) == expected
+    sides = ProximityComponent._car_sides(car_left_right)
+
+    assert sides == expected
 
 
 # --- side_offsets ---
@@ -191,4 +199,6 @@ def test_side_offset_skips_cars_behind_the_pit_wall(on_pit_road):
 def test_side_offset_without_another_car():
     cars = make_cars(make_car(0, lap_dist_pct=0.50))
 
-    assert ProximityComponent._side_offset(cars[0], cars, 4000.0) is None
+    offset_ratio = ProximityComponent._side_offset(cars[0], cars, 4000.0)
+
+    assert offset_ratio is None

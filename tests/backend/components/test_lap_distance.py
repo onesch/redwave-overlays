@@ -15,7 +15,9 @@ from backend.components.lap_distance import LapDistanceComponent
     ],
 )
 def test_is_valid_lap_dist(value, expected):
-    assert LapDistanceComponent.is_valid_lap_dist(value) is expected
+    is_valid = LapDistanceComponent.is_valid_lap_dist(value)
+
+    assert is_valid is expected
 
 
 # --- distance_gap ---
@@ -42,14 +44,23 @@ def test_distance_gap_returns_shortest_signed_gap(
     target_dist_pct,
     expected,
 ):
-    assert LapDistanceComponent.distance_gap(
+    distance_gap = LapDistanceComponent.distance_gap(
         reference_dist_pct, target_dist_pct
-    ) == pytest.approx(expected)
+    )
+
+    assert distance_gap == pytest.approx(expected)
 
 
-def test_distance_gap_off_the_track_returns_none():
-    assert LapDistanceComponent.distance_gap(0.5, -1) is None
-    assert LapDistanceComponent.distance_gap(-1, 0.5) is None
+def test_distance_gap_is_none_with_the_target_off_the_track():
+    distance_gap = LapDistanceComponent.distance_gap(0.5, -1)
+
+    assert distance_gap is None
+
+
+def test_distance_gap_is_none_with_the_reference_off_the_track():
+    distance_gap = LapDistanceComponent.distance_gap(-1, 0.5)
+
+    assert distance_gap is None
 
 
 # --- closest_gap ---
@@ -65,15 +76,17 @@ def test_distance_gap_off_the_track_returns_none():
     ],
 )
 def test_closest_gap(reference_dist_pct, target_dist_pcts, expected):
-    assert LapDistanceComponent.closest_gap(reference_dist_pct, target_dist_pcts) == (
-        pytest.approx(expected)
-    )
+    closest_gap = LapDistanceComponent.closest_gap(reference_dist_pct, target_dist_pcts)
+
+    assert closest_gap == pytest.approx(expected)
 
 
 def test_closest_gap_skips_targets_off_the_track():
+    closest_gap = LapDistanceComponent.closest_gap(0.0, [-1, 0.1])
+
     # Near the S/F line a car in the garage (-1) would look level with the
     # reference: -1 - 0.0 wraps to a zero gap.
-    assert LapDistanceComponent.closest_gap(0.0, [-1, 0.1]) == pytest.approx(0.1)
+    assert closest_gap == pytest.approx(0.1)
 
 
 @pytest.mark.parametrize(
@@ -88,7 +101,9 @@ def test_closest_gap_is_none_without_a_target_on_the_track(
     reference_dist_pct,
     target_dist_pcts,
 ):
-    assert LapDistanceComponent.closest_gap(reference_dist_pct, target_dist_pcts) is None
+    closest_gap = LapDistanceComponent.closest_gap(reference_dist_pct, target_dist_pcts)
+
+    assert closest_gap is None
 
 
 # --- wrap_to_nearest_lap ---
@@ -111,9 +126,9 @@ def test_closest_gap_is_none_without_a_target_on_the_track(
     ],
 )
 def test_wrap_to_nearest_lap(value, lap, expected):
-    assert LapDistanceComponent.wrap_to_nearest_lap(value, lap) == pytest.approx(
-        expected
-    )
+    difference = LapDistanceComponent.wrap_to_nearest_lap(value, lap)
+
+    assert difference == pytest.approx(expected)
 
 
 # --- track_length_m ---
@@ -128,6 +143,6 @@ def test_wrap_to_nearest_lap(value, lap, expected):
     ],
 )
 def test_track_length_m(track_length, expected):
-    assert LapDistanceComponent.track_length_m(track_length) == pytest.approx(
-        expected
-    )
+    length = LapDistanceComponent.track_length_m(track_length)
+
+    assert length == pytest.approx(expected)

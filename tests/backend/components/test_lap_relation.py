@@ -31,17 +31,23 @@ def lap_relation(**overrides) -> str | None:
 
 
 def test_same_lap():
-    assert lap_relation() == SAME_LAP
+    result = lap_relation()
+
+    assert result == SAME_LAP
 
 
 def test_car_ahead_on_higher_lap():
+    result = lap_relation(other_laps=6, other_dist_pct=0.6)
+
     # The other car is more than half a lap up the road on the next lap.
-    assert lap_relation(other_laps=6, other_dist_pct=0.6) == LAP_AHEAD
+    assert result == LAP_AHEAD
 
 
 def test_car_behind_on_lower_lap():
+    result = lap_relation(other_laps=4, other_dist_pct=0.4)
+
     # The other car is more than half a lap behind on the previous lap.
-    assert lap_relation(other_laps=4, other_dist_pct=0.4) == LAP_BEHIND
+    assert result == LAP_BEHIND
 
 
 def test_car_ahead_across_start_finish_is_not_a_lap_ahead():
@@ -120,7 +126,9 @@ def test_keeps_whole_lap_at_start_finish(other_laps, other_dist_pct, expected):
     ],
 )
 def test_normalize_laps(raw_laps, expected):
-    assert LapRelationComponent.normalize_laps(raw_laps) == expected
+    laps = LapRelationComponent.normalize_laps(raw_laps)
+
+    assert laps == expected
 
 
 # --- compute ---
@@ -192,4 +200,6 @@ def test_compute_returns_empty_relations_with_the_reference_car_off_the_track():
     ],
 )
 def test_relation_from_delta(delta, expected):
-    assert LapRelationComponent.relation(delta) == expected
+    lap_relation = LapRelationComponent.relation(delta)
+
+    assert lap_relation == expected

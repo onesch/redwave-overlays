@@ -13,7 +13,9 @@ def test_starting_positions_count_from_one():
         {"CarIdx": 2, "Position": 0, "ClassPosition": 0},
     ]
 
-    assert PositionComponent.starting_positions(results) == (
+    positions = PositionComponent.starting_positions(results)
+
+    assert positions == (
         {0: 2, 1: 3, 2: 1},
         {0: 1, 1: 2, 2: 1},
     )
@@ -25,7 +27,9 @@ def test_starting_positions_skip_a_result_without_car_idx():
         {"Position": 2, "ClassPosition": 1},
     ]
 
-    assert PositionComponent.starting_positions(results) == ({0: 2}, {0: 1})
+    positions = PositionComponent.starting_positions(results)
+
+    assert positions == ({0: 2}, {0: 1})
 
 
 def test_starting_positions_skip_missing_positions():
@@ -34,11 +38,15 @@ def test_starting_positions_skip_missing_positions():
         {"CarIdx": 1, "Position": 2, "ClassPosition": None},
     ]
 
-    assert PositionComponent.starting_positions(results) == ({1: 3}, {0: 1})
+    positions = PositionComponent.starting_positions(results)
+
+    assert positions == ({1: 3}, {0: 1})
 
 
 def test_starting_positions_are_empty_without_qualify_results():
-    assert PositionComponent.starting_positions([]) == ({}, {})
+    positions = PositionComponent.starting_positions([])
+
+    assert positions == ({}, {})
 
 
 # --- places ---
@@ -50,11 +58,14 @@ def test_starting_positions_are_empty_without_qualify_results():
         (9, {0: 2}, 9),     # classified
         (0, {0: 2}, 2),     # not classified yet: the starting position
         (0, {}, None),      # no qualifying either
+        (1, {0: 2}, 1),     # the leader
         (-1, {0: 2}, None), # the car has no place
     ],
 )
 def test_places_of_one_car(position, starting_positions, expected):
-    assert PositionComponent.places([position], starting_positions) == [expected]
+    places = PositionComponent.places([position], starting_positions)
+
+    assert places == [expected]
 
 
 def test_places_resolve_every_car():
@@ -62,13 +73,12 @@ def test_places_resolve_every_car():
     positions = [3, 0, -1, 0]
     starting_positions = {1: 2, 2: 4}
 
-    assert PositionComponent.places(positions, starting_positions) == [
-        3,
-        2,
-        None,
-        None,
-    ]
+    places = PositionComponent.places(positions, starting_positions)
+
+    assert places == [3, 2, None, None]
 
 
 def test_places_are_empty_without_positions():
-    assert PositionComponent.places([], {0: 1}) == []
+    places = PositionComponent.places([], {0: 1})
+
+    assert places == []

@@ -50,13 +50,17 @@ def test_empty_snapshot_returns_correct_structure(mock_service):
 def test_get_snapshot_returns_empty_when_not_connected(mock_service):
     mock_service.irsdk.read_state = lambda: None
 
-    assert mock_service.get_snapshot() == {"status": "waiting"}
+    snapshot = mock_service.get_snapshot()
+
+    assert snapshot == {"status": "waiting"}
 
 
 def test_get_snapshot_returns_empty_without_a_context(mock_service):
     mock_service._build_context = lambda state: None
 
-    assert mock_service.get_snapshot() == {"status": "waiting"}
+    snapshot = mock_service.get_snapshot()
+
+    assert snapshot == {"status": "waiting"}
 
 
 @pytest.mark.parametrize(

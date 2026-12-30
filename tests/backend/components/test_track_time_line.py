@@ -42,7 +42,9 @@ def filled_time_line(est_lap_time: float = LAP_TIME) -> TrackTimeLineComponent:
 
 
 def test_empty_time_line_has_no_time():
-    assert make_time_line()._time_at(0.5) is None
+    time = make_time_line()._time_at(0.5)
+
+    assert time is None
 
 
 def test_time_at_interpolates_between_filled_segments():
@@ -50,8 +52,19 @@ def test_time_at_interpolates_between_filled_segments():
     time_line.record(car(segment_center(500), 50.0))
     time_line.record(car(segment_center(502), 51.0))
 
-    assert time_line._time_at(segment_center(501)) == pytest.approx(50.5)
-    assert time_line._time_at(segment_center(500)) == pytest.approx(50.0)
+    time = time_line._time_at(segment_center(501))
+
+    assert time == pytest.approx(50.5)
+
+
+def test_time_at_the_center_of_a_segment_is_its_own_time():
+    time_line = make_time_line()
+    time_line.record(car(segment_center(500), 50.0))
+    time_line.record(car(segment_center(502), 51.0))
+
+    time = time_line._time_at(segment_center(500))
+
+    assert time == pytest.approx(50.0)
 
 
 def test_time_at_averages_samples_of_one_segment():
@@ -60,7 +73,9 @@ def test_time_at_averages_samples_of_one_segment():
     time_line.record(car(segment_center(500), 51.0))
     time_line.record(car(segment_center(501), 52.0))
 
-    assert time_line._time_at(segment_center(500)) == pytest.approx(50.0)
+    time = time_line._time_at(segment_center(500))
+
+    assert time == pytest.approx(50.0)
 
 
 def test_time_at_needs_data_on_both_sides():
@@ -69,7 +84,19 @@ def test_time_at_needs_data_on_both_sides():
     time_line.record(car(segment_center(498), 49.8))
     time_line.record(car(segment_center(499), 49.9))
 
-    assert time_line._time_at(segment_center(501)) is None
+    time = time_line._time_at(segment_center(501))
+
+    assert time is None
+
+
+def test_time_at_bridges_the_widest_allowed_hole():
+    time_line = make_time_line()
+    time_line.record(car(segment_center(500), 50.0))
+    time_line.record(car(segment_center(500 + MAX_INTERPOLATION_SPAN), 50.5))
+
+    time = time_line._time_at(segment_center(502))
+
+    assert time == pytest.approx(50.2)
 
 
 def test_time_at_does_not_bridge_wide_holes():
@@ -77,7 +104,9 @@ def test_time_at_does_not_bridge_wide_holes():
     time_line.record(car(segment_center(500), 50.0))
     time_line.record(car(segment_center(500 + MAX_INTERPOLATION_SPAN + 1), 50.6))
 
-    assert time_line._time_at(segment_center(502)) is None
+    time = time_line._time_at(segment_center(502))
+
+    assert time is None
 
 
 @pytest.mark.parametrize(
@@ -85,16 +114,28 @@ def test_time_at_does_not_bridge_wide_holes():
     [(0.9995, 99.95), (0.9998, 99.98), (0.0, 0.0), (0.0002, 0.02), (0.0005, 0.05)],
 )
 def test_time_at_interpolates_across_the_start_finish_line(lap_dist_pct, expected):
-    assert filled_time_line()._time_at(lap_dist_pct) == pytest.approx(expected)
+    time = filled_time_line()._time_at(lap_dist_pct)
+
+    assert time == pytest.approx(expected)
 
 
-def test_time_at_bridges_empty_segments_across_the_start_finish_line():
+@pytest.mark.parametrize(
+    "segment,expected",
+    [
+        (999, 99.95),    # before the line
+        (0, 0.05),       # after the line
+    ],
+)
+def test_time_at_bridges_empty_segments_across_the_start_finish_line(
+    segment, expected
+):
     time_line = make_time_line()
     time_line.record(car(segment_center(998), 99.85))
     time_line.record(car(segment_center(1), 0.15))
 
-    assert time_line._time_at(segment_center(999)) == pytest.approx(99.95)
-    assert time_line._time_at(segment_center(0)) == pytest.approx(0.05)
+    time = time_line._time_at(segment_center(segment))
+
+    assert time == pytest.approx(expected)
 
 
 def test_time_at_does_not_bridge_wide_holes_across_the_start_finish_line():
@@ -102,12 +143,16 @@ def test_time_at_does_not_bridge_wide_holes_across_the_start_finish_line():
     time_line.record(car(segment_center(997), 99.75))
     time_line.record(car(segment_center(3), 0.35))
 
-    assert time_line._time_at(segment_center(0)) is None
+    time = time_line._time_at(segment_center(0))
+
+    assert time is None
 
 
 @pytest.mark.parametrize("lap_dist_pct", [-1, 1.0])
 def test_time_at_invalid_distance_returns_none(lap_dist_pct):
-    assert filled_time_line()._time_at(lap_dist_pct) is None
+    time = filled_time_line()._time_at(lap_dist_pct)
+
+    assert time is None
 
 
 # --- record ---
@@ -120,7 +165,9 @@ def test_record_rescales_samples_to_the_time_line_lap_time():
     time_line.record(car(segment_center(500), 51.0, 102.0))
     time_line.record(car(segment_center(501), 51.102, 102.0))
 
-    assert time_line._time_at(segment_center(500)) == pytest.approx(50.0)
+    time = time_line._time_at(segment_center(500))
+
+    assert time == pytest.approx(50.0)
 
 
 def test_record_mixes_car_models_into_one_time_line():
@@ -129,8 +176,10 @@ def test_record_mixes_car_models_into_one_time_line():
     time_line.record(car(segment_center(500), 50.0, 100.0))
     time_line.record(car(segment_center(501), 51.612, 102.0))  # 50.6 at the time line's pace
 
+    time = time_line._time_at(0.501)
+
     # Halfway between the two samples, both at the time line's pace.
-    assert time_line._time_at(0.501) == pytest.approx(50.3)
+    assert time == pytest.approx(50.3)
 
 
 @pytest.mark.parametrize("lap_dist_pct", [-1, 1.0])
@@ -173,8 +222,11 @@ def test_time_between_follows_the_speed_profile():
         time = pct * 120 if pct < 0.5 else 60 + (pct - 0.5) * 80
         time_line.record(car(pct, time))
 
-    assert time_line.time_between(0.20, 0.25) == pytest.approx(6.0, abs=0.01)
-    assert time_line.time_between(0.70, 0.75) == pytest.approx(4.0, abs=0.01)
+    slow_gap = time_line.time_between(0.20, 0.25)
+    fast_gap = time_line.time_between(0.70, 0.75)
+
+    assert slow_gap == pytest.approx(6.0, abs=0.01)
+    assert fast_gap == pytest.approx(4.0, abs=0.01)
 
 
 def test_time_between_is_ordered_like_the_cars_on_the_track():
@@ -189,11 +241,15 @@ def test_time_between_without_time_line_data_returns_none():
     time_line.record(car(segment_center(200), 20.0))
     time_line.record(car(segment_center(201), 20.1))
 
-    assert time_line.time_between(segment_center(200), 0.7) is None
+    gap = time_line.time_between(segment_center(200), 0.7)
+
+    assert gap is None
 
 
 def test_time_between_without_binding_returns_none():
-    assert TrackTimeLineComponent().time_between(0.2, 0.25) is None
+    gap = TrackTimeLineComponent().time_between(0.2, 0.25)
+
+    assert gap is None
 
 
 # --- bind ---
@@ -203,7 +259,9 @@ def test_bind_keeps_the_time_line_for_the_same_binding():
     time_line = filled_time_line()
     time_line.bind("track", 1, LAP_TIME)
 
-    assert time_line._time_at(0.5) == pytest.approx(50.0)
+    time = time_line._time_at(0.5)
+
+    assert time == pytest.approx(50.0)
 
 
 @pytest.mark.parametrize(
@@ -222,4 +280,6 @@ def test_bind_clears_the_time_line_on_a_new_track_class_or_car(
     time_line = filled_time_line()
     time_line.bind(track_id, class_id, est_lap_time)
 
-    assert time_line._time_at(0.5) is None
+    time = time_line._time_at(0.5)
+
+    assert time is None

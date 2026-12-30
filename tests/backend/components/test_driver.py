@@ -16,7 +16,9 @@ from backend.components.driver import DriverComponent
     ],
 )
 def test_first_name(user_name, expected):
-    assert DriverComponent.first_name(user_name) == expected
+    first_name = DriverComponent.first_name(user_name)
+
+    assert first_name == expected
 
 
 # --- is_radio_transmitting ---
@@ -36,7 +38,8 @@ def test_first_name(user_name, expected):
     ],
 )
 def test_is_radio_transmitting(car_idx, radio_transmit_car_idx, expected):
-    assert (
-        DriverComponent.is_radio_transmitting(car_idx, radio_transmit_car_idx)
-        is expected
+    is_transmitting = DriverComponent.is_radio_transmitting(
+        car_idx, radio_transmit_car_idx
     )
+
+    assert is_transmitting is expected

@@ -54,18 +54,20 @@ def test_closest_orders_the_cars_by_distance_gap():
     assert idxs(behind) == [4, 3]
 
 
-@pytest.mark.parametrize("per_side", [1, 3])
-def test_closest_returns_at_most_per_side_cars(per_side):
-    # Cars 1-8 ahead of the player and 9-16 behind, 0.01 lap apart.
+def test_closest_returns_at_most_per_side_cars():
     ahead, behind = closest(
         car_at(0, 0.5),
-        *(car_at(idx, 0.5 + 0.01 * idx) for idx in range(1, 9)),
-        *(car_at(idx, 0.5 - 0.01 * (idx - 8)) for idx in range(9, 17)),
-        per_side=per_side,
+        car_at(1, 0.6),
+        car_at(2, 0.7),
+        car_at(3, 0.8),
+        car_at(4, 0.4),
+        car_at(5, 0.3),
+        car_at(6, 0.2),
+        per_side=2,
     )
 
-    assert idxs(ahead) == [1, 2, 3][:per_side]
-    assert idxs(behind) == [9, 10, 11][:per_side]
+    assert idxs(ahead) == [1, 2]
+    assert idxs(behind) == [4, 5]
 
 
 def test_closest_across_the_start_finish_line():
@@ -92,7 +94,10 @@ def test_closest_skips_cars_off_the_track_and_level_with_the_player():
 def test_closest_is_empty_when_the_player_is_off_the_track():
     player = car_at(0, -1, est_time=0)
 
-    assert closest(player, car_at(1, 0.6), car_at(2, 0.9)) == ([], [])
+    ahead, behind = closest(player, car_at(1, 0.6), car_at(2, 0.9))
+
+    assert ahead == []
+    assert behind == []
 
 
 def test_closest_keeps_cars_of_other_classes():

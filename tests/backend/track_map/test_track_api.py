@@ -1,6 +1,5 @@
 import httpx
 import pytest
-import threading
 from types import SimpleNamespace
 
 from backend.services.track_map import track_api
@@ -71,6 +70,23 @@ def fake_clock(monkeypatch) -> SimpleNamespace:
     return clock
 
 
+@pytest.fixture
+def waiting_requests(monkeypatch) -> list:
+    """
+    Keeps the background requests instead of running them;
+    `waiting_requests[0]()` lets the API answer the first one.
+    """
+    requests = []
+
+    def make_thread(target, args, daemon):
+        return SimpleNamespace(
+            start=lambda: requests.append(lambda: target(*args))
+        )
+
+    monkeypatch.setattr(track_api, "Thread", make_thread)
+    return requests
+
+
 # --- _request ---
 
 
@@ -116,19 +132,25 @@ def test_request_returns_none_on_http_error(
 ):
     fake_get["respond"](status_code, json={"error": "Track not found"})
 
-    assert TrackGeometryLoader._request(1) is None
+    geometry = TrackGeometryLoader._request(1)
+
+    assert geometry is None
 
 
 def test_request_returns_none_on_network_error(fake_get):
     fake_get["response"] = httpx.ConnectTimeout("timeout")
 
-    assert TrackGeometryLoader._request(145) is None
+    geometry = TrackGeometryLoader._request(145)
+
+    assert geometry is None
 
 
 def test_request_returns_none_on_non_json_body(fake_get):
     fake_get["respond"](content=b"<html>oops</html>")
 
-    assert TrackGeometryLoader._request(145) is None
+    geometry = TrackGeometryLoader._request(145)
+
+    assert geometry is None
 
 
 @pytest.mark.parametrize(
@@ -150,7 +172,9 @@ def test_request_returns_none_on_malformed_payload(
 ):
     fake_get["respond"](json=payload)
 
-    assert TrackGeometryLoader._request(145) is None
+    geometry = TrackGeometryLoader._request(145)
+
+    assert geometry is None
 
 
 def test_request_rejects_non_finite_numbers(fake_get):
@@ -162,24 +186,39 @@ def test_request_rejects_non_finite_numbers(fake_get):
         )
     )
 
-    assert TrackGeometryLoader._request(145) is None
+    geometry = TrackGeometryLoader._request(145)
+
+    assert geometry is None
 
 
 # --- get ---
 
 
-def test_get_requests_the_track_once(loader, fake_fetch):
-    first = loader.get(123)
+def test_get_returns_the_track_from_the_api(loader, fake_fetch):
+    track = loader.get(123)
 
-    assert first == {"id": 123, **fake_fetch.geometry}
-    assert loader.get(123) == first
+    assert track == {
+        "id": 123,
+        "points": fake_fetch.geometry["points"],
+        "start_finish": fake_fetch.geometry["start_finish"],
+    }
+
+
+def test_get_requests_the_same_track_once(loader, fake_fetch):
+    loader.get(123)
+
+    track = loader.get(123)
+
+    assert track["id"] == 123
     assert fake_fetch.calls == [123]
 
 
 def test_get_requests_another_track(loader, fake_fetch):
     loader.get(123)
 
-    assert loader.get(456)["id"] == 456
+    track = loader.get(456)
+
+    assert track["id"] == 456
     assert fake_fetch.calls == [123, 456]
 
 
@@ -187,38 +226,60 @@ def test_get_takes_a_cached_track_without_a_request(
     loader, cache_path, fake_fetch
 ):
     loader.get(123)
-
     # A new loader simulates an app restart.
     restarted = TrackGeometryLoader(TrackGeometryCache(cache_path))
 
-    assert restarted.get(123)["id"] == 123
+    track = restarted.get(123)
+
+    assert track["id"] == 123
     assert fake_fetch.calls == [123]
+
+
+# --- get after a failed request ---
 
 
 def test_get_does_not_cache_a_failed_request(loader, cache_path, fake_fetch):
     fake_fetch.geometry = None
 
-    assert loader.get(123) is None
+    track = loader.get(123)
+
+    assert track is None
     assert not cache_path.exists()
 
 
-def test_get_repeats_a_failed_request_once_after_the_delay(
+def test_get_does_not_repeat_a_failed_request_before_the_delay(
     loader, fake_fetch, fake_clock
 ):
     fake_fetch.geometry = None
-
     loader.get(123)
     fake_clock.now += RETRY_DELAY_S - 1
+
     loader.get(123)
+
     assert fake_fetch.calls == [123]
 
-    fake_clock.now += 1
-    assert loader.get(123) is None
+
+def test_get_repeats_a_failed_request_after_the_delay(
+    loader, fake_fetch, fake_clock
+):
+    fake_fetch.geometry = None
+    loader.get(123)
+    fake_clock.now += RETRY_DELAY_S
+
+    loader.get(123)
+
     assert fake_fetch.calls == [123, 123]
 
-    # The second failure is final for this track.
-    fake_clock.now += RETRY_DELAY_S * 10
+
+def test_get_repeats_a_failed_request_only_once(loader, fake_fetch, fake_clock):
+    fake_fetch.geometry = None
     loader.get(123)
+    fake_clock.now += RETRY_DELAY_S
+    loader.get(123)
+    fake_clock.now += RETRY_DELAY_S * 10
+
+    loader.get(123)
+
     assert fake_fetch.calls == [123, 123]
 
 
@@ -227,86 +288,109 @@ def test_get_returns_the_track_of_a_repeated_request(
 ):
     geometry = fake_fetch.geometry
     fake_fetch.geometry = None
-    assert loader.get(123) is None
-
+    loader.get(123)
+    # The API works again.
     fake_fetch.geometry = geometry
     fake_clock.now += RETRY_DELAY_S
-    assert loader.get(123)["id"] == 123
 
-    # The loaded track is kept without new requests.
+    track = loader.get(123)
+
+    assert track["id"] == 123
+
+
+def test_get_keeps_the_track_of_a_repeated_request(
+    loader, fake_fetch, fake_clock
+):
+    geometry = fake_fetch.geometry
+    fake_fetch.geometry = None
+    loader.get(123)
+    fake_fetch.geometry = geometry
     fake_clock.now += RETRY_DELAY_S
-    assert loader.get(123)["id"] == 123
+    loader.get(123)
+    fake_clock.now += RETRY_DELAY_S
+
+    track = loader.get(123)
+
+    assert track["id"] == 123
     assert fake_fetch.calls == [123, 123]
+
+
+def test_get_drops_the_planned_repeat_of_the_previous_track(
+    loader, fake_fetch, fake_clock
+):
+    fake_fetch.geometry = None
+    loader.get(123)
+    fake_clock.now += RETRY_DELAY_S - 1
+    loader.get(456)
+    # The repeat of track 123 would be due now.
+    fake_clock.now += 1
+
+    loader.get(456)
+
+    assert fake_fetch.calls == [123, 456]
 
 
 def test_get_gives_another_track_its_own_repeat(loader, fake_fetch, fake_clock):
     fake_fetch.geometry = None
     loader.get(123)
-
-    # The repeat planned for the previous track is dropped.
-    fake_clock.now += RETRY_DELAY_S - 1
     loader.get(456)
-    fake_clock.now += 1
-    loader.get(456)
-    assert fake_fetch.calls == [123, 456]
-
     fake_clock.now += RETRY_DELAY_S
+
     loader.get(456)
+
     assert fake_fetch.calls == [123, 456, 456]
 
 
+# --- get while the API has not answered ---
+
+
+def test_get_does_not_wait_for_the_api(loader, waiting_requests):
+    track = loader.get(123)
+
+    assert track is None
+
+
+def test_get_returns_the_track_after_the_answer(loader, waiting_requests):
+    loader.get(123)
+    waiting_requests[0]()
+
+    track = loader.get(123)
+
+    assert track["id"] == 123
+
+
 def test_get_does_not_return_the_previous_track_while_loading(
-    loader, monkeypatch
+    loader, waiting_requests
 ):
-    assert loader.get(123)["id"] == 123
-    during_request = []
+    loader.get(123)
+    waiting_requests[0]()
 
-    def slow_request(track_id):
-        # Another snapshot is requested before the API answers.
-        during_request.append(loader.get(track_id))
-        return None
+    track = loader.get(456)
 
-    monkeypatch.setattr(loader, "_request", slow_request)
-    loader.get(456)
-
-    assert during_request == [None]
-
-
-def test_get_does_not_wait_for_the_api(loader, fake_fetch, monkeypatch):
-    threads = []
-    is_answered = threading.Event()
-
-    def start_thread(**kwargs):
-        threads.append(threading.Thread(**kwargs))
-        return threads[0]
-
-    def slow_request(track_id):
-        is_answered.wait(timeout=5)
-        return fake_fetch.geometry
-
-    monkeypatch.setattr(track_api, "Thread", start_thread)
-    monkeypatch.setattr(loader, "_request", slow_request)
-
-    assert loader.get(123) is None
-
-    is_answered.set()
-    threads[0].join()
-    assert loader.get(123)["id"] == 123
+    assert track is None
 
 
 def test_get_ignores_the_answer_for_the_previous_track(
-    loader, fake_fetch, monkeypatch
+    loader, waiting_requests
 ):
-    geometry = fake_fetch.geometry
-
-    def request(track_id):
-        if track_id == 123:
-            # The track changes before the API answers.
-            loader.get(456)
-            return geometry
-        return None
-
-    monkeypatch.setattr(loader, "_request", request)
     loader.get(123)
+    loader.get(456)
+    # The API answers for track 123 after the track has changed.
+    waiting_requests[0]()
 
-    assert loader.get(456) is None
+    track = loader.get(456)
+
+    assert track is None
+
+
+def test_answer_for_the_previous_track_is_saved_to_the_cache(
+    loader, cache_path, waiting_requests
+):
+    loader.get(123)
+    loader.get(456)
+    waiting_requests[0]()
+    restarted = TrackGeometryLoader(TrackGeometryCache(cache_path))
+
+    track = restarted.get(123)
+
+    assert track["id"] == 123

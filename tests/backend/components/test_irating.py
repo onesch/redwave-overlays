@@ -17,9 +17,9 @@ from state_factory import make_session
     ],
 )
 def test_win_probability(rating, opponent_rating, expected):
-    assert IRatingComponent._win_probability(rating, opponent_rating) == (
-        pytest.approx(expected)
-    )
+    probability = IRatingComponent._win_probability(rating, opponent_rating)
+
+    assert probability == pytest.approx(expected)
 
 
 def test_win_probability_is_complementary():
@@ -42,7 +42,9 @@ def test_win_probability_is_complementary():
     ],
 )
 def test_class_deltas(iratings, expected):
-    assert IRatingComponent._class_deltas(iratings) == expected
+    deltas = IRatingComponent._class_deltas(iratings)
+
+    assert deltas == expected
 
 
 # --- deltas ---
@@ -55,8 +57,10 @@ def test_deltas_calculate_every_class_by_its_places():
         CarIRatingContext(2, 1700, class_id=1, place=1),
     ]
 
+    deltas = IRatingComponent.deltas(cars, make_session())
+
     # Class 1: car 2 (1700) beats car 0 (2000); class 2: car 1 alone.
-    assert IRatingComponent.deltas(cars, make_session()) == {2: 56, 0: -55, 1: 1}
+    assert deltas == {2: 56, 0: -55, 1: 1}
 
 
 def test_deltas_leave_out_cars_without_a_place():
@@ -65,11 +69,15 @@ def test_deltas_leave_out_cars_without_a_place():
         CarIRatingContext(1, 1800, class_id=1, place=None),
     ]
 
-    assert IRatingComponent.deltas(cars, make_session()) == {0: 1}
+    deltas = IRatingComponent.deltas(cars, make_session())
+
+    assert deltas == {0: 1}
 
 
 def test_deltas_are_empty_without_cars():
-    assert IRatingComponent.deltas([], make_session()) == {}
+    deltas = IRatingComponent.deltas([], make_session())
+
+    assert deltas == {}
 
 
 @pytest.mark.parametrize(

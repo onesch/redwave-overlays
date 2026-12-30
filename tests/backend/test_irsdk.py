@@ -32,18 +32,24 @@ def test_connect_starts_sdk_on_first_call(irsdk_mock_factory):
 
 
 def test_connect_returns_true_when_connected(mock_irsdk_service):
-    assert mock_irsdk_service.connect() is True
+    is_connected = mock_irsdk_service.connect()
+
+    assert is_connected is True
 
 
 def test_connect_returns_false_when_not_connected(irsdk_mock_factory):
     service = IRSDKService()
     service.ir = irsdk_mock_factory(is_connected=False)
 
-    assert service.connect() is False
+    is_connected = service.connect()
+
+    assert is_connected is False
 
 
 def test_is_connected_true(mock_irsdk_service):
-    assert mock_irsdk_service.is_connected() is True
+    is_connected = mock_irsdk_service.is_connected()
+
+    assert is_connected is True
 
 
 @pytest.mark.parametrize(
@@ -94,7 +100,9 @@ def test_read_state_returns_none_when_not_connected(irsdk_mock_factory):
     service = IRSDKService()
     service.ir = irsdk_mock_factory(is_connected=False)
 
-    assert service.read_state() is None
+    state = service.read_state()
+
+    assert state is None
 
 
 def test_read_state_keeps_the_connection_open_while_another_thread_reads(

@@ -11,4 +11,6 @@ from backend.components.player import PlayerComponent
     ],
 )
 def test_location(is_on_track, expected):
-    assert PlayerComponent.location(is_on_track) == expected
+    location = PlayerComponent.location(is_on_track)
+
+    assert location == expected

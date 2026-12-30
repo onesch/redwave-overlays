@@ -8,22 +8,30 @@ from car_factory import make_car, make_cars
 
 
 @pytest.mark.parametrize(
-    "class_ids,expected",
+    "first_class_id,second_class_id,expected",
     [
-        ([1, 1], False),
-        ([1, 2], True),
+        (1, 1, False),
+        (1, 2, True),
         # Class 0 (an AI session without classes) counts as a class too.
-        ([0, 0], False),
-        ([0, 1], True),
-        ([], False),
+        (0, 0, False),
+        (0, 1, True),
     ],
 )
-def test_is_multiclass(class_ids, expected):
+def test_is_multiclass(first_class_id, second_class_id, expected):
     cars = make_cars(
-        *(make_car(idx, class_id=class_id) for idx, class_id in enumerate(class_ids))
+        make_car(0, class_id=first_class_id),
+        make_car(1, class_id=second_class_id),
     )
 
-    assert CarClassComponent.is_multiclass(cars) is expected
+    is_multiclass = CarClassComponent.is_multiclass(cars)
+
+    assert is_multiclass is expected
+
+
+def test_is_multiclass_is_false_without_cars():
+    is_multiclass = CarClassComponent.is_multiclass({})
+
+    assert is_multiclass is False
 
 
 # --- is_same_class ---
@@ -38,9 +46,9 @@ def test_is_multiclass(class_ids, expected):
     ],
 )
 def test_is_same_class(reference_class_id, target_class_id, expected):
-    assert CarClassComponent.is_same_class(
-        reference_class_id, target_class_id
-    ) is expected
+    is_same_class = CarClassComponent.is_same_class(reference_class_id, target_class_id)
+
+    assert is_same_class is expected
 
 
 # --- class_color ---
@@ -56,14 +64,20 @@ def test_is_same_class(reference_class_id, target_class_id, expected):
     ],
 )
 def test_class_color_in_multiclass_sessions(rgb, expected):
-    assert CarClassComponent.class_color(rgb, multiclass=True) == expected
+    color = CarClassComponent.class_color(rgb, multiclass=True)
+
+    assert color == expected
 
 
 def test_class_color_returns_none_without_color():
+    color = CarClassComponent.class_color(NO_CLASS_COLOR, multiclass=True)
+
     # White stands for "no class color".
-    assert CarClassComponent.class_color(NO_CLASS_COLOR, multiclass=True) is None
+    assert color is None
 
 
 def test_class_color_returns_none_in_single_class_sessions():
+    color = CarClassComponent.class_color(0xFF0000, multiclass=False)
+
     # One class: nothing to tell apart.
-    assert CarClassComponent.class_color(0xFF0000, multiclass=False) is None
+    assert color is None

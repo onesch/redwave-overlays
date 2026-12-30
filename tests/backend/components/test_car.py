@@ -55,19 +55,23 @@ def test_race_cars_are_matched_by_car_index_without_the_pace_car():
         on_pit_road=[False, False, True, True],
     )
 
-    assert {
-        idx: (car.idx, car.lap_dist_pct, car.est_time, car.is_on_pit_road)
-        for idx, car in cars.items()
-    } == {
-        0: (0, 0.5, 50.0, False),
-        2: (2, 0.62, 62.0, True),
-    }
+    assert list(cars) == [0, 2]
+    assert cars[0].idx == 0
+    assert cars[0].lap_dist_pct == 0.5
+    assert cars[0].est_time == 50.0
+    assert cars[0].is_on_pit_road is False
+    assert cars[2].idx == 2
+    assert cars[2].lap_dist_pct == 0.62
+    assert cars[2].est_time == 62.0
+    assert cars[2].is_on_pit_road is True
 
 
 def test_race_cars_of_an_empty_session():
-    assert CarComponent.race_cars(
+    cars = CarComponent.race_cars(
         drivers=[], lap_dist_pcts=[], est_times=[], on_pit_road=[]
-    ) == {}
+    )
+
+    assert cars == {}
 
 
 # --- has_ai_drivers ---
@@ -106,4 +110,6 @@ def test_has_ai_drivers_without_ai_drivers():
     ],
 )
 def test_is_pace_car(driver, expected):
-    assert CarComponent.is_pace_car(driver) is expected
+    is_pace_car = CarComponent.is_pace_car(driver)
+
+    assert is_pace_car is expected

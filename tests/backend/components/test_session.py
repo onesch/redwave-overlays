@@ -65,7 +65,9 @@ def test_current_session_returns_the_session_by_current_session_num():
         "Sessions": [{"SessionType": "Practice"}, {"SessionType": "Race"}],
     }
 
-    assert SessionComponent.current_session(session_info) == {"SessionType": "Race"}
+    current_session = SessionComponent.current_session(session_info)
+
+    assert current_session == {"SessionType": "Race"}
 
 
 # --- is_lone_qualify ---
@@ -129,7 +131,9 @@ def test_is_irating_session(is_official, session_type, expected):
 def test_race_time_by_laps(current_session, lap_time, expected):
     session = make_session(current_session=current_session)
 
-    assert SessionComponent.race_time_by_laps(session, lap_time) == expected
+    race_time = SessionComponent.race_time_by_laps(session, lap_time)
+
+    assert race_time == expected
 
 
 def test_total_time_is_estimated_for_a_race_limited_by_laps():
@@ -194,7 +198,9 @@ def test_total_laps(current_session, expected_laps, expected_is_estimate):
     ],
 )
 def test_format_laps(laps, approximate, expected):
-    assert SessionComponent.format_laps(laps, approximate) == expected
+    text = SessionComponent.format_laps(laps, approximate)
+
+    assert text == expected
 
 
 @pytest.mark.parametrize(
@@ -213,18 +219,23 @@ def test_format_laps(laps, approximate, expected):
     ],
 )
 def test_format_session_time(seconds, show_seconds, expected):
-    assert SessionComponent.format_session_time(seconds, show_seconds) == expected
+    text = SessionComponent.format_session_time(seconds, show_seconds)
+
+    assert text == expected
 
 
 def test_format_session_time_marks_an_estimate():
-    assert (
-        SessionComponent.format_session_time(800, show_seconds=False, approximate=True)
-        == "~00:13m"
+    text = SessionComponent.format_session_time(
+        800, show_seconds=False, approximate=True
     )
+
+    assert text == "~00:13m"
 
 
 def test_format_session_time_keeps_an_unknown_time():
-    assert SessionComponent.format_session_time(None, show_seconds=True) is None
+    text = SessionComponent.format_session_time(None, show_seconds=True)
+
+    assert text is None
 
 
 # --- is_changed ---
@@ -233,7 +244,9 @@ def test_format_session_time_keeps_an_unknown_time():
 def test_is_changed_is_true_for_the_first_session():
     session = make_session(session_id=0, session_num=2, session_time=4204.5)
 
-    assert SessionComponent().is_changed(session) is True
+    is_changed = SessionComponent().is_changed(session)
+
+    assert is_changed is True
 
 
 def test_is_changed_is_false_for_the_same_session():
@@ -270,6 +283,19 @@ def test_is_changed_is_true_for_another_session(session_id, session_num):
     )
 
     assert is_changed is True
+
+
+def test_is_changed_is_false_while_the_game_is_paused():
+    component = SessionComponent()
+    component.is_changed(
+        make_session(session_id=0, session_num=2, session_time=4204.5)
+    )
+
+    is_changed = component.is_changed(
+        make_session(session_id=0, session_num=2, session_time=4204.5)
+    )
+
+    assert is_changed is False
 
 
 def test_is_changed_is_true_when_the_session_restarts():
