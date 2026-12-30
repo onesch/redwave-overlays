@@ -92,3 +92,17 @@ def make_irsdk(state: IRSDKState) -> MagicMock:
     irsdk = MagicMock()
     irsdk.read_state.return_value = state
     return irsdk
+
+
+def get_last_snapshot(service_class, states: list[IRSDKState]) -> dict:
+    """
+    Send the states to one service one by one and return its last snapshot.
+    """
+    irsdk = MagicMock()
+    irsdk.read_state.side_effect = states
+    service = service_class(irsdk)
+
+    for _ in states:
+        snapshot = service.get_snapshot()
+
+    return snapshot
