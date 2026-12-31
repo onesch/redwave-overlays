@@ -2,19 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { FakeDocument } = require('../helpers/dom');
-const { describeApiContract } = require('../helpers/api_contract');
 const { BASE_UPDATER } = require('../helpers/modules');
 
-const RADAR_API = '../../../frontend/overlays/radar/radarApi.js';
 const RADAR_UPDATER = '../../../frontend/overlays/radar/radarUpdater.js';
 const RADAR_RENDERER = '../../../frontend/overlays/radar/radarRenderer.js';
-
-describeApiContract({
-  title: 'RadarApi',
-  loadApi: async () => (await import(RADAR_API)).RadarApi,
-  method: 'getRadar',
-  endpoint: '/api/radar',
-});
 
 // Radar overlay markup: container plus the ahead/behind and side indicators.
 function createRadarDocument() {
@@ -30,23 +21,20 @@ function createRadarDocument() {
 }
 
 const noCarsNearby = () => ({
-  ahead_m: null,
-  behind_m: null,
-  ahead_nearby: false,
-  behind_nearby: false,
+  ahead_severity: null,
+  behind_severity: null,
   left: null,
   right: null,
 });
 
-test('RadarUpdater delegates loading and radar visibility settings', async () => {
+test('RadarUpdater loads the radar visibility and follows runtime changes', async () => {
   const { BaseUpdater } = await import(BASE_UPDATER);
   const { RadarUpdater } = await import(RADAR_UPDATER);
-  const dto = { status: 'ok' };
   const modes = [];
   let visibilityListener;
 
   const updater = new RadarUpdater(
-    { getRadar: async () => dto },
+    {},
     { setRadarMode: (mode) => modes.push(mode) },
     {
       electronAPI: {
@@ -57,7 +45,7 @@ test('RadarUpdater delegates loading and radar visibility settings', async () =>
   );
 
   assert.ok(updater instanceof BaseUpdater);
-  assert.equal(await updater.getDto(), dto);
+  assert.equal(updater.overlayName, 'radar');
 
   await updater.initFeature();
   visibilityListener('show');
@@ -70,12 +58,8 @@ test('RadarRenderer keeps indicator state, positions and reappearance', async ()
   const renderer = new RadarRenderer(document);
 
   renderer.render({
-    ahead_m: 2,
-    ahead_severity: 'red',
-    behind_m: null,
-    behind_severity: 'none',
-    ahead_nearby: true,
-    behind_nearby: false,
+    ahead_severity: 'danger',
+    behind_severity: null,
     left: { offset_ratio: 1 },
     right: null,
   });
@@ -119,4 +103,14 @@ test('RadarRenderer applies dim, hide and show visibility', async () => {
 
   renderer.setVisible(false);
   assert.equal(document.body.style.visibility, 'hidden');
+});
+
+test('RadarRenderer does not dim the radar with a car nearby', async () => {
+  const { RadarRenderer } = await import(RADAR_RENDERER);
+  const document = createRadarDocument();
+  const renderer = new RadarRenderer(document);
+
+  renderer.render({ ...noCarsNearby(), behind_severity: 'warning' });
+
+  assert.equal(document.getElementById('radar').style.opacity, 1);
 });

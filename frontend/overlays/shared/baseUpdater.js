@@ -1,43 +1,29 @@
 export class BaseUpdater {
-    constructor(api, renderer, {
+    constructor(stream, renderer, {
         overlayName,
         electronAPI = globalThis.window?.electronAPI,
-        updateInterval = 100,
-        timer = globalThis,
         logger = console,
     } = {}) {
-        this.api = api;
+        this.stream = stream;
         this.renderer = renderer;
         this.overlayName = overlayName;
         this.electronAPI = electronAPI ?? {};
-        this.updateInterval = updateInterval;
-        this.timer = timer;
         this.logger = logger;
         this.displayMode = 'all_time';
     }
 
-    // Initialize shared overlay state and start the update loop.
+    // Initialize shared overlay state and start receiving the overlay data.
     async start() {
         await this.initDisplayMode();
         await this.initBackgroundOpacity();
         await this.initFeature();
-        await this.update();
 
-        // Poll overlay data at the configured interval.
-        this.timer.setInterval(() => {
-            this.update();
-        }, this.updateInterval);
+        this.stream.connect((dto) => this.update(dto));
     }
 
-    // Fetch, validate, and render the latest overlay DTO.
-    async update() {
+    // Validate and render the DTO sent by the backend.
+    update(dto) {
         try {
-            const dto = await this.getDto();
-
-            if (!dto) {
-                this.logger.error('Error:', 'lost data');
-                return;
-            }
             if (dto.error) {
                 this.logger.error('Error:', dto.error);
                 return;
@@ -57,11 +43,6 @@ export class BaseUpdater {
         } catch (error) {
             this.logger.error('Error:', error);
         }
-    }
-
-    // Must be implemented by each concrete overlay updater.
-    async getDto() {
-        throw new Error('Concrete updater must implement getDto()');
     }
 
     // Check whether the overlay should be visible for the current location.

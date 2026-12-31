@@ -29,6 +29,21 @@ registerOverlayRadarVisibilityHandlers(overlays);
 registerLastLapFormatHandlers(overlays);
 registerSpeedUnitHandlers(overlays);
 
+// Load the overlay page with an empty cache. Electron can keep the files of a
+// previous app version there, and they do not work with the current backend.
+async function loadOverlay(overlay, route) {
+  try {
+    await overlay.webContents.session.clearCache();
+  } catch (error) {
+    console.error('Failed to clear the overlay cache:', error);
+  }
+
+  // The window can be closed while the cache is being cleared
+  if (!overlay.isDestroyed()) {
+    overlay.loadURL(`http://127.0.0.1:8000/${route}`);
+  }
+}
+
 function createOverlay(route, options = {}) {
   if (overlays[route] && !overlays[route].isDestroyed()) {
     overlays[route].focus();
@@ -64,7 +79,7 @@ function createOverlay(route, options = {}) {
   protectWindowShortcuts(overlay, { allowDevTools: isDev });
   disableZoomShortcuts(overlay);
 
-  overlay.loadURL(`http://127.0.0.1:8000/${route}`);
+  loadOverlay(overlay, route);
 
   // Save user settings
   applySavedZoom(overlay, route);

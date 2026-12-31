@@ -1,106 +1,68 @@
-from dataclasses import dataclass
+from abc import ABC, abstractmethod
 from typing import Any
 
-from backend.services.irsdk.service import IRSDKService
+from backend.services.irsdk.state import IRSDKState
+from backend.components.player import PlayerComponent
 
 
-@dataclass
-class SessionStateContext:
-    """
-    Immutable container with session-related session data.
-
-    Attributes:
-        drivers (list[dict]):
-            Raw driver info from iRacing (DriverInfo.Drivers).
-        positions (list[int]):
-            Overall race positions by car index.
-        class_positions (list[int]):
-            Class positions by car index.
-        lap_dist_pct (list[float]):
-            Lap distance percentage for each car.
-        is_pitroad (list[bool]):
-            Whether the car is currently on pit road.
-        multiclass (bool):
-            Whether the session contains multiple car classes.
-
-    Used by BaseService implementations to pass pre-fetched,
-    consistent data into snapshot builders.
-    """
-    drivers: list[dict]
-    positions: list[int]
-    class_positions: list[int]
-    lap_dist_pct: list[float]
-    is_pitroad: list[bool]
-    multiclass: bool
-
-
-class BaseCarBuilder:
-    """
-    Base builder responsible for constructing per-car data
-    from a SessionStateContext.
-
-    Intended to be subclassed by services that require
-    additional car-specific fields.
-    """
-    def build(self, idx: int, ctx: SessionStateContext) -> dict | None:
-        """
-        Build a base representation of a car.
-        """
-        driver = ctx.drivers[idx]
-        if IRSDKService.is_pace_car(driver):
-            return None
-
-        return {
-            "car_idx": idx,
-            "car_number": driver.get("CarNumber"),
-            "lap_dist_pct": ctx.lap_dist_pct[idx],
-            "is_in_pitroad": ctx.is_pitroad[idx],
-        }
-
-
-class BaseService:
+class BaseService(ABC):
     """
     Base service implementing the snapshot lifecycle.
 
     Template method pattern:
-        - build context
-        - build snapshot
-        - return empty snapshot if context is unavailable
+        - read the state of iRacing once (IRSDKService.read_state)
+        - return an empty snapshot while iRacing is not connected
+        - build context from the state, return an empty snapshot when there
+          is none
+        - build snapshot from the context
+        - add the parts every overlay has: the status and where the player
+          is, the overlays are shown by it
+
+    A service must implement _build_context and _build_snapshot, otherwise
+    it cannot be created.
     """
-    def __init__(self, irsdk_service, builder: BaseCarBuilder | None):
+    def __init__(self, irsdk_service):
         self.irsdk = irsdk_service
-        self.builder = builder
 
     def get_snapshot(self) -> dict[str, Any]:
         """
         Public entry point for retrieving service data.
         """
-        connected, _ = self.irsdk._ensure_connected()
-        if not connected:
+        state = self.irsdk.read_state()
+        if state is None:
             return self._empty_snapshot()
 
-        ctx = self._build_context()
-        if not ctx:
+        ctx = self._build_context(state)
+        if ctx is None:
             return self._empty_snapshot()
 
         snapshot = self._build_snapshot(ctx)
-        snapshot["location"] = self.irsdk.get_car_location()
-        return snapshot
 
-    def _build_context(self):
-        """
-        Collect and validate session data.
-        """
-        raise NotImplementedError
+        return {
+            "status": "ok",
+            **snapshot,
+            "location": PlayerComponent.location(state.is_on_track),
+        }
 
-    def _build_snapshot(self, ctx) -> dict:
+    @abstractmethod
+    def _build_context(self, state: IRSDKState) -> Any | None:
         """
-        Build the snapshot using prepared context.
+        Calculate the data of the overlay from the state of iRacing, None
+        when the state does not have the data the overlay needs.
         """
-        raise NotImplementedError
+
+    @abstractmethod
+    def _build_snapshot(self, ctx: Any) -> dict[str, Any]:
+        """
+        Build the data of the overlay from the context, without the parts
+        every overlay has (see get_snapshot).
+        """
 
     def _empty_snapshot(self) -> dict:
         """
-        Return a default snapshot when data is unavailable.
+        Return a default snapshot while there is no data for the overlay.
+
+        The frontend hides the overlay on a waiting snapshot without a
+        location (BaseUpdater), so no feature data is sent with it.
         """
-        return {"status": "waiting", "cars": []}
+        return {"status": "waiting"}

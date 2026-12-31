@@ -1,359 +1,631 @@
 import pytest
-from unittest.mock import MagicMock
 
-from backend.services.irsdk.service import IRSDKService
-from backend.services.leaderboard.context import LeaderboardContext
-from backend.services.leaderboard.service import Leaderboard
+from backend.services.irsdk.state import IRSDKState
+from backend.services.leaderboard.service import LeaderboardService
+from car_factory import make_driver, make_pace_car
+from state_factory import get_last_snapshot, make_irsdk, make_state
 
+# The calculations are tested in tests/backend/components.
 
-def test_get_session_info_returns_expected(mock_values, mock_ctx):
-    lb = Leaderboard(mock_values())
-    data = lb.get_session_info(player_idx=0, ctx=mock_ctx())
-    assert data["session_laps"] == 10
-    assert data["player_lap_time"] == pytest.approx(11.1)
-
-
-def test_get_session_time_returns_lap_based(mock_service):
-    current_session = {"SessionType": "Race", "SessionLaps": 10}
-    player_lap_time = 80.0
-
-    session_time, is_approximate = mock_service.get_session_time(
-        current_session, player_lap_time,
-    )
-
-    assert isinstance(session_time, float)
-    assert is_approximate is True
+RACE_OF_10_LAPS = {
+    "SessionType": "Race", "SessionLaps": 10, "SessionTime": "3600.0000 sec"
+}
+RACE_OF_20_MINUTES = {
+    "SessionType": "Race", "SessionLaps": "unlimited", "SessionTime": "1200.0000 sec"
+}
 
 
-def test_get_session_time_falls_back_to_total(mock_service):
-    current_session = {"SessionType": "Race", "SessionLaps": "unlimited"}
-    player_lap_time = 80.0
-
-    session_time, is_approximate = mock_service.get_session_time(
-        current_session, player_lap_time,
-    )
-
-    assert session_time == mock_service.irsdk.get_value("SessionTimeTotal")
-    assert is_approximate is False
-
-
-def test_leaderboard_snapshot_structure(mock_service):
-    snapshot = mock_service.get_snapshot()
-    keys = (
-        "cars",
-        "player",
-        "neighbors",
-        "leaderboard_data",
-        "multiclass",
-        "irating_deltas",
-    )
-
-    assert all(k in snapshot for k in keys)
-    assert "sof" in snapshot["leaderboard_data"]
-
-
-def test_leaderboard_snapshot_multiclass(mock_values):
-    lb = Leaderboard(mock_values(is_multiclass=True))
-    snapshot = lb.get_snapshot()
-    assert snapshot["multiclass"] is True
-
-
-def test_leaderboard_no_drivers_returns_error(irsdk_mock_factory):
-    irsdk = irsdk_mock_factory({"DriverInfo": {"Drivers": []}})
-    mock_service = Leaderboard(irsdk)
-
-    result = mock_service.get_snapshot()
-
-    assert result["status"] == "waiting"
-    assert result["cars"] == []
-
-
-def test_is_multiclass_returns_false_for_single_class(mock_ctx):
-    ctx = mock_ctx(drivers=[{"CarClassID": 1}, {"CarClassID": 1}])
-    assert IRSDKService.is_multiclass(ctx.drivers) is False
-
-
-def test_is_multiclass_returns_true_for_multiple_classes(mock_ctx):
-    ctx = mock_ctx(drivers=[{"CarClassID": 1}, {"CarClassID": 2}])
-    assert IRSDKService.is_multiclass(ctx.drivers) is True
-
-
-def test_reset_pit_status_calls_reset_on_new_session(mock_service):
-    mock_service._last_session_num = 1
-    mock_service._last_session_time = 100.0
-    session_info = {"CurrentSessionNum": 2}
-    mock_service.builder.reset_pit_data = MagicMock()
-
-    mock_service._reset_pit_status(session_info, session_time=200.0)
-
-    mock_service.builder.reset_pit_data.assert_called_once()
-
-
-def test_reset_pit_status_does_not_call_reset_on_same_session(mock_service):
-    mock_service._last_session_num = 2
-    mock_service._last_session_time = 100.0
-    session_info = {"CurrentSessionNum": 2}
-    mock_service.builder.reset_pit_data = MagicMock()
-
-    mock_service._reset_pit_status(session_info, session_time=101.0)
-
-    mock_service.builder.reset_pit_data.assert_not_called()
-
-
-def test_reset_pit_status_resets_on_same_session_restart(mock_service):
-    mock_service._last_session_num = 2
-    mock_service._last_session_time = 1200.0
-    session_info = {"CurrentSessionNum": 2}
-    mock_service.builder.reset_pit_data = MagicMock()
-
-    mock_service._reset_pit_status(session_info, session_time=0.0)
-
-    mock_service.builder.reset_pit_data.assert_called_once()
-    assert mock_service._last_session_time == 0.0
-
-
-def test_get_current_session_empty_or_out_of_bounds(mock_service):
-    assert (
-        mock_service._get_current_session({"Sessions": [], "CurrentSessionNum": 0})
-        == {}
-    )
-    assert (
-        mock_service._get_current_session({"Sessions": [{}], "CurrentSessionNum": 2})
-        == {}
-    )
-
-
-def test_empty_snapshot_structure(mock_service):
-    snapshot = mock_service._empty_snapshot()
-
-    assert isinstance(snapshot, dict)
-
-    assert snapshot["status"] == "waiting"
-    assert snapshot["cars"] == []
-
-
-def test_build_context_success(mock_service):
-    ctx = mock_service._build_context()
-
-    assert isinstance(ctx, LeaderboardContext)
-
-    assert len(ctx.drivers) == 3
-    assert ctx.positions == [1, 2, 3]
-    assert ctx.class_positions == [0, 1, 2]
-    assert ctx.last_lap_times == [80.0, 81.5, 82.2]
-    assert ctx.lap_dist_pct == [0.6, 0.3, 0.9]
-    assert ctx.is_pitroad == [False, False, False]
-    assert ctx.laps_started == [5, 5, 4]
-    assert ctx.session_fastest_lap == pytest.approx(11.1)
-    assert ctx.class_fastest_laps == {1: pytest.approx(11.1)}
-    assert ctx.multiclass is False
-    assert ctx.sof == 1829
-    assert ctx.starting_positions == {0: 2, 1: 3, 2: 1}
-    assert ctx.starting_class_positions == {0: 2, 1: 3, 2: 1}
-    assert ctx.radio_transmit_car_idx == -1
-
-
-def test_build_context_multiclass(mock_values):
-    mock_service = Leaderboard(mock_values(is_multiclass=True))
-    ctx = mock_service._build_context()
-
-    assert isinstance(ctx, LeaderboardContext)
-    assert ctx.class_fastest_laps == {
-        1: pytest.approx(11.1),
-        2: pytest.approx(22.2),
+def make_leaderboard_state(**overrides) -> IRSDKState:
+    """
+    An official race of 10 laps, 60 s after the green flag. The player is
+    car 1 at 0.6, car 0 is ahead at 0.9 and car 2 is behind at 0.3.
+    """
+    values = {
+        "driver_info": {
+            "Drivers": [
+                make_driver(0, UserName="Ahead Driver", IRating=1800),
+                make_driver(1, UserName="Player Driver", IRating=2000),
+                make_driver(2, UserName="Behind Driver", IRating=1700),
+            ],
+        },
+        "session_info": {"CurrentSessionNum": 0, "Sessions": [RACE_OF_10_LAPS]},
+        "session_time": 100.0,
+        "session_time_total": 3600.0,
+        "session_time_remain": 3540.0,
+        "player_car_idx": 1,
+        "car_idx_lap_dist_pct": [0.9, 0.6, 0.3],
+        "car_idx_est_time": [90.0, 60.0, 30.0],
+        "car_idx_on_pit_road": [False, False, False],
+        "car_idx_lap": [5, 5, 5],
+        "car_idx_position": [1, 2, 3],
+        "car_idx_class_position": [1, 2, 3],
+        "car_idx_last_lap_time": [81.0, 82.0, 83.0],
+        "car_idx_best_lap_time": [79.0, 80.0, 81.0],
+        **overrides,
     }
-    assert ctx.multiclass is True
-    assert ctx.sof == 1845  # for class №1 from mock_values 101 and 103 ids.
-    assert ctx.starting_positions == {0: 2, 1: 3, 2: 1}
-    assert ctx.starting_class_positions == {0: 2, 1: 2, 2: 1}
+    return make_state(**values)
 
 
-def test_build_context_returns_none_when_no_drivers(irsdk_mock_factory):
-    irsdk = irsdk_mock_factory(
-        {
-            "DriverInfo": {"Drivers": []},
-        }
+def make_multiclass_drivers() -> list[dict]:
+    """Car 0 is in class 2, the player and car 2 are in class 1."""
+    return [
+        make_driver(0, IRating=1800, CarClassID=2, CarClassColor=0x0000FF),
+        make_driver(1, IRating=2000, CarClassID=1, CarClassColor=0xFF0000),
+        make_driver(2, IRating=1700, CarClassID=1, CarClassColor=0xFF0000),
+    ]
+
+
+def get_snapshot(state: IRSDKState) -> dict:
+    return LeaderboardService(make_irsdk(state)).get_snapshot()
+
+
+# --- rows ---
+
+
+def test_player_row_has_the_data_of_the_player():
+    # The player is third overall and second in the class, in the pits.
+    state = make_leaderboard_state(
+        driver_info={
+            "Drivers": [
+                make_driver(0, IRating=1800, CarClassID=2),
+                make_driver(
+                    1,
+                    CarNumber="12",
+                    UserName="Player Driver",
+                    IRating=2000,
+                    LicString="B 3.12",
+                    CarClassID=1,
+                    CarClassColor=0xFF0000,
+                ),
+                make_driver(2, IRating=1700, CarClassID=1),
+            ],
+        },
+        car_idx_position=[1, 3, 2],
+        car_idx_class_position=[1, 2, 1],
+        car_idx_on_pit_road=[False, True, False],
+        car_idx_last_lap_time=[71.0, 82.0, 81.0],
+        car_idx_best_lap_time=[70.0, 80.0, 79.0],
+        radio_transmit_car_idx=1,
     )
 
-    mock_service = Leaderboard(irsdk)
-    ctx = mock_service._build_context()
+    snapshot = get_snapshot(state)
 
-    assert ctx is None
-
-
-@pytest.mark.parametrize(
-    "raw_laps,expected",
-    [
-        ([-1], [0]),
-        ([1], [1]),
-        ([0], [0]),
-        ([None], [0]),
-        (["str"], [0]),
-    ],
-)
-def test_normalize_laps_started(mock_service, raw_laps, expected):
-    assert mock_service._normalize_laps_started(raw_laps) == expected
-
-
-def test_build_snapshot_includes_cached_irating_deltas(mock_service, mock_ctx):
-    ctx = mock_ctx(irating_deltas={101: 60, 102: 2, 103: -60})
-
-    snapshot = mock_service._build_snapshot(ctx)
-
-    assert snapshot["irating_deltas"] == {101: 60, 102: 2, 103: -60}
+    assert snapshot["player"] == {
+        "car_number": "12",
+        "is_on_pit_road": True,
+        "place": 2,
+        "name": "Player",
+        "irating": 2000,
+        "irating_delta": -55,
+        "license": "B 3.12",
+        "is_radio_transmitting": True,
+        "class_color": "#ff0000",
+        "pit_label": "IN L5",
+        "last_lap_seconds": 82.0,
+        "best_lap_seconds": 80.0,
+        "session_fastest_lap_seconds": 70.0,
+        "class_fastest_lap_seconds": 79.0,
+    }
 
 
-def test_calculate_irating_deltas_uses_finishing_order_by_class(
-    mock_service,
-    mock_ctx,
-):
-    ctx = mock_ctx(
-        drivers=[
-            {
-                "UserName": "Driver1",
-                "UserID": 101,
-                "IRating": 2000,
-                "CarClassID": 1,
-            },
-            {
-                "UserName": "Driver2",
-                "UserID": 102,
-                "IRating": 1800,
-                "CarClassID": 2,
-            },
-            {
-                "UserName": "Driver3",
-                "UserID": 103,
-                "IRating": 1700,
-                "CarClassID": 1,
-            },
-            {
-                "UserName": "Driver4",
-                "UserID": 104,
-                "IRating": 1600,
-                "CarClassID": 2,
-            },
-        ],
-        positions=[2, 1, 1, -1],
-        class_positions=[2, 1, 1, -1],
-        multiclass=True,
+def test_player_row_without_a_class_a_pit_stop_and_a_radio_message():
+    state = make_leaderboard_state()
+
+    player = get_snapshot(state)["player"]
+
+    assert player["class_color"] is None
+    assert player["pit_label"] is None
+    assert player["is_radio_transmitting"] is False
+
+
+def test_neighbors_are_the_cars_ahead_and_behind():
+    state = make_leaderboard_state()
+
+    neighbors = get_snapshot(state)["neighbors"]
+
+    assert len(neighbors["ahead"]) == 1
+    assert neighbors["ahead"][0]["name"] == "Ahead"
+    assert len(neighbors["behind"]) == 1
+    assert neighbors["behind"][0]["name"] == "Behind"
+
+
+def test_neighbors_have_the_irating_of_their_drivers():
+    state = make_leaderboard_state()
+
+    neighbors = get_snapshot(state)["neighbors"]
+
+    assert neighbors["ahead"][0]["irating"] == 1800
+    assert neighbors["behind"][0]["irating"] == 1700
+
+
+def test_neighbors_have_the_time_gap_without_a_sign():
+    state = make_leaderboard_state(car_idx_est_time=[92.0, 60.0, 35.0])
+
+    neighbors = get_snapshot(state)["neighbors"]
+
+    assert neighbors["ahead"][0]["gap_seconds"] == pytest.approx(32.0)
+    assert neighbors["behind"][0]["gap_seconds"] == pytest.approx(25.0)
+
+
+def test_neighbors_have_the_lap_relation_to_the_player():
+    # Car 0 is a lap ahead, car 2 is a lap behind.
+    state = make_leaderboard_state(car_idx_lap=[6, 5, 4])
+
+    neighbors = get_snapshot(state)["neighbors"]
+
+    assert neighbors["ahead"][0]["lap_relation"] == "ahead"
+    assert neighbors["behind"][0]["lap_relation"] == "behind"
+
+
+def test_neighbors_on_the_lap_of_the_player_have_no_lap_relation():
+    state = make_leaderboard_state()
+
+    neighbors = get_snapshot(state)["neighbors"]
+
+    assert neighbors["ahead"][0]["lap_relation"] is None
+    assert neighbors["behind"][0]["lap_relation"] is None
+
+
+def test_neighbor_past_the_start_finish_line_has_no_lap_relation():
+    # Car 0 is 0.2 lap ahead of the player, already on the next lap.
+    state = make_leaderboard_state(
+        car_idx_lap=[6, 5, 5], car_idx_lap_dist_pct=[0.1, 0.9, 0.7]
     )
 
-    result = mock_service._calculate_irating_deltas(ctx)
+    neighbors = get_snapshot(state)["neighbors"]
 
-    assert result == {103: 56, 101: -55, 102: 1}
-    assert 104 not in result
+    assert neighbors["ahead"][0]["lap_relation"] is None
 
 
-def test_calculate_sof_returns_expected_value(
-    mock_service,
-    mock_ctx,
-):
-    ctx = mock_ctx(
-        drivers=[
-            {
-                "UserID": 101,
-                "IRating": 2000,
-                "CarClassID": 1,
-            },
-            {
-                "UserID": 102,
-                "IRating": 1800,
-                "CarClassID": 1,
-            },
-            {
-                "UserID": 103,
-                "IRating": 1700,
-                "CarClassID": 1,
-            },
-        ],
-        multiclass=False,
+def test_neighbors_are_three_cars_on_a_side():
+    # The player at 0.5 and four cars ahead.
+    state = make_leaderboard_state(
+        driver_info={
+            "Drivers": [
+                make_driver(0),
+                make_driver(1),
+                make_driver(2),
+                make_driver(3),
+                make_driver(4),
+            ],
+        },
+        player_car_idx=0,
+        car_idx_lap_dist_pct=[0.5, 0.6, 0.7, 0.8, 0.9],
+        car_idx_est_time=[50.0, 60.0, 70.0, 80.0, 90.0],
+        car_idx_on_pit_road=[False, False, False, False, False],
+        car_idx_lap=[5, 5, 5, 5, 5],
+        car_idx_position=[5, 4, 3, 2, 1],
+        car_idx_last_lap_time=[80.0, 80.0, 80.0, 80.0, 80.0],
+        car_idx_best_lap_time=[80.0, 80.0, 80.0, 80.0, 80.0],
     )
 
-    result = mock_service._calculate_sof(ctx, player_idx=0)
+    neighbors = get_snapshot(state)["neighbors"]
 
-    expected = mock_service.irating_calculator.calculate_sof(
-        {
-            101: 2000,
-            102: 1800,
-            103: 1700,
-        }
+    assert len(neighbors["ahead"]) == 3
+
+
+def test_radio_is_shown_for_the_talking_driver():
+    state = make_leaderboard_state(radio_transmit_car_idx=2)
+
+    snapshot = get_snapshot(state)
+
+    assert snapshot["neighbors"]["behind"][0]["is_radio_transmitting"] is True
+    assert snapshot["player"]["is_radio_transmitting"] is False
+
+
+def test_rows_are_matched_by_car_index_without_the_pace_car():
+    # Car index 1 has no driver, the player is car 2.
+    state = make_leaderboard_state(
+        driver_info={
+            "Drivers": [
+                make_driver(0, UserName="Ahead Driver", IRating=2000),
+                make_driver(2, UserName="Player Driver", IRating=1700),
+                make_pace_car(3),
+            ],
+        },
+        player_car_idx=2,
+        car_idx_lap_dist_pct=[0.6, -1, 0.3, 0.2],
+        car_idx_est_time=[60.0, 0.0, 30.0, 20.0],
+        car_idx_on_pit_road=[False, False, False, False],
+        car_idx_lap=[5, -1, 4, 5],
+        car_idx_position=[1, 0, 2, -1],
+        car_idx_last_lap_time=[81.0, -1, 90.5, -1],
+        car_idx_best_lap_time=[79.0, -1, 89.0, -1],
     )
 
-    assert result == expected
+    snapshot = get_snapshot(state)
+
+    assert snapshot["player"]["name"] == "Player"
+    assert snapshot["player"]["place"] == 2
+    assert snapshot["player"]["last_lap_seconds"] == 90.5
+    assert snapshot["player"]["best_lap_seconds"] == 89.0
+    assert snapshot["session_progress"]["laps_started"] == 4
+    assert snapshot["neighbors"]["ahead"][0]["name"] == "Ahead"
+    assert snapshot["neighbors"]["behind"] == []
 
 
-def test_calculate_sof_uses_player_class_in_multiclass(
-    mock_service,
-    mock_ctx,
-):
-    ctx = mock_ctx(
-        drivers=[
-            {
-                "UserID": 101,
-                "IRating": 2000,
-                "CarClassID": 1,
-            },
-            {
-                "UserID": 102,
-                "IRating": 1800,
-                "CarClassID": 2,
-            },
-            {
-                "UserID": 103,
-                "IRating": 1700,
-                "CarClassID": 1,
-            },
-        ],
-        multiclass=True,
+# --- places ---
+
+
+def test_place_is_the_overall_place_in_a_single_class_session():
+    state = make_leaderboard_state(
+        car_idx_position=[1, 3, 2], car_idx_class_position=[4, 5, 6]
     )
 
-    result = mock_service._calculate_sof(ctx, player_idx=0)
+    snapshot = get_snapshot(state)
 
-    expected = mock_service.irating_calculator.calculate_sof(
-        {
-            101: 2000,
-            103: 1700,
-        }
+    assert snapshot["player"]["place"] == 3
+
+
+def test_place_before_the_start_is_the_overall_qualifying_place():
+    state = make_leaderboard_state(
+        car_idx_position=[0, 0, 0],
+        qualify_results_info={
+            "Results": [{"CarIdx": 1, "Position": 6, "ClassPosition": 2}],
+        },
     )
 
-    assert result == expected
+    snapshot = get_snapshot(state)
+
+    # iRacing counts the qualifying places from 0.
+    assert snapshot["player"]["place"] == 7
 
 
-def test_calculate_sof_includes_unstarted_drivers(
-    mock_service,
-    mock_ctx,
-):
-    ctx = mock_ctx(
-        drivers=[
-            {
-                "UserID": 101,
-                "IRating": 2000,
-                "CarClassID": 1,
-            },
-            {
-                "UserID": 102,
-                "IRating": 1800,
-                "CarClassID": 1,
-            },
-            {
-                "UserID": 103,
-                "IRating": 1700,
-                "CarClassID": 1,
-            },
-        ],
-        positions=[0, 0, 0],
-        multiclass=False,
+def test_place_before_the_start_is_the_class_qualifying_place_in_multiclass():
+    state = make_leaderboard_state(
+        driver_info={"Drivers": make_multiclass_drivers()},
+        car_idx_class_position=[0, 0, 0],
+        qualify_results_info={
+            "Results": [{"CarIdx": 1, "Position": 6, "ClassPosition": 2}],
+        },
     )
 
-    result = mock_service._calculate_sof(ctx, player_idx=0)
+    snapshot = get_snapshot(state)
 
-    expected = mock_service.irating_calculator.calculate_sof(
-        {
-            101: 2000,
-            102: 1800,
-            103: 1700,
-        }
+    assert snapshot["player"]["place"] == 3
+
+
+def test_place_is_none_for_a_car_without_one():
+    state = make_leaderboard_state(car_idx_position=[1, -1, 2])
+
+    snapshot = get_snapshot(state)
+
+    assert snapshot["player"]["place"] is None
+    assert snapshot["player"]["irating_delta"] is None
+
+
+# --- iRating and SOF ---
+
+
+def test_irating_delta_is_sent_with_every_car():
+    # The places: 2000 is first, 1800 is second, 1700 is third.
+    state = make_leaderboard_state(car_idx_position=[2, 1, 3])
+
+    snapshot = get_snapshot(state)
+
+    assert snapshot["player"]["irating_delta"] == 60
+    assert snapshot["neighbors"]["ahead"][0]["irating_delta"] == 2
+    assert snapshot["neighbors"]["behind"][0]["irating_delta"] == -60
+
+
+def test_irating_delta_does_not_count_a_driver_without_an_irating():
+    # Only the player has an iRating: the delta is the same as alone.
+    state = make_leaderboard_state(
+        driver_info={
+            "Drivers": [
+                make_driver(0, IRating=0),
+                make_driver(1, IRating=1800),
+                make_driver(2, IRating=0),
+            ],
+        },
     )
 
-    assert result == expected
+    snapshot = get_snapshot(state)
+
+    assert snapshot["player"]["irating_delta"] == 1
+    assert snapshot["neighbors"]["ahead"][0]["irating_delta"] is None
+
+
+def test_unofficial_race_has_the_sof_without_the_irating_delta():
+    state = make_leaderboard_state(
+        weekend_info={"SessionID": 1, "Official": 0, "TrackID": 1}
+    )
+
+    snapshot = get_snapshot(state)
+
+    assert snapshot["player"]["irating_delta"] is None
+    assert snapshot["sof"] == 1829
+
+
+def test_sof_is_none_with_ai_drivers():
+    state = make_leaderboard_state(
+        driver_info={
+            "Drivers": [
+                make_driver(0, IRating=0, CarIsAI=1),
+                make_driver(1, IRating=2000),
+                make_driver(2, IRating=0, CarIsAI=1),
+            ],
+        },
+    )
+
+    snapshot = get_snapshot(state)
+
+    assert snapshot["sof"] is None
+
+
+def test_sof_is_of_the_class_of_the_player():
+    state = make_leaderboard_state(
+        driver_info={"Drivers": make_multiclass_drivers()}
+    )
+
+    snapshot = get_snapshot(state)
+
+    # 2000 and 1700, without car 0.
+    assert snapshot["sof"] == 1845
+
+
+# --- session progress ---
+
+
+def test_session_progress_of_a_race_limited_by_laps():
+    state = make_leaderboard_state()
+
+    snapshot = get_snapshot(state)
+
+    # 10 laps of 80.0 s, the best lap of the player.
+    assert snapshot["session_progress"] == {
+        "laps_started": 5,
+        "laps_total": "10",
+        "time_current": "01:00m",
+        "time_total": "~00:13m",
+    }
+
+
+def test_session_progress_of_a_race_limited_by_time():
+    state = make_leaderboard_state(
+        session_info={"CurrentSessionNum": 0, "Sessions": [RACE_OF_20_MINUTES]},
+        session_time_total=1200.0,
+        session_time_remain=1140.0,
+    )
+
+    snapshot = get_snapshot(state)
+
+    # 1200 s / 80.0 s, the best lap of the player.
+    assert snapshot["session_progress"] == {
+        "laps_started": 5,
+        "laps_total": "~15.0",
+        "time_current": "01:00m",
+        "time_total": "00:20m",
+    }
+
+
+def test_session_progress_uses_the_reference_lap_without_a_best_lap():
+    state = make_leaderboard_state(car_idx_best_lap_time=[79.0, -1, 81.0])
+
+    snapshot = get_snapshot(state)
+
+    # 10 laps of 100.0 s (CarClassEstLapTime).
+    assert snapshot["session_progress"]["time_total"] == "~00:16m"
+
+
+def test_session_progress_without_a_known_time():
+    # The app starts after the time of the race is over.
+    state = make_leaderboard_state(session_time_remain=0.0)
+
+    snapshot = get_snapshot(state)
+
+    assert snapshot["session_progress"]["time_current"] is None
+
+
+def test_session_progress_forgets_the_green_flag_of_the_previous_session():
+    states = [
+        make_leaderboard_state(session_num=0),
+        make_leaderboard_state(session_num=1, session_time_remain=0.0),
+    ]
+
+    snapshot = get_last_snapshot(LeaderboardService, states)
+
+    assert snapshot["session_progress"]["time_current"] is None
+
+
+# --- pit stops ---
+
+
+def test_pit_label_stays_after_the_pit_stop():
+    states = [
+        make_leaderboard_state(car_idx_on_pit_road=[False, True, False]),
+        make_leaderboard_state(session_time=101.0),
+    ]
+
+    snapshot = get_last_snapshot(LeaderboardService, states)
+
+    assert snapshot["player"]["pit_label"] == "OUT L5"
+
+
+def test_pit_label_changes_by_the_session_time():
+    # The player leaves the pits at 101.0 s, "OUT" is shown for 5 s.
+    states = [
+        make_leaderboard_state(car_idx_on_pit_road=[False, True, False]),
+        make_leaderboard_state(session_time=101.0),
+        make_leaderboard_state(session_time=106.5),
+    ]
+
+    snapshot = get_last_snapshot(LeaderboardService, states)
+
+    assert snapshot["player"]["pit_label"] == "L5"
+
+
+def test_pit_label_is_cleared_in_a_new_session():
+    states = [
+        make_leaderboard_state(car_idx_on_pit_road=[False, True, False]),
+        make_leaderboard_state(session_num=1),
+    ]
+
+    snapshot = get_last_snapshot(LeaderboardService, states)
+
+    assert snapshot["player"]["pit_label"] is None
+
+
+# --- best laps ---
+
+
+def test_fastest_lap_of_a_car_that_left_is_kept():
+    # Car 0 has the fastest lap; iRacing sends -1 when it leaves.
+    states = [
+        make_leaderboard_state(car_idx_best_lap_time=[79.0, 80.0, 81.0]),
+        make_leaderboard_state(car_idx_best_lap_time=[-1, 80.0, 81.0]),
+    ]
+
+    snapshot = get_last_snapshot(LeaderboardService, states)
+
+    assert snapshot["player"]["session_fastest_lap_seconds"] == 79.0
+    assert snapshot["player"]["class_fastest_lap_seconds"] == 79.0
+
+
+def test_fastest_lap_is_cleared_in_a_new_session():
+    states = [
+        make_leaderboard_state(car_idx_best_lap_time=[79.0, 80.0, 81.0]),
+        make_leaderboard_state(
+            car_idx_best_lap_time=[-1, 80.0, 81.0], session_num=1
+        ),
+    ]
+
+    snapshot = get_last_snapshot(LeaderboardService, states)
+
+    assert snapshot["player"]["session_fastest_lap_seconds"] == 80.0
+
+
+# --- the time line of the player ---
+
+
+def make_time_line_state(**overrides) -> IRSDKState:
+    """
+    Car 0 of another class is 0.3 lap ahead of the player: 30 s by the
+    distance and the reference lap of 100 s.
+    """
+    values = {
+        "driver_info": {"Drivers": make_multiclass_drivers()},
+        "car_idx_lap_dist_pct": [0.9005, 0.6005, 0.3005],
+        "car_idx_est_time": [70.0, 60.05, 30.05],
+        **overrides,
+    }
+    return make_leaderboard_state(**values)
+
+
+def make_recorded_states(**overrides) -> list[IRSDKState]:
+    """
+    The player passes 0.6005 at 60.05 s and car 2 of the same class passes
+    0.9005 at 95.05 s: 35 s between the points.
+    """
+    return [
+        make_time_line_state(
+            car_idx_lap_dist_pct=[0.1, 0.5985, 0.8985],
+            car_idx_est_time=[8.0, 59.85, 94.85],
+            **overrides,
+        ),
+        make_time_line_state(
+            car_idx_lap_dist_pct=[0.1, 0.6015, 0.9015],
+            car_idx_est_time=[8.0, 60.15, 95.15],
+            **overrides,
+        ),
+    ]
+
+
+def test_gap_without_recorded_times_is_taken_from_the_distance():
+    state = make_time_line_state()
+
+    snapshot = get_snapshot(state)
+
+    assert snapshot["neighbors"]["ahead"][0]["gap_seconds"] == pytest.approx(30.0)
+
+
+def test_gap_uses_the_recorded_times_of_the_player_class():
+    states = make_recorded_states() + [make_time_line_state()]
+
+    snapshot = get_last_snapshot(LeaderboardService, states)
+
+    assert snapshot["neighbors"]["ahead"][0]["gap_seconds"] == pytest.approx(35.0)
+
+
+def test_times_on_the_pit_road_are_not_recorded():
+    states = make_recorded_states(car_idx_on_pit_road=[False, False, True])
+    states.append(make_time_line_state())
+
+    snapshot = get_last_snapshot(LeaderboardService, states)
+
+    assert snapshot["neighbors"]["ahead"][0]["gap_seconds"] == pytest.approx(30.0)
+
+
+def test_times_of_another_class_are_not_recorded():
+    # Car 0 of class 2 passes 0.9005 instead of car 2.
+    states = [
+        make_time_line_state(
+            car_idx_lap_dist_pct=[0.8985, 0.5985, 0.1],
+            car_idx_est_time=[69.85, 59.85, 10.0],
+        ),
+        make_time_line_state(
+            car_idx_lap_dist_pct=[0.9015, 0.6015, 0.1],
+            car_idx_est_time=[70.15, 60.15, 10.0],
+        ),
+        make_time_line_state(),
+    ]
+
+    snapshot = get_last_snapshot(LeaderboardService, states)
+
+    assert snapshot["neighbors"]["ahead"][0]["gap_seconds"] == pytest.approx(30.0)
+
+
+def test_recorded_times_are_cleared_on_another_track():
+    states = make_recorded_states()
+    states.append(
+        make_time_line_state(
+            weekend_info={"SessionID": 2, "Official": 1, "TrackID": 2}
+        )
+    )
+
+    snapshot = get_last_snapshot(LeaderboardService, states)
+
+    assert snapshot["neighbors"]["ahead"][0]["gap_seconds"] == pytest.approx(30.0)
+
+
+def test_recorded_times_are_cleared_with_another_class_of_the_player():
+    drivers = [
+        make_driver(0, CarClassID=2),
+        make_driver(1, CarClassID=3),
+        make_driver(2, CarClassID=1),
+    ]
+    states = make_recorded_states()
+    states.append(make_time_line_state(driver_info={"Drivers": drivers}))
+
+    snapshot = get_last_snapshot(LeaderboardService, states)
+
+    assert snapshot["neighbors"]["ahead"][0]["gap_seconds"] == pytest.approx(30.0)
+
+
+# --- the player is not in the driver list yet ---
+
+
+def test_leaderboard_is_hidden_while_the_player_is_not_a_driver():
+    state = make_leaderboard_state(
+        driver_info={"Drivers": [make_driver(0), make_driver(2)]}
+    )
+
+    snapshot = get_snapshot(state)
+
+    assert snapshot == {"status": "waiting"}
+
+
+def test_new_session_is_noticed_when_the_player_becomes_a_driver_later():
+    states = [
+        make_leaderboard_state(),
+        make_leaderboard_state(
+            driver_info={"Drivers": [make_driver(0)]}, session_num=1
+        ),
+        make_leaderboard_state(
+            car_idx_best_lap_time=[-1, -1, -1], session_num=1
+        ),
+    ]
+
+    snapshot = get_last_snapshot(LeaderboardService, states)
+
+    assert snapshot["player"]["best_lap_seconds"] == -1

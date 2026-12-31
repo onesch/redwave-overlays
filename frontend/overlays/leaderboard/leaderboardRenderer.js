@@ -50,19 +50,17 @@ export class LeaderboardRenderer extends BaseRenderer {
             }
         }
 
-        // Update session lap time
-        this.updateSessionLapTime(
-            data.leaderboard_data.session_laps,
-            data.leaderboard_data.session_time,
-            data.leaderboard_data.player_lap_time,
-            data.player.laps_started
+        // Update session laps
+        this.updateSessionLaps(
+            data.session_progress.laps_started,
+            data.session_progress.laps_total,
         );
         // Update Strength of Field
-        this.updateStrengthOfField(data.leaderboard_data.sof);
+        this.updateStrengthOfField(data.sof);
         // Update session time
         this.updateSessionTime(
-            data.leaderboard_data.session_time_current,
-            data.leaderboard_data.session_time_formatted,
+            data.session_progress.time_current,
+            data.session_progress.time_total,
         );
     }
 
@@ -119,15 +117,14 @@ export class LeaderboardRenderer extends BaseRenderer {
         this.renderRow(row, car);
     }
 
-    intToRgb(num) {
-        const r = (num >> 16) & 255;
-        const g = (num >> 8) & 255;
-        const b = num & 255;
-        return [r, g, b];
+    // '#rrggbb' to [r, g, b].
+    hexToRgb(hex) {
+        const num = parseInt(hex.slice(1), 16);
+        return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
     }
 
-    applyGradient(numElement, rgbInt) {
-        const [r, g, b] = this.intToRgb(rgbInt);
+    applyGradient(numElement, hexColor) {
+        const [r, g, b] = this.hexToRgb(hexColor);
         numElement.style.backgroundImage = `
             linear-gradient(to right,
                 rgba(${r},${g},${b},1),
@@ -147,16 +144,13 @@ export class LeaderboardRenderer extends BaseRenderer {
     renderPositionAndCar(rowElement, car) {
         if (!car) return;
         const posElement = rowElement.querySelector('.pos');
-        posElement.textContent = car.pos || '--';
+        posElement.textContent = car.place || '--';
         const numElement = rowElement.querySelector('.num');
         numElement.textContent = car.car_number ? `#${car.car_number}` : '--';
 
-        if (car.car_class_color) {
-            if (car.car_class_color === 0xFFFFFF) {
-                numElement.style.backgroundImage = 'none';
-            } else {
-                this.applyGradient(numElement, car.car_class_color);
-            }
+        // The backend sends the class color ('#rrggbb') only in multiclass sessions.
+        if (car.class_color) {
+            this.applyGradient(numElement, car.class_color);
         } else {
             numElement.style.backgroundImage = '';
             numElement.style.color = '';
@@ -195,9 +189,10 @@ export class LeaderboardRenderer extends BaseRenderer {
         const nameElement = rowElement.querySelector('.driver .name');
         const pitFlag = rowElement.querySelector('.driver .pit-flag');
 
-        let pitLapText = this.formatPitLap(car.last_pit_lap);
+        // Ready to show, built by the backend ("IN L5", "OUT PIT", "L6").
+        const pitLapText = car.pit_label;
 
-        if (car.is_in_pitroad) {
+        if (car.is_on_pit_road) {
             nameElement.classList.add(
                 'with-flag',
                 'in-pit',
@@ -219,22 +214,6 @@ export class LeaderboardRenderer extends BaseRenderer {
         }
 
         pitFlag.style.display = 'none';
-    }
-
-    formatPitLap(pitLapText) {
-        switch (pitLapText) {
-            case "IN L0":
-                return "IN PIT";
-
-            case "L0":
-                return "";
-
-            case "OUT L0":
-                return "OUT PIT";
-
-            default:
-                return pitLapText;
-        }
     }
 
     showPitFlag(element, text) {
@@ -286,7 +265,8 @@ export class LeaderboardRenderer extends BaseRenderer {
         const deltaElement = rowElement.querySelector('.ir-delta');
         if (!deltaElement) return;
 
-        const delta = this.data?.irating_deltas?.[car.driver_id];
+        // Sent with the car by the backend, null when unknown.
+        const delta = car.irating_delta;
         deltaElement.className = 'ir-delta';
 
         if (delta === undefined || delta === null) {
@@ -309,22 +289,16 @@ export class LeaderboardRenderer extends BaseRenderer {
         const gapElement = rowElement.querySelector('.gap');
         gapElement.className = 'gap';
 
-        switch (car.lap_diff) {
-            case "ahead_lap":
-                gapElement.classList.add('ahead_lap');
-                break;
+        // Lap relation to the player's car, calculated by the backend.
+        gapElement.classList.toggle('ahead_lap', car.lap_relation === 'ahead');
+        gapElement.classList.toggle('behind_lap', car.lap_relation === 'behind');
 
-            case "behind_lap":
-                gapElement.classList.add('behind_lap');
-                break;
-        }
-
-        if (car.is_in_pitroad) {
+        if (car.is_on_pit_road) {
             gapElement.classList.add('in-pit');
         }
 
         this.updateLapTime(rowElement, car);
-        this.updateGap(rowElement, car.gap_sec);
+        this.updateGap(rowElement, car.gap_seconds);
     }
 
     updateLapTime(row, car) {
@@ -359,37 +333,36 @@ export class LeaderboardRenderer extends BaseRenderer {
         return null;
     }
 
-    updateGap(row, gapSec) {
+    updateGap(row, gapSeconds) {
         const gapElement = row.querySelector('.gap');
         if (!gapElement) return;
-        if (gapSec === undefined || gapSec === null) {
+        if (gapSeconds === undefined || gapSeconds === null) {
             gapElement.textContent = '--';
         } else {
-            gapElement.textContent = `${gapSec.toFixed(1)}`;
+            gapElement.textContent = `${gapSeconds.toFixed(1)}`;
         }
     }
 
-    updateSessionLapTime(sessionLaps, sessionTime, playerLapTime, lapsStarted) {
-        const currentElement = this.document.getElementById('laps-current');
+    updateSessionLaps(lapsStarted, lapsTotal) {
+        const startedElement = this.document.getElementById('laps-started');
         const totalElement = this.document.getElementById('laps-total');
 
-        currentElement.textContent = lapsStarted;
-        if (sessionLaps !== "unlimited") {
-            totalElement.textContent = sessionLaps;
-        } else {
-            totalElement.textContent = `~${(sessionTime / playerLapTime).toFixed(1)}`;
-        }
+        // Null when unknown; the total is formatted by the backend ("10", "~15.0").
+        startedElement.textContent = lapsStarted ?? '--';
+        totalElement.textContent = lapsTotal ?? '--';
     }
 
     updateStrengthOfField(sof) {
         const sofElement = this.document.getElementById('sof');
-        sofElement.textContent = sof || '--';
+        // Null in a session with AI drivers, 0 without drivers with an iRating.
+        sofElement.textContent = sof || '----';
     }
 
     updateSessionTime(current_time, total_time) {
         const currentElement = this.document.getElementById('time-current');
         const totalElement = this.document.getElementById('time-total');
-        currentElement.textContent = current_time;
-        totalElement.textContent = total_time;
+        // The backend sends null when the time is unknown.
+        currentElement.textContent = current_time ?? '--:--';
+        totalElement.textContent = total_time ?? '--:--';
     }
 }

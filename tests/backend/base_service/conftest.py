@@ -1,53 +1,24 @@
 import pytest
 
-from backend.services.base import (
-    BaseCarBuilder,
-    BaseService,
-    SessionStateContext,
-)
+from backend.services.base import BaseService
+
+
+class StubService(BaseService):
+    """
+    The smallest service: BaseService is abstract and cannot be created.
+    The tests replace its methods when they need other data.
+    """
+
+    def _build_context(self, state):
+        return "context"
+
+    def _build_snapshot(self, ctx):
+        return {}
 
 
 @pytest.fixture
-def mock_service(mock_builder, mock_irsdk_service) -> BaseService:
+def mock_service(mock_irsdk_service) -> BaseService:
     """
-    Returns an initialized BaseService object
-    with real builder and mocked irsdk.
+    Returns an initialized StubService object with mocked irsdk.
     """
-    return BaseService(
-        irsdk_service=mock_irsdk_service,
-        builder=mock_builder,
-    )
-
-
-@pytest.fixture
-def mock_builder() -> BaseCarBuilder:
-    """
-    Returns an initialized BaseCarBuilder object.
-    """
-
-    return BaseCarBuilder()
-
-
-@pytest.fixture
-def mock_ctx():
-    """
-    Factory for creating SessionStateContext instances.
-    """
-
-    defaults = {
-        "drivers": [
-            {"UserName": "Driver1", "CarNumber": "12"},
-            {"UserName": "Driver2", "CarNumber": "8"},
-        ],
-        "positions": [1, 2],
-        "class_positions": [0, 1],
-        "lap_dist_pct": [0.3, 0.6],
-        "is_pitroad": [False, True],
-        "multiclass": False,
-    }
-
-    def _make_ctx(**overrides):
-        data = {**defaults, **overrides}
-        return SessionStateContext(**data)
-
-    return _make_ctx
+    return StubService(irsdk_service=mock_irsdk_service)

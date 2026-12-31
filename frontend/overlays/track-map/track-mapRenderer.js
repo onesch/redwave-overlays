@@ -34,8 +34,7 @@ const CIRCLE_SEGMENTS = 128;
 // Smaller than half of the view box to leave room for the outline.
 const CIRCLE_RADIUS = 35;
 
-// Tight view box around the track points, so the map fills the window
-// without the empty margins of a fixed canvas.
+// Tight view box around the track points, so the map fills the window.
 // Returns null when the points have no area.
 function getPointsViewBox(points) {
     let minX = Infinity;
@@ -68,7 +67,7 @@ export class TrackMapRenderer extends BaseRenderer {
         // type ('linear') gets drawn.
         this.trackType = null;
 
-        // key: player_id, value: car DOM element
+        // key: car_idx (CarIdx), value: car DOM element
         this.cars = {};
 
         // key: car.class_id, value: marker shape name
@@ -98,7 +97,7 @@ export class TrackMapRenderer extends BaseRenderer {
             this.setTrack(track);
         }
 
-        this.renderCars(data.cars, data.player_id, data.multiclass);
+        this.renderCars(data.cars, data.player_car_idx, data.multiclass);
     }
 
     // Store original track geometry and rebuild the active layout.
@@ -327,37 +326,50 @@ export class TrackMapRenderer extends BaseRenderer {
     }
 
     // Render all cars received from the API.
-    renderCars(cars, playerId, isMulticlass) {
+    renderCars(cars, playerCarIdx, isMulticlass) {
         if (!this.track) {
             this.clearCars();
             return;
         }
+
+        this._removeMissingCars(cars ?? []);
 
         for (const car of cars ?? []) {
             if (this._isCarInactiveAndRemove(car)) {
                 continue;
             }
 
-            let carDiv = this.cars[car.player_id];
+            let carDiv = this.cars[car.car_idx];
 
             if (!carDiv) {
                 carDiv = this.createCarDiv(car);
             }
 
-            this.updateCarAppearance(carDiv, car, playerId, isMulticlass);
+            this.updateCarAppearance(carDiv, car, playerCarIdx, isMulticlass);
             this.updateCarPosition(carDiv, car.lap_dist_pct);
         }
     }
 
     // Remove cars that are no longer on the track
     // (lap_dist_pct is -1 for a car that is not on the track).
+    _removeMissingCars(cars) {
+        const sentIdxs = new Set(cars.map(car => String(car.car_idx)));
+
+        for (const [idx, carDiv] of Object.entries(this.cars)) {
+            if (!sentIdxs.has(idx)) {
+                carDiv.remove();
+                delete this.cars[idx];
+            }
+        }
+    }
+
     _isCarInactiveAndRemove(car) {
         if (car.lap_dist_pct === -1) {
-            const carDiv = this.cars[car.player_id];
+            const carDiv = this.cars[car.car_idx];
 
             if (carDiv) {
                 carDiv.remove();
-                delete this.cars[car.player_id];
+                delete this.cars[car.car_idx];
             }
 
             return true;
@@ -380,17 +392,18 @@ export class TrackMapRenderer extends BaseRenderer {
         carDiv.append(shape, String(car.car_number));
 
         this.trackContainer.appendChild(carDiv);
-        this.cars[car.player_id] = carDiv;
+        this.cars[car.car_idx] = carDiv;
 
         return carDiv;
     }
 
     // Update the car's color, class shape and player highlight.
-    updateCarAppearance(carDiv, car, playerId, isMulticlass) {
-        carDiv.classList.toggle('player', car.player_id === playerId);
+    updateCarAppearance(carDiv, car, playerCarIdx, isMulticlass) {
+        carDiv.classList.toggle('player', car.car_idx === playerCarIdx);
 
-        // Class color in multiclass sessions, otherwise the CSS default color.
-        const classColor = isMulticlass ? car.color : null;
+        // The backend sends the class color only in multiclass sessions,
+        // otherwise the CSS default color is used.
+        const classColor = car.class_color;
 
         if (classColor) {
             carDiv.style.setProperty('--car-color', classColor);

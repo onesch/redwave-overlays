@@ -7,12 +7,13 @@ The project is structured to clearly separate frontend and backend logic, making
 ```shell
 .
 ├── backend/                         # FastAPI backend logic.
+│   ├── components/                  # Reusable calculations shared by the services.
 │   ├── database/                    # Local JSON storage.
 │   │   ├── card_desc_database.json  # Card descriptions.
 │   │   ├── data_loader.py           # JSON loader utils.
 │   │   └── metadata.json            # General metadata.
-│   ├── routers/                     # JSON endpoints and HTML routes.
-│   ├── services/                    # Business logic modules.
+│   ├── routers/                     # Overlay WebSocket streams and HTML routes.
+│   ├── services/                    # Overlay services and the iRacing connection.
 │   ├── utils/                       # Backend utilities.
 │   └── main.py                      # FastAPI entrypoint.
 │
@@ -23,11 +24,10 @@ The project is structured to clearly separate frontend and backend logic, making
 │   ├── ipc/                         # IPC event handlers.
 │   ├── overlays/                    # Self-contained overlay frontends.
 │   │   ├── shared/                  # Shared overlay base, renderer, updater, shell.
-│   │   ├── <overlay>/               # feature overlay.
+│   │   └── <overlay>/               # Feature overlay.
 │   ├── static/                      # Frontend static and JavaScript.
 │   ├── templates/                   # Jinja2 HTML views.
 │   │   ├── base/                    # Base and shared components/templates.
-│   │   ├── overlays/                # Overlay templates.
 │   │   └── pages/                   # Page templates.
 │   ├── utils/                       # Frontend utilities.
 │   ├── windows/                     # Electron windows logic.
@@ -39,14 +39,16 @@ The project is structured to clearly separate frontend and backend logic, making
 ```
 ```shell
 │
-├── docs/                            # Project documentation.
-├── tests/                           # Project test cases.
+├── .github/
+│   ├── assets/                      # Images for the documentation.
+│   ├── docs/                        # Project documentation.
+│   └── workflows/                   # CI and release workflows.
+├── tests/                           # Backend and frontend test cases.
 │
 ├── .gitignore                       # Ignored files.
 ├── LICENSE                          # Project license.
 ├── README.md                        # Documentation.
-├── package-lock.json                # 
-├── package.json                     # NPM metadata.
-├── requirements-dev.txt             # 
+├── package-lock.json                # Locked versions of the Node dependencies.
+├── package.json                     # NPM metadata, scripts and build settings.
 └── requirements.txt                 # Python dependencies (used by pip).
 ```

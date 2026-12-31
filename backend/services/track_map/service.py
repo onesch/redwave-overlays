@@ -1,14 +1,13 @@
 from typing import Any
-from dataclasses import dataclass
 
-from backend.services.session_tracker import SessionKey, SessionTracker
-from backend.services.base import (
-    BaseService,
-    BaseCarBuilder,
-    SessionStateContext,
-)
-from backend.services.irsdk.service import IRSDKService
-from backend.services.track_map.track_api import fetch_track_geometry
+from backend.components.car import CarComponent
+from backend.components.car_class import CarClassComponent
+from backend.components.lap_relation import LapRelationComponent
+from backend.components.session import SessionComponent
+from backend.services.base import BaseService
+from backend.services.irsdk.state import IRSDKState
+from backend.services.track_map.context import TrackMapContext
+from backend.services.track_map.track_api import TrackGeometryLoader
 from backend.services.track_map.track_cache import (
     TRACK_CACHE_FILENAME,
     TrackGeometryCache,
@@ -16,99 +15,54 @@ from backend.services.track_map.track_cache import (
 from backend.utils.paths import get_user_data_path
 
 
-@dataclass
-class TrackMapContext(SessionStateContext):
-    """
-    Context container for track-map related data.
-    """
-
-    pass
-
-
-class TrackMapCarBuilder(BaseCarBuilder):
-    """
-    Car builder for track-map visualization.
-    """
-
-    def build(self, idx: int, ctx: TrackMapContext) -> dict | None:
-        """
-        Extends base car data with class-specific data.
-        """
-        car = super().build(idx, ctx)
-        if not car:
-            return None
-        # Specific fields
-        driver = ctx.drivers[idx]
-        car["class_id"] = driver.get("CarClassID")
-        car["color"] = IRSDKService.get_class_color(
-            driver.get("CarClassColor")
-        )
-        return car
-
-
 class TrackMapService(BaseService):
     """Business logic service working with track-map data."""
 
     def __init__(self, irsdk_service):
-        self.session_tracker = SessionTracker()
-
-        self._current_track_id: int | None = None
-        self._current_track: dict | None = None
+        super().__init__(irsdk_service)
+        # Remembers the last session across snapshots.
+        self.session = SessionComponent()
 
         # Persistent geometry cache: survives app restarts.
-        self._track_cache = TrackGeometryCache(
-            get_user_data_path() / TRACK_CACHE_FILENAME
+        self._track_loader = TrackGeometryLoader(
+            TrackGeometryCache(get_user_data_path() / TRACK_CACHE_FILENAME)
         )
 
-        super().__init__(irsdk_service, TrackMapCarBuilder())
-
-    def _get_track(self, track_id: int | None) -> dict | None:
-        """
-        Returns the geometry of the current track. On a track change it
-        is taken from the persistent cache, or fetched from the API
-        (and cached) on a cache miss.
-        """
-        if track_id is None:
-            return None
-
-        if track_id == self._current_track_id:
-            return self._current_track
-
-        self._current_track_id = track_id
-
-        geometry = self._track_cache.get(track_id)
-        if geometry is None:
-            geometry = fetch_track_geometry(track_id)
-
-            if geometry is not None:
-                self._track_cache.put(track_id, geometry)
-
-        if geometry is None:
-            self._current_track = None
-        else:
-            self._current_track = {"id": track_id, **geometry}
-
-        return self._current_track
-
-    def _build_context(self) -> TrackMapContext | None:
+    def _build_context(self, state: IRSDKState) -> TrackMapContext:
         """
         Returns a TrackMapContext with up-to-date data.
         Overridden method from BaseService.
         """
-        driver_info = self.irsdk.get_value("DriverInfo") or {}
-        drivers = driver_info.get("Drivers", [])
-        if not drivers:
-            return None
+        cars = CarComponent.race_cars(
+            drivers=state.driver_info["Drivers"],
+            lap_dist_pcts=state.car_idx_lap_dist_pct,
+            est_times=state.car_idx_est_time,
+            on_pit_road=state.car_idx_on_pit_road,
+        )
+        session = SessionComponent.session(state)
+        is_session_changed = self.session.is_changed(session)
+        multiclass = CarClassComponent.is_multiclass(cars)
 
-        multiclass: bool = IRSDKService.is_multiclass(drivers)
+        # The player is alone on the track in a lone qualify.
+        # Only the player's car is sent to the frontend.
+        if SessionComponent.is_lone_qualify(session):
+            cars = {
+                idx: car
+                for idx, car in cars.items()
+                if idx == state.player_car_idx
+            }
 
         return TrackMapContext(
-            drivers=drivers,
-            lap_dist_pct=self.irsdk.get_value("CarIdxLapDistPct") or [],
-            is_pitroad=self.irsdk.get_value("CarIdxOnPitRoad") or [],
-            positions=self.irsdk.get_value("CarIdxPosition") or [],
-            class_positions=self.irsdk.get_value("CarIdxClassPosition") or [],
+            cars=cars,
             multiclass=multiclass,
+            player_car_idx=state.player_car_idx,
+            lap_deltas=LapRelationComponent.compute(
+                laps=LapRelationComponent.normalize_laps(state.car_idx_lap),
+                lap_dist_pcts=state.car_idx_lap_dist_pct,
+                reference_idx=state.player_car_idx,
+            ),
+            is_session_changed=is_session_changed,
+            track=self._track_loader.get(state.weekend_info["TrackID"]),
         )
 
     def _build_snapshot(self, ctx: TrackMapContext) -> dict[str, Any]:
@@ -116,36 +70,44 @@ class TrackMapService(BaseService):
         Generates the snapshot for the API.
         Overridden method from BaseService.
         """
-        player_idx: int = self.irsdk.get_value("PlayerCarIdx")
-        weekend_info: dict[str, Any] = (
-            self.irsdk.get_value("WeekendInfo") or {}
-        )
-
-        session_key = SessionKey(
-            session_id=weekend_info.get("SessionID"),
-            session_num=self.irsdk.get_value("SessionNum"),
-        )
-        is_session_changed = self.session_tracker.is_changed(session_key)
-
-        cars = []
-        for idx in range(len(ctx.drivers)):
-            car = self.builder.build(idx, ctx)
-            if not car:
-                continue
-            cars.append(
-                {
-                    "player_id": idx,
-                    "car_number": car["car_number"],
-                    "lap_dist_pct": car["lap_dist_pct"],
-                    "class_id": car["class_id"],
-                    "color": car["color"],
-                }
-            )
         return {
-            "status": "ok",
-            "player_id": player_idx,
-            "is_session_changed": is_session_changed,
+            "player_car_idx": ctx.player_car_idx,
+            "is_session_changed": ctx.is_session_changed,
             "multiclass": ctx.multiclass,
-            "cars": cars,
-            "track": self._get_track(weekend_info.get("TrackID")),
+            "cars": [self._build_car_data(idx, ctx) for idx in ctx.cars],
+            "track": ctx.track,
+        }
+
+    @staticmethod
+    def _build_car_data(idx: int, ctx: TrackMapContext) -> dict[str, Any]:
+        """
+        Return the data of one car for its marker on the track map.
+
+        Examples:
+            ```
+            _build_car_data(3, ctx) >>> {
+                "car_idx": 3, "car_number": "12", "lap_dist_pct": 0.6,
+                "class_id": 4074,
+                "class_color": "#ff0000",   # None in a single-class session
+                "lap_relation": "ahead",    # None on the player's lap
+            }
+            ```
+        Args:
+            idx: Car index of the car (CarIdx).
+            ctx: Track map context of the current snapshot.
+
+        Returns:
+            The car data sent to the frontend.
+        """
+        car = ctx.cars[idx]
+
+        return {
+            "car_idx": idx,
+            "car_number": car.number,
+            "lap_dist_pct": car.lap_dist_pct,
+            "class_id": car.class_id,
+            "class_color": CarClassComponent.class_color(
+                car.class_color, ctx.multiclass
+            ),
+            "lap_relation": LapRelationComponent.relation(ctx.lap_deltas.get(idx)),
         }

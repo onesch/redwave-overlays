@@ -15,7 +15,6 @@ cd redwave-overlays
 pip install -r requirements.txt
 
 # Node dependencies
-cd frontend
 npm install
 ```
 

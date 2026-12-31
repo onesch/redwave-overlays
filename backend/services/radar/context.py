@@ -1,36 +1,27 @@
 from dataclasses import dataclass
 
 
-@dataclass
+@dataclass(frozen=True)
 class RadarContext:
     """
-    Immutable container with radar-related telemetry data.
+    Data of one radar snapshot: the cars ahead, behind and beside the
+    player, calculated in RadarService._build_context.
 
     Attributes:
-        dist_ahead (float | None):
-            Distance to the car ahead in meters.
-            None if not available or suppressed.
-        dist_behind (float | None):
-            Distance to the car behind in meters.
-            None if not available or suppressed.
-        car_left_right (int):
-            Indicator of cars on the left or right sides.
-            Used to determine side alerts
-            (e.g., CLR_LEFT, CLR_RIGHT, CLR_BOTH).
-        lap_dist_pct (list[float]):
-            List of lap distance percentages for all cars in the session.
-        player_idx (int | None):
-            Index of the player's car in the lap_dist_pct list.
-            None if not available.
-        track_length_m (float | None):
-            Track length in meters.
-            
-    Used by RadarService to pass pre-fetched, consistent telemetry data
-    into snapshot builders.
+        ahead_severity (str | None):
+            "danger", "warning" or "clear" for the car ahead (CarDistAhead),
+            None when it is not nearby (see ProximityComponent.severity).
+        behind_severity (str | None):
+            The same for the car behind (CarDistBehind).
+        left_offset_ratio (float | None):
+            How far ahead (positive) or behind (negative) the car on the left
+            is, from -1.0 to 1.0, None without a car on the left
+            (see ProximityComponent.side_offsets).
+        right_offset_ratio (float | None):
+            The same for the car on the right.
     """
-    dist_ahead: float | None
-    dist_behind: float | None
-    car_left_right: int
-    lap_dist_pct: list[float]
-    player_idx: int | None
-    track_length_m: float | None
+
+    ahead_severity: str | None
+    behind_severity: str | None
+    left_offset_ratio: float | None
+    right_offset_ratio: float | None
