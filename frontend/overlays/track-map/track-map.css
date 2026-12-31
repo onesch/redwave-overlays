@@ -16,7 +16,13 @@
 
   /* Car marker sizes: also define how much room the map leaves at its edges. */
   --car-size: 20px;
+  --class-leader-car-size: 24px;
   --player-car-size: 26px;
+
+  /* White outline around the car markers */
+  --car-outline-width: 0.6px;
+  --class-leader-outline-width: 2px;
+  --player-car-outline-width: 2px;
 }
 
 /* ── Container ── */
@@ -98,6 +104,7 @@ body[data-track-type="track"] #track-container {
 /* ── Car dot ── */
 .track-map-car {
   --car-color: var(--car-default-color);
+  --outline-width: var(--car-outline-width);
   position: absolute;
   left: 0;
   top: 0;
@@ -113,8 +120,6 @@ body[data-track-type="track"] #track-container {
   font-weight: 600;
   line-height: 1;
   transform: translate(-50%, -50%);
-  transition: transform 0.1s linear;
-  will-change: transform;
   z-index: 2;
 }
 
@@ -123,7 +128,7 @@ body[data-track-type="track"] #track-container {
   color: var(--car-text-light-color);
 }
 
-/* Marker shape: white outline layer with the car-colored fill inset by 2px */
+/* Marker shape: white outline layer with the car-colored fill inset by the outline width */
 .track-map-car-shape,
 .track-map-car-shape::before {
   position: absolute;
@@ -138,21 +143,39 @@ body[data-track-type="track"] #track-container {
 
 .track-map-car-shape::before {
   content: '';
-  inset: 2px;
+  inset: var(--outline-width);
   background-color: var(--car-color);
 }
 
 /* Car class shapes (multiclass sessions) */
 .track-map-car[data-shape="circle"]   { --shape: circle(50%); }
 .track-map-car[data-shape="square"]   { --shape: inset(0 round 5px); }
-.track-map-car[data-shape="diamond"]  { --shape: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); width: calc(var(--car-size) + 2px); height: calc(var(--car-size) + 2px); }
+.track-map-car[data-shape="diamond"]  { --shape: inset(0 round 5px); }
 .track-map-car[data-shape="octagon"] { --shape: polygon(25% 0%, 75% 0%, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0% 75%, 0% 25%); }
+
+/* Diamond: the rounded square turned by 45deg, slightly smaller so that it
+   looks the same size as the other shapes. Only the shape is rotated,
+   the number stays upright. */
+.track-map-car[data-shape="diamond"] .track-map-car-shape {
+  inset: 1px;
+  transform: rotate(45deg);
+}
+
+/* First place in the car class */
+.track-map-car.class-leader {
+  --outline-width: var(--class-leader-outline-width);
+  width: var(--class-leader-car-size);
+  height: var(--class-leader-car-size);
+  z-index: 3; /* above the other cars */
+}
+
 /* Player car */
 .track-map-car.player {
+  --outline-width: var(--player-car-outline-width);
   width: var(--player-car-size);
   height: var(--player-car-size);
   font-size: 13px;
-  z-index: 4;
+  z-index: 1; /* under all other cars, above the track; the arrow goes with it */
 }
 
 /* Player indicator arrow */

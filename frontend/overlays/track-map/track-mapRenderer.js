@@ -397,9 +397,10 @@ export class TrackMapRenderer extends BaseRenderer {
         return carDiv;
     }
 
-    // Update the car's color, class shape and player highlight.
+    // Update the car's color, class shape, player and class leader highlight.
     updateCarAppearance(carDiv, car, playerCarIdx, isMulticlass) {
         carDiv.classList.toggle('player', car.car_idx === playerCarIdx);
+        carDiv.classList.toggle('class-leader', Boolean(car.is_class_leader));
 
         // The backend sends the class color only in multiclass sessions,
         // otherwise the CSS default color is used.

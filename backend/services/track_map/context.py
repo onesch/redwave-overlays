@@ -21,6 +21,10 @@ class TrackMapContext:
         lap_deltas (dict[int, int]):
             Whole laps each car is ahead (positive) or behind (negative) of
             the player, keyed by car index (see LapRelationComponent).
+        class_places (list[int | None]):
+            Place of every car in its class by car index; the starting place
+            until the car is classified, None for a car without a place
+            (see PositionComponent.places).
         is_session_changed (bool):
             Whether a new session starts with this snapshot, so the overlay
             clears its markers (see SessionComponent.is_changed).
@@ -33,5 +37,6 @@ class TrackMapContext:
     multiclass: bool
     player_car_idx: int
     lap_deltas: dict[int, int]
+    class_places: list[int | None]
     is_session_changed: bool
     track: dict[str, Any] | None

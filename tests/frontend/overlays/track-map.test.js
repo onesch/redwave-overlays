@@ -130,6 +130,26 @@ test('TrackMapRenderer removes the cars missing from the snapshot', async () => 
   assert.deepEqual(Object.keys(renderer.cars), ['0']);
 });
 
+test('TrackMapRenderer marks the class leader and moves the mark to the new one', async () => {
+  const { TrackMapRenderer } = await import(TRACK_MAP_RENDERER);
+  const renderer = new TrackMapRenderer(createTrackMapDocument());
+  renderer.setTrackType('linear');
+  const first = { car_idx: 0, car_number: '12', lap_dist_pct: 0.3, class_id: 1 };
+  const second = { car_idx: 1, car_number: '8', lap_dist_pct: 0.2, class_id: 1 };
+  renderer.renderCars(
+    [{ ...first, is_class_leader: true }, { ...second, is_class_leader: false }], 5, false
+  );
+  assert.ok(renderer.cars[0].classList.contains('class-leader'));
+  assert.ok(!renderer.cars[1].classList.contains('class-leader'));
+
+  renderer.renderCars(
+    [{ ...first, is_class_leader: false }, { ...second, is_class_leader: true }], 5, false
+  );
+
+  assert.ok(!renderer.cars[0].classList.contains('class-leader'));
+  assert.ok(renderer.cars[1].classList.contains('class-leader'));
+});
+
 test('TrackMapRenderer styles cars by class only in multiclass sessions', async () => {
   const { TrackMapRenderer } = await import(TRACK_MAP_RENDERER);
   const document = createTrackMapDocument();

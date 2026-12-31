@@ -3,6 +3,7 @@ from typing import Any
 from backend.components.car import CarComponent
 from backend.components.car_class import CarClassComponent
 from backend.components.lap_relation import LapRelationComponent
+from backend.components.position import PositionComponent
 from backend.components.session import SessionComponent
 from backend.services.base import BaseService
 from backend.services.irsdk.state import IRSDKState
@@ -61,6 +62,10 @@ class TrackMapService(BaseService):
                 lap_dist_pcts=state.car_idx_lap_dist_pct,
                 reference_idx=state.player_car_idx,
             ),
+            class_places=self._build_class_places(
+                qualify_results_info=state.qualify_results_info,
+                class_positions=state.car_idx_class_position,
+            ),
             is_session_changed=is_session_changed,
             track=self._track_loader.get(state.weekend_info["TrackID"]),
         )
@@ -79,6 +84,33 @@ class TrackMapService(BaseService):
         }
 
     @staticmethod
+    def _build_class_places(
+        qualify_results_info: dict[str, Any] | None,
+        class_positions: list[int],
+    ) -> list[int | None]:
+        """
+        Return the place of every car in its class.
+
+        A car not classified yet takes its place from the qualifying
+        (see PositionComponent.places).
+
+        Args:
+            qualify_results_info: QualifyResultsInfo, None without it.
+            class_positions: Class place by car index (CarIdxClassPosition).
+
+        Returns:
+            The class place by car index, None for a car without one.
+        """
+        qualify_results = (qualify_results_info or {}).get("Results") or []
+        _, starting_class_positions = PositionComponent.starting_positions(
+            qualify_results
+        )
+
+        return PositionComponent.places(
+            class_positions, starting_class_positions
+        )
+
+    @staticmethod
     def _build_car_data(idx: int, ctx: TrackMapContext) -> dict[str, Any]:
         """
         Return the data of one car for its marker on the track map.
@@ -89,6 +121,7 @@ class TrackMapService(BaseService):
                 "car_idx": 3, "car_number": "12", "lap_dist_pct": 0.6,
                 "class_id": 4074,
                 "class_color": "#ff0000",   # None in a single-class session
+                "is_class_leader": True,    # first place in its class
                 "lap_relation": "ahead",    # None on the player's lap
             }
             ```
@@ -109,5 +142,6 @@ class TrackMapService(BaseService):
             "class_color": CarClassComponent.class_color(
                 car.class_color, ctx.multiclass
             ),
+            "is_class_leader": ctx.class_places[idx] == 1,
             "lap_relation": LapRelationComponent.relation(ctx.lap_deltas.get(idx)),
         }

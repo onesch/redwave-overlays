@@ -7,7 +7,7 @@ from state_factory import get_last_snapshot, make_irsdk, make_state
 def make_track_map_state(**overrides) -> IRSDKState:
     """
     Two cars of one class on lap 5 of track 123: the player (car 0, number
-    12) at 0.3 and car 1 (number 8) at 0.2.
+    12) at 0.3 and car 1 (number 8) at 0.2. The player leads the class.
     """
     values = {
         "driver_info": {
@@ -21,6 +21,7 @@ def make_track_map_state(**overrides) -> IRSDKState:
         "car_idx_est_time": [30.0, 20.0],
         "car_idx_on_pit_road": [False, False],
         "car_idx_lap": [5, 5],
+        "car_idx_class_position": [1, 2],
         **overrides,
     }
     return make_state(**values)
@@ -41,6 +42,7 @@ def test_snapshot_has_the_cars_and_the_track(fake_fetch):
         },
         player_car_idx=1,
         car_idx_lap=[3, 5],
+        car_idx_class_position=[1, 4],
     )
 
     snapshot = get_snapshot(state)
@@ -57,6 +59,7 @@ def test_snapshot_has_the_cars_and_the_track(fake_fetch):
                 "lap_dist_pct": 0.3,
                 "class_id": 1,
                 "class_color": "#ff0000",
+                "is_class_leader": True,
                 "lap_relation": "behind",
             },
             {
@@ -65,6 +68,7 @@ def test_snapshot_has_the_cars_and_the_track(fake_fetch):
                 "lap_dist_pct": 0.2,
                 "class_id": 2,
                 "class_color": "#0000ff",
+                "is_class_leader": False,
                 "lap_relation": None,
             },
         ],
@@ -104,6 +108,7 @@ def test_cars_are_matched_by_car_index():
         car_idx_est_time=[30.0, 0.0, 70.0],
         car_idx_on_pit_road=[False, False, False],
         car_idx_lap=[5, -1, 5],
+        car_idx_class_position=[1, 0, 2],
     )
 
     cars = get_snapshot(state)["cars"]
@@ -160,6 +165,68 @@ def test_player_keeps_the_class_color_in_a_multiclass_lone_qualify():
 
     assert snapshot["multiclass"] is True
     assert snapshot["cars"][0]["class_color"] == "#ff0000"
+
+
+# --- class leader ---
+
+
+def test_every_class_has_its_own_leader():
+    state = make_track_map_state(
+        driver_info={
+            "Drivers": [
+                make_driver(0, CarClassID=1),
+                make_driver(1, CarClassID=2),
+                make_driver(2, CarClassID=2),
+            ],
+        },
+        car_idx_lap_dist_pct=[0.3, 0.2, 0.1],
+        car_idx_est_time=[30.0, 20.0, 10.0],
+        car_idx_on_pit_road=[False, False, False],
+        car_idx_lap=[5, 5, 5],
+        car_idx_class_position=[1, 2, 1],
+    )
+
+    cars = get_snapshot(state)["cars"]
+
+    assert cars[0]["is_class_leader"] is True
+    assert cars[1]["is_class_leader"] is False
+    assert cars[2]["is_class_leader"] is True
+
+
+def test_leader_of_a_single_class_session():
+    state = make_track_map_state(car_idx_class_position=[2, 1])
+
+    snapshot = get_snapshot(state)
+
+    assert snapshot["multiclass"] is False
+    assert snapshot["cars"][0]["is_class_leader"] is False
+    assert snapshot["cars"][1]["is_class_leader"] is True
+
+
+def test_class_leader_is_taken_from_the_qualifying_before_the_start():
+    state = make_track_map_state(
+        qualify_results_info={
+            "Results": [
+                {"CarIdx": 1, "Position": 0, "ClassPosition": 0},
+                {"CarIdx": 0, "Position": 1, "ClassPosition": 1},
+            ],
+        },
+        car_idx_class_position=[0, 0],
+    )
+
+    cars = get_snapshot(state)["cars"]
+
+    assert cars[0]["is_class_leader"] is False
+    assert cars[1]["is_class_leader"] is True
+
+
+def test_no_class_leader_without_places_and_qualifying():
+    state = make_track_map_state(car_idx_class_position=[0, 0])
+
+    cars = get_snapshot(state)["cars"]
+
+    assert cars[0]["is_class_leader"] is False
+    assert cars[1]["is_class_leader"] is False
 
 
 # --- session changes ---
