@@ -3,6 +3,7 @@
     --yellow-primary: #FFCC00;
     --overlay-drag-border: rgba(1, 89, 207, 0.85);
     --overlay-drag-glow: rgba(1, 89, 207, 0.22);
+    --overlay-drag-bg: rgba(1, 89, 207, 0.25);
 
     /* Leaderboard colors */
     --m3-surface-top: 28, 28, 37;
@@ -52,12 +53,13 @@ body {
     /* border: 2px solid green; */
  }
 
-/* Border marking the window as draggable while the global overlay movement
+/* Border and tint marking the window as draggable while the global overlay movement
    mode is enabled (see frontend/overlays/shared/dragModeBorder.js). */
 .overlay-drag-border {
     position: fixed;
     inset: 0;
     border: 2px solid var(--overlay-drag-border);
+    background-color: var(--overlay-drag-bg);
     border-radius: 8px;
     box-shadow: inset 0 0 12px var(--overlay-drag-glow);
     pointer-events: none;
