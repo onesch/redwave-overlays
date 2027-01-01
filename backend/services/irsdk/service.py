@@ -2,6 +2,7 @@ import time
 from threading import Lock
 import irsdk
 
+from backend.services.irsdk.game_window import is_game_minimized
 from backend.services.irsdk.state import IRSDKState
 
 # Seconds without new data after which the game counts as closed. A running
@@ -86,6 +87,7 @@ class IRSDKService():
                 session_time_remain=self.ir["SessionTimeRemain"],
                 player_car_idx=self.ir["PlayerCarIdx"],
                 is_on_track=self.ir["IsOnTrack"],
+                is_garage_visible=self.ir["IsGarageVisible"],
                 car_idx_lap_dist_pct=self.ir["CarIdxLapDistPct"],
                 car_idx_est_time=self.ir["CarIdxEstTime"],
                 car_idx_on_pit_road=self.ir["CarIdxOnPitRoad"],
@@ -103,4 +105,6 @@ class IRSDKService():
                 is_brake_abs_active=self.ir["BrakeABSactive"],
                 gear=self.ir["Gear"],
                 speed=self.ir["Speed"],
+                cam_camera_state=self.ir["CamCameraState"],
+                is_game_minimized=is_game_minimized(),
             )

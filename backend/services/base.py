@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 from backend.services.irsdk.state import IRSDKState
+from backend.components.camera import CameraComponent
 from backend.components.player import PlayerComponent
 
 
@@ -15,8 +16,9 @@ class BaseService(ABC):
         - build context from the state, return an empty snapshot when there
           is none
         - build snapshot from the context
-        - add the parts every overlay has: the status and where the player
-          is, the overlays are shown by it
+        - add the parts every overlay has: the status, where the player is,
+          whether the garage screen is open, whether the game is minimized
+          and whether its interface is hidden, the overlays are shown by them
 
     A service must implement _build_context and _build_snapshot, otherwise
     it cannot be created.
@@ -42,6 +44,11 @@ class BaseService(ABC):
             "status": "ok",
             **snapshot,
             "location": PlayerComponent.location(state.is_on_track),
+            "is_garage_visible": state.is_garage_visible,
+            "is_game_minimized": state.is_game_minimized,
+            "is_ui_hidden": CameraComponent.is_ui_hidden(
+                state.cam_camera_state
+            ),
         }
 
     @abstractmethod

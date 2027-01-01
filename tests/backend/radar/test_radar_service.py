@@ -38,6 +38,9 @@ def test_snapshot_has_the_cars_ahead_and_behind():
         "left": None,
         "right": None,
         "location": "track",
+        "is_garage_visible": False,
+        "is_game_minimized": False,
+        "is_ui_hidden": False,
     }
 
 

@@ -78,6 +78,9 @@ def test_snapshot_has_the_cars_and_the_track(fake_fetch):
             "start_finish": fake_fetch.geometry["start_finish"],
         },
         "location": "track",
+        "is_garage_visible": False,
+        "is_game_minimized": False,
+        "is_ui_hidden": False,
     }
 
 

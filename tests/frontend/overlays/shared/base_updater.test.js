@@ -59,6 +59,60 @@ test('BaseUpdater shows the overlay only in the location of the display mode', a
   assert.deepEqual(visibility, [false, true]);
 });
 
+test('BaseUpdater hides the overlay while the game is minimized', async () => {
+  const { send, rendered, visibility } = await startUpdater();
+
+  send({ status: 'ok', location: 'track', is_game_minimized: true });
+
+  assert.deepEqual(rendered, []);
+  assert.deepEqual(visibility, [false]);
+});
+
+test('BaseUpdater shows the overlay again when the game is restored', async () => {
+  const { send, visibility } = await startUpdater();
+
+  send({ status: 'ok', location: 'track', is_game_minimized: true });
+  send({ status: 'ok', location: 'track', is_game_minimized: false });
+
+  assert.deepEqual(visibility, [false, true]);
+});
+
+test('BaseUpdater hides the overlay while the game interface is hidden', async () => {
+  const { send, rendered, visibility } = await startUpdater();
+
+  send({ status: 'ok', location: 'track', is_ui_hidden: true });
+
+  assert.deepEqual(rendered, []);
+  assert.deepEqual(visibility, [false]);
+});
+
+test('BaseUpdater shows the overlay again with the game interface', async () => {
+  const { send, visibility } = await startUpdater();
+
+  send({ status: 'ok', location: 'track', is_ui_hidden: true });
+  send({ status: 'ok', location: 'track', is_ui_hidden: false });
+
+  assert.deepEqual(visibility, [false, true]);
+});
+
+test('BaseUpdater hides the overlay while the garage screen is open', async () => {
+  const { send, rendered, visibility } = await startUpdater();
+
+  send({ status: 'ok', location: 'garage', is_garage_visible: true });
+
+  assert.deepEqual(rendered, []);
+  assert.deepEqual(visibility, [false]);
+});
+
+test('BaseUpdater shows the overlay again when the garage screen is closed', async () => {
+  const { send, visibility } = await startUpdater();
+
+  send({ status: 'ok', location: 'garage', is_garage_visible: true });
+  send({ status: 'ok', location: 'garage', is_garage_visible: false });
+
+  assert.deepEqual(visibility, [false, true]);
+});
+
 test('BaseUpdater keeps the last picture when a snapshot has failed', async () => {
   const { send, rendered, visibility, errors } = await startUpdater();
 

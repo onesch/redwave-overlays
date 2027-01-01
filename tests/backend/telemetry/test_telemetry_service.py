@@ -38,6 +38,9 @@ def test_snapshot_has_the_telemetry_of_the_player():
         "exit_speed_ms": 145.0,
         "is_brake_abs_active": True,
         "location": "track",
+        "is_garage_visible": False,
+        "is_game_minimized": False,
+        "is_ui_hidden": False,
     }
 
 

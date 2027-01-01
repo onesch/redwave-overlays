@@ -33,6 +33,8 @@ def mock_irsdk_service(irsdk_mock_factory):
     Returns the IRSDKService initialized with mock irsdk.
     """
     irsdk = IRSDKService()
-    irsdk.ir = irsdk_mock_factory({"SessionTick": 100})
+    irsdk.ir = irsdk_mock_factory(
+        {"SessionTick": 100, "CamCameraState": 83}
+    )
     irsdk.started = True
     return irsdk

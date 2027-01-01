@@ -66,6 +66,7 @@ def test_is_connected_true(mock_irsdk_service):
         ("session_time_remain", "SessionTimeRemain"),
         ("player_car_idx", "PlayerCarIdx"),
         ("is_on_track", "IsOnTrack"),
+        ("is_garage_visible", "IsGarageVisible"),
         ("car_idx_lap_dist_pct", "CarIdxLapDistPct"),
         ("car_idx_est_time", "CarIdxEstTime"),
         ("car_idx_on_pit_road", "CarIdxOnPitRoad"),
@@ -83,6 +84,7 @@ def test_is_connected_true(mock_irsdk_service):
         ("is_brake_abs_active", "BrakeABSactive"),
         ("gear", "Gear"),
         ("speed", "Speed"),
+        ("cam_camera_state", "CamCameraState"),
     ],
 )
 def test_read_state_reads_every_field_from_its_iracing_name(
@@ -94,6 +96,19 @@ def test_read_state_reads_every_field_from_its_iracing_name(
     state = service.read_state()
 
     assert getattr(state, field) == f"value of {iracing_name}"
+
+
+@pytest.mark.parametrize("is_game_minimized", [True, False])
+def test_read_state_reads_whether_the_game_is_minimized(
+    mock_irsdk_service, monkeypatch, is_game_minimized
+):
+    monkeypatch.setattr(
+        irsdk_service, "is_game_minimized", lambda: is_game_minimized
+    )
+
+    state = mock_irsdk_service.read_state()
+
+    assert state.is_game_minimized is is_game_minimized
 
 
 def test_read_state_returns_none_when_not_connected(irsdk_mock_factory):

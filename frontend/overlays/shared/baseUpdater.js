@@ -28,9 +28,14 @@ export class BaseUpdater {
                 this.logger.error('Error:', dto.error);
                 return;
             }
-            // Hide the overlay while waiting or when display mode does not match.
+            // Hide the overlay while waiting, while the garage screen is open,
+            // while the game is minimized, while its interface is hidden
+            // or when display mode does not match.
             if (
                 (dto.status === 'waiting' && dto.location === undefined) ||
+                dto.is_garage_visible ||
+                dto.is_game_minimized ||
+                dto.is_ui_hidden ||
                 !this.isVisible(dto.location)
             ) {
                 this.renderer.setVisible(false);

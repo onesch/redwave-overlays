@@ -1,4 +1,5 @@
 import pytest
+from irsdk import CameraState
 
 from backend.services.base import BaseService
 from state_factory import make_state
@@ -36,6 +37,48 @@ def test_get_snapshot_adds_the_location_of_the_player(
     result = mock_service.get_snapshot()
 
     assert result["location"] == expected
+
+
+@pytest.mark.parametrize("is_game_minimized", [True, False])
+def test_get_snapshot_adds_whether_the_game_is_minimized(
+    mock_service, is_game_minimized
+):
+    mock_service.irsdk.read_state = lambda: make_state(
+        is_game_minimized=is_game_minimized
+    )
+
+    result = mock_service.get_snapshot()
+
+    assert result["is_game_minimized"] is is_game_minimized
+
+
+@pytest.mark.parametrize(
+    "cam_camera_state,expected",
+    [(CameraState.ui_hidden, True), (CameraState.is_session_screen, False)],
+)
+def test_get_snapshot_adds_whether_the_ui_is_hidden(
+    mock_service, cam_camera_state, expected
+):
+    mock_service.irsdk.read_state = lambda: make_state(
+        cam_camera_state=cam_camera_state
+    )
+
+    result = mock_service.get_snapshot()
+
+    assert result["is_ui_hidden"] is expected
+
+
+@pytest.mark.parametrize("is_garage_visible", [True, False])
+def test_get_snapshot_adds_whether_the_garage_screen_is_open(
+    mock_service, is_garage_visible
+):
+    mock_service.irsdk.read_state = lambda: make_state(
+        is_garage_visible=is_garage_visible
+    )
+
+    result = mock_service.get_snapshot()
+
+    assert result["is_garage_visible"] is is_garage_visible
 
 
 def test_empty_snapshot_returns_correct_structure(mock_service):

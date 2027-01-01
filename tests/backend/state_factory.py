@@ -5,7 +5,7 @@ and SessionContext have.
 
 from unittest.mock import MagicMock
 
-from irsdk import CarLeftRight, SessionState
+from irsdk import CameraState, CarLeftRight, SessionState
 
 from backend.components.session import SessionContext
 from backend.services.irsdk.state import IRSDKState
@@ -42,6 +42,7 @@ def make_state(**overrides) -> IRSDKState:
         "session_time_remain": 0.0,
         "player_car_idx": 0,
         "is_on_track": True,
+        "is_garage_visible": False,
         "car_idx_lap_dist_pct": [],
         "car_idx_est_time": [],
         "car_idx_on_pit_road": [],
@@ -59,6 +60,8 @@ def make_state(**overrides) -> IRSDKState:
         "is_brake_abs_active": False,
         "gear": 0,
         "speed": 0.0,
+        "cam_camera_state": CameraState.is_session_screen,
+        "is_game_minimized": False,
         **overrides,
     }
     return IRSDKState(**values)

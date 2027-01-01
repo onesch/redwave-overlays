@@ -47,6 +47,8 @@ class IRSDKState:
         is_on_track (bool):
             IsOnTrack: the player is in the car and its physics run, also in
             the pit stall (see PlayerComponent.location).
+        is_garage_visible (bool):
+            IsGarageVisible: the garage screen with the car setup is open.
         car_idx_lap_dist_pct (list[float]):
             CarIdxLapDistPct: lap distance from 0 to 1, -1 for a car that is
             not in the session world.
@@ -91,6 +93,12 @@ class IRSDKState:
             Gear: -1 reverse, 0 neutral, 1 and up the gears.
         speed (float):
             Speed: speed of the player's car in m/s.
+        cam_camera_state (int):
+            CamCameraState: state of the camera system, a sum of the
+            irsdk.CameraState bits (see CameraComponent.is_ui_hidden).
+        is_game_minimized (bool):
+            Whether the window of iRacing is minimized, read from Windows
+            (see is_game_minimized in game_window.py).
     """
 
     # Session info
@@ -109,6 +117,7 @@ class IRSDKState:
     # Player
     player_car_idx: int
     is_on_track: bool
+    is_garage_visible: bool
 
     # Cars, by car index
     # The CarIdx* arrays are indexed by the car index (CarIdx).
@@ -133,3 +142,9 @@ class IRSDKState:
     is_brake_abs_active: bool
     gear: int
     speed: float
+
+    # Camera
+    cam_camera_state: int
+
+    # Game window
+    is_game_minimized: bool
