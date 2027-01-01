@@ -1,4 +1,6 @@
 import json
+import re
+from pathlib import Path
 from typing import Optional, Dict, Any
 from functools import lru_cache
 
@@ -87,16 +89,19 @@ def get_overlays_card_data(
     return overlays, selected_overlay_info, card_data
 
 
+def _image_version(file: Path) -> list[int]:
+    """Return the version numbers from the name of a changelog image."""
+    return [int(number) for number in re.findall(r"\d+", file.stem)]
+
+
 def get_changelog_images() -> list[str]:
     """
-    Return a sorted list of changelog image paths.
+    Return the changelog image paths, the newest version first.
     """
     if not CHANGELOG_IMG_PATH.exists():
         return []
 
-    images = [
-        f"images/changelog_versions/{file.name}"
-        for file in CHANGELOG_IMG_PATH.glob("*.png")
-    ]
-    images.sort(reverse=True)
-    return images
+    files = sorted(
+        CHANGELOG_IMG_PATH.glob("*.png"), key=_image_version, reverse=True
+    )
+    return [f"images/changelog_versions/{file.name}" for file in files]

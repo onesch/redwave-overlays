@@ -100,6 +100,22 @@ def test_get_changelog_images_success(fake_changelog_img_path):
     ]
 
 
+def test_get_changelog_images_sorts_versions_as_numbers(fake_changelog_img_path):
+    (fake_changelog_img_path / "changelog-v2_1_0.png").touch()
+    (fake_changelog_img_path / "changelog-v4_0_0.png").touch()
+    (fake_changelog_img_path / "changelog-v2027_1_0.png").touch()
+    (fake_changelog_img_path / "changelog-v2027_10_0.png").touch()
+
+    images = data_loader.get_changelog_images()
+
+    assert images == [
+        "images/changelog_versions/changelog-v2027_10_0.png",
+        "images/changelog_versions/changelog-v2027_1_0.png",
+        "images/changelog_versions/changelog-v4_0_0.png",
+        "images/changelog_versions/changelog-v2_1_0.png",
+    ]
+
+
 # --- Error/Negative tests ---
 
 
