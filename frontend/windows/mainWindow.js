@@ -1,5 +1,6 @@
 const { BrowserWindow } = require('electron');
 const path = require('path');
+const { loadPage } = require('../utils/page_loader');
 const { protectWindowShortcuts, disableZoomShortcuts } = require('../utils/keyboard_protection');
 
 const isDev = process.env.NODE_ENV === "development";
@@ -22,7 +23,7 @@ function createMainWindow() {
   protectWindowShortcuts(win, { allowDevTools: isDev });
   disableZoomShortcuts(win);
 
-  win.loadURL('http://127.0.0.1:8000/main');
+  loadPage(win, 'main');
 
   return win;
 }
