@@ -1,22 +1,19 @@
 <div align="center">
 
-<img width="100" alt="image" src="frontend/static/images/app_icon.png" />
-
 <p>
-  RedWave Overlays is a desktop app for iRacing drivers that shows live telemetry as clean, customizable on-screen overlays.
-
-  It runs locally, stays lightweight, and is free to use.
+  <img width="552" src=".github/assets/banner-dark.png" alt="RedWave Overlays. Desktop app for iRacing drivers that shows live telemetry as clean, customizable on-screen overlays. It runs locally, stays lightweight, and is free to use.">
 </p>
 
 [![Release](https://img.shields.io/github/v/release/onesch/redwave-overlays?style=flat&logo=github&logoColor=white&label=release&color=689C35)](https://github.com/onesch/redwave-overlays/releases)
 ![Downloads](https://img.shields.io/github/downloads/onesch/redwave-overlays/total?style=flat&label=downloads&color=3976B8&logo=github&logoColor=white)
 ![License](https://img.shields.io/github/license/onesch/redwave-overlays?style=flat&label=license&color=B86B28&logo=spdx&logoColor=white)
-![Combined Coverage](https://img.shields.io/badge/coverage-81%25-689C35?style=flat&logo=pytest&logoColor=white)
+![Combined Coverage](https://img.shields.io/badge/coverage-91%25-689C35?style=flat&logo=pytest&logoColor=white)
 ![Code Quality](https://img.shields.io/badge/code%20quality-A-087E8B?style=flat&logo=codeclimate&logoColor=white)
+[![Build](https://img.shields.io/github/actions/workflow/status/onesch/redwave-overlays/release.yml?style=flat&label=build&color=689C35&logo=githubactions&logoColor=white)](https://github.com/onesch/redwave-overlays/actions/workflows/release.yml)
 
 <hr />
 
-<img width="600" alt="image" src="frontend/static/images/overlays_example.png" />
+<img width="600" src="frontend/static/images/overlays_example.png" alt="Radar, leaderboard, telemetry and track map overlays">
 
 <hr />
 

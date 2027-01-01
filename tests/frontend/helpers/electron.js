@@ -39,6 +39,7 @@ class FakeOverlayWindow {
     this.minimized = false;
     this.closed = false;
     this.sent = []; // IPC messages pushed to the renderer
+    this.loadedUrl = null;
 
     const windowEvents = createEmitter();
     const webContentsEvents = createEmitter();
@@ -53,6 +54,7 @@ class FakeOverlayWindow {
       setZoomFactor: (factor) => { this.zoomFactor = factor; },
       toggleDevTools: () => { this.webContents.devtoolsToggles += 1; },
       devtoolsToggles: 0,
+      session: { clearCache: () => currentMock.clearCache() },
     };
   }
 
@@ -61,6 +63,8 @@ class FakeOverlayWindow {
 
   minimize() { this.minimized = true; }
   close() { this.closed = true; }
+  loadURL(url) { this.loadedUrl = url; }
+  setAlwaysOnTop() {}
   getPosition() { return [this.bounds.x, this.bounds.y]; }
   setPosition(x, y) { this.bounds = { ...this.bounds, x, y }; }
 
@@ -168,6 +172,9 @@ function installElectronMock() {
       register: (accelerator, callback) => shortcuts.set(accelerator, callback),
       trigger: (accelerator) => shortcuts.get(accelerator)?.(),
     },
+
+    // Cache of the window sessions, replaced by tests that need it slow or broken.
+    clearCache: () => Promise.resolve(),
 
     // Settings file access, so tests can seed and inspect persisted state.
     readSettings: () => JSON.parse(fs.readFileSync(settingsFile, 'utf-8')),

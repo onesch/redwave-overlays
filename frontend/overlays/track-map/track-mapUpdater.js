@@ -1,9 +1,8 @@
 import { BaseUpdater } from '../shared/baseUpdater.js';
 
 export class TrackMapUpdater extends BaseUpdater {
-    constructor(api, renderer, options = {}) {
-        super(api, renderer, {
-            updateInterval: 100,
+    constructor(stream, renderer, options = {}) {
+        super(stream, renderer, {
             ...options,
             overlayName: 'track-map',
         });
@@ -27,10 +26,5 @@ export class TrackMapUpdater extends BaseUpdater {
         this.electronAPI.onTrackTypeUpdate?.((value) => {
             this.renderer.setTrackType(value);
         });
-    }
-
-    // Fetch the latest track map DTO from the backend API.
-    async getDto() {
-        return this.api.getTrackMap();
     }
 }

@@ -2,6 +2,7 @@ const { app, BrowserWindow } = require('electron');
 const path = require('path');
 const isDev = process.env.NODE_ENV === "development";
 const { getOverlayMovementState, applyOverlayMovementToWindow } = require('../utils/overlays/overlay_movement');
+const { loadPage } = require('../utils/page_loader');
 const { protectWindowShortcuts, disableZoomShortcuts, registerOverlayMoveShortcuts } = require('../utils/keyboard_protection');
 const { applySavedZoom, registerZoomHandlers } = require('../utils/overlays/features/shared/zoom_range');
 const { applySavedPosition, registerPositionHandlers, watchOverlayPosition } = require('../utils/overlays/overlay_position');
@@ -64,7 +65,8 @@ function createOverlay(route, options = {}) {
   protectWindowShortcuts(overlay, { allowDevTools: isDev });
   disableZoomShortcuts(overlay);
 
-  overlay.loadURL(`http://127.0.0.1:8000/${route}`);
+  // Load the overlay page
+  loadPage(overlay, route);
 
   // Save user settings
   applySavedZoom(overlay, route);

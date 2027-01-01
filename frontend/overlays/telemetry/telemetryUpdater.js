@@ -1,9 +1,8 @@
 import { BaseUpdater } from '../shared/baseUpdater.js';
 
 export class TelemetryUpdater extends BaseUpdater {
-    constructor(api, renderer, options = {}) {
-        super(api, renderer, {
-            updateInterval: 50,
+    constructor(stream, renderer, options = {}) {
+        super(stream, renderer, {
             ...options,
             overlayName: 'telemetry',
         });
@@ -22,9 +21,5 @@ export class TelemetryUpdater extends BaseUpdater {
         this.electronAPI.onSpeedUnitUpdate?.((value) => {
             this.renderer.setSpeedUnit?.(value);
         });
-    }
-
-    async getDto() {
-        return this.api.getTelemetry();
     }
 }

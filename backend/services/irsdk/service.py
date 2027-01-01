@@ -1,5 +1,13 @@
+import time
+from threading import Lock
 import irsdk
-from typing import Any
+
+from backend.services.irsdk.game_window import is_game_minimized
+from backend.services.irsdk.state import IRSDKState
+
+# Seconds without new data after which the game counts as closed. A running
+# game sends new data 60 times a second.
+DATA_TIMEOUT_S = 2.0
 
 
 class IRSDKService():
@@ -8,71 +16,95 @@ class IRSDKService():
     def __init__(self) -> None:
         self.ir = irsdk.IRSDK()
         self.started = False
+        self._lock = Lock()
+        # The last SessionTick and when it was seen.
+        self._last_tick: int | None = None
+        self._last_tick_at = 0.0
 
-    def _ensure_connected(self) -> tuple[bool, str]:
-        """Ensure IRSDK connection is active."""
+    def connect(self) -> bool:
+        """
+        Connect to iRacing and tell whether the connection is up.
+
+        Returns:
+            bool True while iRacing is connected.
+        """
         if not self.started:
             self.ir.startup()
             self.started = True
-        elif not self.ir.is_connected:
+        elif not self.is_connected() or self._is_data_stale():
             self.ir.shutdown()
             self.ir.startup()
 
-        if not getattr(self.ir, "is_connected", False):
-            return False, "not connected"
-        if not getattr(self.ir, "is_initialized", True):
-            return False, "not initialized"
-        return True, ""
+        return self.is_connected()
 
     def is_connected(self) -> bool:
-        """Check if IRSDK is connected."""
+        """
+        Check if IRSDK is connected.
+
+        Returns:
+            bool True while iRacing is connected and its data can be read.
+        """
         return self.ir.is_initialized and self.ir.is_connected
 
-    def get_value(self, field: str) -> Any | None:
-        """Get any IRSDK field value."""
-        if not self.is_connected():
-            return None
-        try:
-            return self.ir[field]
-        except KeyError:
-            return None
+    def _is_data_stale(self) -> bool:
+        """
+        Check if the data of iRacing is stale.
 
-    @staticmethod
-    def get_car_rgb(
-        *,
-        idx: int,
-        drivers: list[dict],
-        player_idx: int | None,
-        multiclass: bool,
-    ) -> str:
-        """Return the car's color as RGB string."""
-        if idx >= len(drivers):
-            return "#1b2a3a"
+        Returns:
+            bool True when the connection has to be opened again.
+        """
+        now = time.monotonic()
+        tick = self.ir["SessionTick"]
+        if tick != self._last_tick:
+            self._last_tick = tick
+            self._last_tick_at = now
 
-        if idx == player_idx:
-            return "#1e6cff"
+        if now - self._last_tick_at > DATA_TIMEOUT_S:
+            return True
+        return self.ir.session_info_update < self.ir.last_session_info_update
 
-        rgb = drivers[idx].get("CarClassColor")
+    def read_state(self) -> IRSDKState | None:
+        """
+        Read everything the overlays service use from iRacing.
 
-        if not multiclass or rgb in (None, 0xFFFFFF):
-            return "#1b2a3a"
+        Returns:
+            IRSDKState The values as iRacing sends them, None while iRacing
+            is not connected.
+        """
+        with self._lock:
+            if not self.connect():
+                return None
 
-        r = (rgb >> 16) & 0xFF
-        g = (rgb >> 8) & 0xFF
-        b = rgb & 0xFF
-        return f"rgb({r},{g},{b})"
-
-    def get_car_location(self) -> str:
-        """Return 'track' if player is on track, 'garage' otherwise."""
-        is_on_track: bool = self.get_value("IsOnTrack")
-        return "track" if is_on_track else "garage"
-
-    def get_speed_ms(self) -> float:
-        """Get vehicle speed in m/s, the unit reported by iRacing."""
-        speed = self.get_value("Speed")
-        if speed is None:
-            return 0.0
-        try:
-            return float(speed)
-        except (TypeError, ValueError):
-            return 0.0
+            return IRSDKState(
+                driver_info=self.ir["DriverInfo"],
+                weekend_info=self.ir["WeekendInfo"],
+                session_info=self.ir["SessionInfo"],
+                qualify_results_info=self.ir["QualifyResultsInfo"],
+                session_num=self.ir["SessionNum"],
+                session_state=self.ir["SessionState"],
+                session_time=self.ir["SessionTime"],
+                session_time_total=self.ir["SessionTimeTotal"],
+                session_time_remain=self.ir["SessionTimeRemain"],
+                player_car_idx=self.ir["PlayerCarIdx"],
+                is_on_track=self.ir["IsOnTrack"],
+                is_garage_visible=self.ir["IsGarageVisible"],
+                car_idx_lap_dist_pct=self.ir["CarIdxLapDistPct"],
+                car_idx_est_time=self.ir["CarIdxEstTime"],
+                car_idx_on_pit_road=self.ir["CarIdxOnPitRoad"],
+                car_idx_lap=self.ir["CarIdxLap"],
+                car_idx_position=self.ir["CarIdxPosition"],
+                car_idx_class_position=self.ir["CarIdxClassPosition"],
+                car_idx_last_lap_time=self.ir["CarIdxLastLapTime"],
+                car_idx_best_lap_time=self.ir["CarIdxBestLapTime"],
+                radio_transmit_car_idx=self.ir["RadioTransmitCarIdx"],
+                car_dist_ahead=self.ir["CarDistAhead"],
+                car_dist_behind=self.ir["CarDistBehind"],
+                car_left_right=self.ir["CarLeftRight"],
+                throttle=self.ir["Throttle"],
+                brake=self.ir["Brake"],
+                is_brake_abs_active=self.ir["BrakeABSactive"],
+                gear=self.ir["Gear"],
+                speed=self.ir["Speed"],
+                cam_camera_state=self.ir["CamCameraState"],
+                is_game_minimized=is_game_minimized(),
+            )

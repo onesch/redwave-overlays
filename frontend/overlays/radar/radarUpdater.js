@@ -1,8 +1,8 @@
 import { BaseUpdater } from '../shared/baseUpdater.js';
 
 export class RadarUpdater extends BaseUpdater {
-    constructor(api, renderer, options = {}) {
-        super(api, renderer, {
+    constructor(stream, renderer, options = {}) {
+        super(stream, renderer, {
             ...options,
             overlayName: 'radar',
         });
@@ -23,9 +23,5 @@ export class RadarUpdater extends BaseUpdater {
         this.electronAPI.onRadarVisibilityUpdate?.((value) => {
             this.renderer.setRadarMode(value);
         });
-    }
-
-    async getDto() {
-        return this.api.getRadar();
     }
 }

@@ -57,12 +57,20 @@ def test_load_cards_data(fake_cards_file):
 
 def test_get_card_data_by_key(fake_cards_file):
     card = data_loader.get_card_data_by_key("card1")
+
     assert card["value"] == 10
-    assert data_loader.get_card_data_by_key("no_card") is None
+
+
+def test_get_card_data_by_an_unknown_key(fake_cards_file):
+    card = data_loader.get_card_data_by_key("no_card")
+
+    assert card is None
 
 
 def test_get_app_version(fake_metadata_file):
-    assert data_loader.get_app_version() == "1.0.0"
+    version = data_loader.get_app_version()
+
+    assert version == "1.0.0"
 
 
 def test_get_overlays_card_data_with_selection(fake_cards_file):
@@ -89,6 +97,22 @@ def test_get_changelog_images_success(fake_changelog_img_path):
     assert images == [
         "images/changelog_versions/v0.0.1.png",
         "images/changelog_versions/v0.0.0.png",
+    ]
+
+
+def test_get_changelog_images_sorts_versions_as_numbers(fake_changelog_img_path):
+    (fake_changelog_img_path / "changelog-v2_1_0.png").touch()
+    (fake_changelog_img_path / "changelog-v4_0_0.png").touch()
+    (fake_changelog_img_path / "changelog-v2027_1_0.png").touch()
+    (fake_changelog_img_path / "changelog-v2027_10_0.png").touch()
+
+    images = data_loader.get_changelog_images()
+
+    assert images == [
+        "images/changelog_versions/changelog-v2027_10_0.png",
+        "images/changelog_versions/changelog-v2027_1_0.png",
+        "images/changelog_versions/changelog-v4_0_0.png",
+        "images/changelog_versions/changelog-v2_1_0.png",
     ]
 
 

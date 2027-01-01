@@ -1,9 +1,9 @@
 import { BaseUpdater } from '../shared/baseUpdater.js';
 
 export class LeaderboardUpdater extends BaseUpdater {
-    constructor(api, renderer, options = {}) {
+    constructor(stream, renderer, options = {}) {
         // Configure shared updater behavior for the leaderboard overlay.
-        super(api, renderer, {
+        super(stream, renderer, {
             ...options,
             overlayName: 'leaderboard',
         });
@@ -22,9 +22,5 @@ export class LeaderboardUpdater extends BaseUpdater {
         this.electronAPI.onLastLapFormatUpdate?.((value) => {
             this.renderer.setLastLapFormat(value);
         });
-    }
-
-    async getDto() {
-        return this.api.getLeaderboard();
     }
 }
